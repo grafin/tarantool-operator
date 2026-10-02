@@ -1,0 +1,666 @@
+# Tarantool CE operator Implementation Plan
+
+> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
+
+**Goal:** Turn a pruned copy of tdb-operator into an open-source operator for Tarantool Community Edition 3.x with no closed-source inputs.
+
+**Architecture:** Approach A from the design doc (`2026-10-02-tarantool-ce-operator-design.md`). Import the snapshot, rename the module, API group and kinds, fix the pipeline bug, then delete everything that needs Tarantool EE or a closed input. A `verify-open` script drives the cleanup: it starts failing and reaches zero by the last task.
+
+**Tech Stack:** Go 1.26, controller-runtime, controller-gen, Helm 3, podman, k3s or kind, GitHub Actions. Tarantool CE 3.x as the operand.
+
+**Conventions:**
+
+- Source tree: `SRC=/home/boris/dev/github/tarantool/tdb-operator`. New repo: `/home/boris/dev/github/tarantool-operator` (called the repo below). Run every command from the repo root unless a step says otherwise.
+- Commits are GPG signed and the pinentry prompt needs a terminal. Every commit step is a command the user runs with the `!` prefix. Do not use `--no-gpg-sign`.
+- Every commit message ends with the trailer `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+- Chart rendering is not expected to work between Task 1 and Task 8. Charts are gated from Task 8 on.
+- Placeholders: module `tarantool-operator`, API group `tarantool.example.org`.
+
+---
+
+## Task 0: Preconditions
+
+**Step 1: Check the tools**
+
+Run: `go version && podman --version && kubectl version --client && helm version --short`
+Expected: Go 1.26.x, podman 5.x, kubectl, helm 3.x. If `helm` is missing: `nix shell nixpkgs#kubernetes-helm`.
+
+**Step 2: Check network access to the Go proxy and controller-gen**
+
+Run: `GOFLAGS=-mod=mod go list -m github.com/tarantool/go-config/v2@v2.0.1 && go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.16.5 --version`
+Expected: both print a version. This also confirms the module graph needs no private host.
+
+---
+
+## Task 1: Import the snapshot
+
+**Files:**
+- Create: everything under the repo root except the exclusions below.
+
+**Step 1: Copy the tree**
+
+```bash
+SRC=/home/boris/dev/github/tarantool/tdb-operator
+rsync -a \
+  --exclude '.git' --exclude 'bin/' --exclude 'demo.md' --exclude 'demo-*.yaml' \
+  --exclude '*.tgz' --exclude '.gitlab-ci.yml' --exclude 'scripts/stand-*' \
+  --exclude 'go-arch-lint-graph.svg' --exclude 'coverage.*' \
+  "$SRC"/ ./
+```
+
+The `*.tgz` subcharts are stale and Task 8 folds them. `demo.md` and the two demo values files are references for the quickstart in Task 11. Keep them in `$SRC`.
+
+**Step 2: Confirm the copy builds before any change**
+
+Run: `go build ./... && echo BUILD_OK`
+Expected: `BUILD_OK`. If a package fails, stop. The snapshot must build as-is.
+
+**Step 3: Do not commit yet**
+
+The first code commit comes at the end of Task 3 and contains the import, the renames and the fix.
+
+---
+
+## Task 2: Rename the module and the API group
+
+**Files:**
+- Modify: every file containing the old module path or the old group (332 and 104 files in the source).
+- Rename: `config/crd/bases/tarantooldb.dataplatform.vk.team_*.yaml`
+
+**Step 1: Rename the module path**
+
+```bash
+OLD=gitlab.corp.mail.ru/infra/paas/data-platform/tdb-operator
+grep -rIl "$OLD" --exclude-dir=.git . | xargs sed -i "s#$OLD#tarantool-operator#g"
+head -1 go.mod
+```
+
+Expected: `module tarantool-operator`.
+
+**Step 2: Rename the API group and the annotation domain**
+
+```bash
+grep -rIl 'tarantooldb\.dataplatform\.vk\.team' --exclude-dir=.git . \
+  | xargs sed -i 's#tarantooldb\.dataplatform\.vk\.team#tarantool.example.org#g'
+grep -rIl 'operator\.dataplatform\.vk\.team' --exclude-dir=.git . \
+  | xargs sed -i 's#operator\.dataplatform\.vk\.team#operator.tarantool.example.org#g'
+for f in config/crd/bases/tarantooldb.dataplatform.vk.team_*; do
+  mv "$f" "${f/tarantooldb.dataplatform.vk.team/tarantool.example.org}"
+done
+```
+
+The `queue.` and `columnstore.` groups stay for now. Task 4 deletes them.
+
+**Step 3: Regenerate and build**
+
+```bash
+make generate
+go build ./... && echo BUILD_OK
+```
+
+Expected: `BUILD_OK`. `make generate` rewrites the CRDs with the new group. If controller-gen complains about a module path without a dot, set `-mod=mod` in the `CONTROLLER_GEN` line of the Makefile and retry.
+
+**Step 4: Run the tests**
+
+Run: `go test ./... -count=1 2>&1 | tail -30`
+Expected: all packages `ok`. Record any package that fails on the pristine snapshot. Failures that also occur in `$SRC` are not caused by the rename. Check with `(cd $SRC && go test ./<pkg> -count=1)`.
+
+---
+
+## Task 3: Fix the pipeline bug (the first commit)
+
+Background: `operators/tt/controller/cluster_pipeline.go` passes a `*workload.ClusterEnsurer` as `Workloads`. Three places cast it with `.(*workload.Reconciler)`:
+`pkg/sdk/pipeline/pipeline_steps.go:92`, `pkg/sdk/pipeline/config.go:26`, `pkg/sdk/pipeline/post.go:26`.
+The cast fails for the wrapper type, so the recovery gates, the config phase and the post-config phase never run on the multi-CR path.
+
+`ClusterEnsurer.ReconcileAll` runs only `ReconcileCluster`. The full `Reconciler.ReconcileAll` also reconciles storage and router pods, which the replicaset controller owns. So the fix unwraps the wrapper for the config phases and keeps calling `ReconcileAll` on the original value.
+
+**Files:**
+- Create: `pkg/sdk/workload/reconciler_of.go`
+- Create: `pkg/sdk/workload/reconciler_of_test.go`
+- Modify: `pkg/sdk/pipeline/pipeline_steps.go:92`, `pkg/sdk/pipeline/config.go:26`, `pkg/sdk/pipeline/post.go:26`
+- Modify: `pkg/sdk/pipeline/pipeline_integration_test.go` (append a test)
+- Modify: `docs/plans/2026-10-02-tarantool-ce-operator-design.md` (fix the description of the fix)
+
+**Step 1: Write the failing regression test**
+
+Append to `pkg/sdk/pipeline/pipeline_integration_test.go`, and add the import `apierrors "k8s.io/apimachinery/pkg/api/errors"`:
+
+```go
+// TestReconcile_ClusterEnsurer_RunsConfigPhase guards the multi-CR wiring.
+// operators/tt passes a *workload.ClusterEnsurer as Workloads. The config phase
+// must still run, and the wrapper must keep reconciling cluster-wide objects only.
+func TestReconcile_ClusterEnsurer_RunsConfigPhase(t *testing.T) {
+	t.Parallel()
+	scheme := coverScheme(t)
+	h := integrationHandle()
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, clientCredSecret(h)).Build()
+	wr := &workload.Reconciler{Client: c, Scheme: scheme, MaxPodDeletesPerReconcile: 2}
+	r := &Reconciler{Options: sdktypes.PipelineOptions{
+		Client: c, Scheme: scheme, Hooks: integrationHooks{}, Sink: &coverSink{},
+		Workloads: &workload.ClusterEnsurer{Reconciler: wr}, JobsImage: "jobs:1", Labels: h.Labels,
+		DisableUpgrade: true, DisableRebalance: true,
+	}}
+	if _, err := r.Reconcile(context.Background(), h); err != nil {
+		t.Fatalf("reconcile: %v", err)
+	}
+
+	assertObjectExists(t, c, &corev1.ConfigMap{}, config.ConfigMapName(h), "ns")
+	anns := h.Object.GetAnnotations()
+	if anns == nil || anns[config.AnnotationConfigPublished] == "" {
+		t.Fatal("config phase did not run: missing config publish fingerprint annotation")
+	}
+
+	var pod corev1.Pod
+	key := types.NamespacedName{Name: "demo-storage-0-0", Namespace: "ns"}
+	if err := c.Get(context.Background(), key, &pod); !apierrors.IsNotFound(err) {
+		t.Fatalf("ClusterEnsurer must not create storage pods, got err=%v", err)
+	}
+}
+```
+
+**Step 2: Run it and watch it fail**
+
+Run: `go test ./pkg/sdk/pipeline/ -run TestReconcile_ClusterEnsurer_RunsConfigPhase -v`
+Expected: FAIL with `config phase did not run: missing config publish fingerprint annotation`. If it passes, the test does not reproduce the bug. Stop and investigate.
+
+**Step 3: Write the failing unit test for the helper**
+
+Create `pkg/sdk/workload/reconciler_of_test.go`:
+
+```go
+package workload
+
+import (
+	"context"
+	"testing"
+
+	"tarantool-operator/pkg/sdk/cluster"
+)
+
+type otherEnsurer struct{}
+
+func (otherEnsurer) ReconcileAll(context.Context, *cluster.Handle) error { return nil }
+func (otherEnsurer) IsWorkloadsIncomplete() bool                          { return false }
+
+func TestReconcilerOf(t *testing.T) {
+	t.Parallel()
+	wr := &Reconciler{}
+	cases := []struct {
+		name string
+		in   any
+		want *Reconciler
+	}{
+		{"reconciler", wr, wr},
+		{"cluster ensurer", &ClusterEnsurer{Reconciler: wr}, wr},
+		{"nil cluster ensurer", (*ClusterEnsurer)(nil), nil},
+		{"nil value", nil, nil},
+		{"unrelated ensurer", otherEnsurer{}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := ReconcilerOf(tc.in); got != tc.want {
+				t.Fatalf("ReconcilerOf(%s) = %p, want %p", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+```
+
+Run: `go test ./pkg/sdk/workload/ -run TestReconcilerOf -v`
+Expected: FAIL to compile with `undefined: ReconcilerOf`.
+
+**Step 4: Add the helper**
+
+Create `pkg/sdk/workload/reconciler_of.go`:
+
+```go
+package workload
+
+// ReconcilerOf returns the *Reconciler behind a workload Ensurer.
+//
+// The pipeline needs the concrete Reconciler for the recovery, config and
+// post-config phases. Callers pass either a *Reconciler or a *ClusterEnsurer,
+// which wraps one and runs only the cluster-wide workloads. Any other value
+// yields nil, and those phases are skipped.
+func ReconcilerOf(ensurer any) *Reconciler {
+	switch e := ensurer.(type) {
+	case *Reconciler:
+		return e
+	case *ClusterEnsurer:
+		if e == nil {
+			return nil
+		}
+		return e.Reconciler
+	default:
+		return nil
+	}
+}
+```
+
+Run: `go test ./pkg/sdk/workload/ -run TestReconcilerOf -v`
+Expected: PASS.
+
+**Step 5: Use the helper at the three call sites**
+
+`pkg/sdk/pipeline/pipeline_steps.go`, in `reconcileWorkloadsPhase`:
+
+```go
+// before
+wr, _ := opt.Workloads.(*workload.Reconciler)
+// after
+wr := workload.ReconcilerOf(opt.Workloads)
+```
+
+`pkg/sdk/pipeline/post.go`, in `reconcilePost`:
+
+```go
+// before
+wr, _ := opt.Workloads.(*workload.Reconciler)
+// after
+wr := workload.ReconcilerOf(opt.Workloads)
+```
+
+`pkg/sdk/pipeline/config.go`, in `reconcileConfig`:
+
+```go
+// before
+wr, ok := opt.Workloads.(*workload.Reconciler)
+if !ok || wr == nil {
+	return step, nil
+}
+// after
+wr := workload.ReconcilerOf(opt.Workloads)
+if wr == nil {
+	return step, nil
+}
+```
+
+Keep `ens.ReconcileAll(ctx, h)` in `reconcileWorkloadsPhase` calling the original `Ensurer`, not `wr`.
+
+**Step 6: Run the regression test, then everything**
+
+Run: `go test ./pkg/sdk/pipeline/ -run TestReconcile_ClusterEnsurer_RunsConfigPhase -v`
+Expected: PASS.
+
+Run: `go vet ./... && go test ./... -count=1 2>&1 | tail -30`
+Expected: all `ok`. The recovery gates (PVC replace, pod bounce) now also run on the multi-CR path, because they use the same `wr`. If a test in `operators/tt` now fails, read it before changing it. It may have relied on the gates being skipped.
+
+**Step 7: Correct the design doc**
+
+In `docs/plans/2026-10-02-tarantool-ce-operator-design.md`, replace the sentence
+"The clean fix passes the underlying `*workload.Reconciler` to the pipeline." with:
+"The fix adds `workload.ReconcilerOf`, which unwraps `*ClusterEnsurer` for the recovery, config and post-config phases. `ReconcileAll` keeps running on the original ensurer, because the wrapper deliberately reconciles cluster-wide objects only."
+
+**Step 8: Commit (user runs it)**
+
+```bash
+git add -A
+git commit -m "feat: import tdb-operator snapshot, rename module and group, fix pipeline config phase" \
+  -m "Import without history. Module is now tarantool-operator and the API group tarantool.example.org (placeholders). Fix the pipeline cast that skipped the recovery, config and post-config phases for ClusterEnsurer through workload.ReconcilerOf, with a regression test." \
+  -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+```
+
+---
+
+## Task 4: Add `verify-open` (red on purpose)
+
+**Files:**
+- Create: `scripts/verify-open.sh`
+- Modify: `Makefile`
+
+**Step 1: Write the script**
+
+```bash
+#!/usr/bin/env bash
+# Fails when a closed-source or corp-bound input appears in the tree.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+patterns='corp\.mail\.ru|mail\.ru|devmail\.ru|vk\.team|vkcs|vkteam|VKDPDEV|redos|red-soft|registry-gitlab|app\.vshard_bootstrapper|/app/tarantooldb|tarantooldb|\bTCM\b|\btcm\b'
+
+hits=$(grep -rInE "$patterns" \
+  --exclude-dir=.git --exclude-dir=plans \
+  --exclude=verify-open.sh --exclude=go.sum . || true)
+
+if [ -n "$hits" ]; then
+  echo "$hits" | cut -d: -f1 | sort | uniq -c | sort -rn | head -40
+  echo "verify-open: $(echo "$hits" | wc -l) closed or corp-bound references found" >&2
+  exit 1
+fi
+echo "verify-open: clean"
+```
+
+`docs/plans` is excluded because the design and plan documents name the closed items on purpose.
+
+**Step 2: Add the make target**
+
+In `Makefile`, add `verify-open` to `.PHONY` and:
+
+```make
+verify-open:
+	bash ./scripts/verify-open.sh
+	GOPRIVATE= GOFLAGS=-mod=readonly go build ./...
+```
+
+**Step 3: Run it and record the baseline**
+
+Run: `chmod +x scripts/verify-open.sh && make verify-open 2>&1 | tail -45`
+Expected: FAIL with a large count. Write the total into the commit message. Every later task must lower it. Task 12 requires `verify-open: clean`.
+
+**Step 4: Commit (user runs it)**
+
+```bash
+git add scripts/verify-open.sh Makefile
+git commit -m "build: add verify-open to track closed inputs" \
+  -m "Baseline: <N> references. The target fails until the cleanup tasks finish." \
+  -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+```
+
+---
+
+## Task 5: Remove TQE and TCS
+
+**Step 1: Delete the products**
+
+```bash
+git rm -rq operators/tqe operators/tcs cmd/tqe-manager cmd/tcs-manager \
+  charts/tqe-operator charts/tcs-operator charts/tarantool-queue charts/tarantool-columnstore \
+  test/matrix/tqe test/matrix/tcs test/e2e/tqe_pipeline_test.go test/e2e/tcs_pipeline_test.go
+git rm -q config/crd/bases/queue.dataplatform.vk.team_* config/crd/bases/columnstore.dataplatform.vk.team_*
+```
+
+**Step 2: Fix the build files**
+
+- `Makefile`: delete the `operators/tqe`, `operators/tcs` lines in `generate`, the `tqe`/`tcs` copies in `charts-sync-crd`, the `tqe-operator`, `tcs-operator`, `tarantool-queue`, `tarantool-columnstore` entries in `charts-deps`, `charts-pack-*`, `charts-lint-ci`, and the `tqe-manager`/`tcs-manager` build lines.
+- `Dockerfile`: delete the `tqe-manager` and `tcs-manager` build and `COPY` lines. Task 9 replaces the whole file.
+- `.go-arch-lint.yml`: delete the `tqe` and `tcs` components and their `deps`.
+- `scripts/`: delete anything that mentions `tqe` or `tcs` (`grep -l -i -E 'tqe|tcs' scripts/*`).
+- `test/matrix`: delete `tqe` and `tcs` from the package list in the README and the `e2e-matrix` target.
+
+**Step 3: Build, test, count**
+
+```bash
+go build ./... && go vet ./... && go test ./... -count=1 2>&1 | tail -20
+grep -rIn -i -E 'tqe|tcs|queue\.dataplatform|columnstore' --exclude-dir=.git --exclude-dir=plans . | head -20
+make verify-open 2>&1 | tail -3
+```
+
+Expected: build and tests pass. The grep should show only comments and docs. Fix those. `verify-open` count is lower than the baseline.
+
+**Step 4: Commit (user runs it)**
+
+`git add -A && git commit -m "refactor: remove TQE and TCS products" ...` with the trailer.
+
+---
+
+## Task 6: Remove the edition layer, centralized delivery, go-discovery and TCM
+
+This is the riskiest task. Work in small compile-driven steps and commit after each group.
+
+**Group A: TCM**
+
+Files to delete or edit: `pkg/sdk/workload` TCM pod and Service code, `pkg/sdk/config/render.go` (`RenderTCMYAML*`, `buildTCMDoc`), `reconcileTCMConfigSecret` in `pkg/sdk/config/publish.go`, `ReconcileTCM` in `reconcile_cluster.go`, the TCM types in `pkg/sdk/types`, the `tcm` spec field in `operators/tdb/api/v1alpha1`, the `tcm` values in the chart.
+
+Find them: `grep -rIln -i -E '\btcm\b' --include=*.go pkg operators cmd | grep -v _test`
+Delete the code, then the tests that fail to compile, then run `make generate`.
+
+**Group B: edition layer**
+
+- Delete `pkg/sdk/edition` (including `ee/`).
+- In `internal/operator/manager/manager.go` delete the `--edition` flag, `TDB_EDITION`, `resolveEdition`, and the `edition.Registry` wiring. Controllers that take `Edition: reg` lose that field.
+- Delete `cmd/manager-ce` and `cmd/manager-ee`. `cmd/manager` is the only entry point.
+- Webhooks: `ValidateConfigStorage(ed, ...)` becomes a CE rule inline: only `file` is valid.
+
+**Group C: centralized delivery and discovery**
+
+- Delete `pkg/sdk/config/delivery/centralized`, `pkg/sdk/config/publish_etcd.go`, `pkg/sdk/discovery`, the `EEHooks` usage in `operators/tt/controller` (drift, watches).
+- In `pkg/sdk/api/common/v1alpha1/rfc_types.go` remove `EtcdConfigStorageSpec`, `TarantoolConfigStorageSpec`, the integrity fields. `ConfigStorageSpec` keeps `file` only.
+- Delete the etcd workload code (`pkg/sdk/workload/etcd.go`, etcd image and PVC settings).
+- Run `go mod tidy`. Expected: `go-storage`, `go-discovery` and their dependencies disappear from `go.mod`. If one stays, find the importer with `go mod why -m <module>`.
+
+**Gate after each group**
+
+```bash
+go build ./... && go vet ./... && go test ./... -count=1 2>&1 | tail -20
+grep -rIn -i -E 'etcd|centralized|go-discovery|go-storage|integrity|edition' --include=*.go pkg operators cmd internal | grep -v _test | head -30
+make verify-open 2>&1 | tail -3
+```
+
+Expected: build and tests pass, the grep list shrinks to zero for the removed concepts (the `etcd` word may stay in a comment about vshard or in the discover Job, review each hit), the `verify-open` count falls.
+
+**Commit (user runs it)** after each group:
+`refactor: remove TCM`, `refactor: remove edition layer`, `refactor: remove centralized config delivery`.
+
+---
+
+## Task 7: Verify and then remove iproto TLS
+
+**Step 1: Test that CE rejects iproto TLS**
+
+```bash
+mkdir -p /tmp/tlscheck && cd /tmp/tlscheck
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -subj '/CN=localhost' -days 1
+cat > config.yml <<'EOF'
+credentials:
+  users:
+    guest:
+      roles: [super]
+iproto:
+  listen:
+    - uri: 0.0.0.0:3301
+      params:
+        transport: ssl
+        ssl_cert_file: /certs/cert.pem
+        ssl_key_file: /certs/key.pem
+groups:
+  g:
+    replicasets:
+      r:
+        instances:
+          i: {}
+EOF
+podman run --rm -v "$PWD":/certs:Z -e TT_INSTANCE_NAME=i \
+  tarantool/tarantool:3 tarantool --config /certs/config.yml 2>&1 | head -15
+cd - >/dev/null
+```
+
+Expected: the process exits with an error saying SSL or the `transport` parameter is not supported in this build. Pick the exact tag from the Docker Hub tags (`tarantool/tarantool:3.x`) and record it. If the instance starts and listens with TLS, stop: keep TLS in the operator and drop this task.
+
+**Step 2: Remove the TLS feature (only if Step 1 confirms the error)**
+
+Find: `grep -rIln -E 'TLS|tls\.' --include=*.go pkg operators | grep -v _test`. Remove `spec.tls`, the managed certificate Secret code, `TLSEnabled`, `tlsCAPath` and friends. Keep `trustBundle`, which sets `SSL_CERT_FILE` for outbound TLS (S3 through rclone) and does not need Enterprise.
+
+**Step 3: Gate and commit**
+
+`go build ./... && go test ./... -count=1`, then (user runs) `refactor: remove iproto TLS (Enterprise only)`.
+
+---
+
+## Task 8: Rename kinds and fold the charts
+
+**Step 1: Check for identifier conflicts**
+
+```bash
+grep -rIoh -E '\bTarantool(Cluster|Storage|Routers|Backup|Restore)[A-Za-z]*' --include=*.go . | sort -u
+```
+
+Expected: no output. Any hit is a conflict to resolve first.
+
+**Step 2: Rename Go identifiers, CRD kinds and plurals**
+
+```bash
+files=$(grep -rIlE 'Tdb(Cluster|Storage|Routers|Backup|Restore)|tdb(cluster|storage|router|backup|restore)' --exclude-dir=.git --exclude-dir=plans .)
+echo "$files" | xargs sed -i -E \
+  -e 's/\bTdb(Cluster|Storage|Routers|Backup|Restore)/Tarantool\1/g' \
+  -e 's/\btdb(clusters|storages|routers|backups|restores)\b/tarantool\1/g'
+for f in config/crd/bases/*tdb*; do mv "$f" "${f//tdb/tarantool}"; done
+make generate && go build ./... && go test ./... -count=1 2>&1 | tail -20
+```
+
+Expected: build and tests pass. Review `git diff --stat` for surprises, for example short names (`tdb`) in `kubebuilder` markers: `grep -rn 'shortName' operators`. Set short names to `tnt` or similar by hand.
+
+**Step 3: Fold the library subcharts**
+
+Create `charts/tarantool-operator` from `charts/tdb-operator` plus the templates of `charts/tarantool-base-operator` (copy `templates/_*.tpl`, merge `_helpers.tpl`, keep the `{{- define "tarantool-operator.xxx" }}` names consistent). Create `charts/tarantool-cluster` from `charts/tarantooldb` plus `charts/tarantool-base-app`. Then:
+
+```bash
+git rm -rq charts/tdb-operator charts/tarantooldb charts/tarantool-sample charts/tarantool-base-operator charts/tarantool-base-app
+```
+
+Remove `Chart.lock`, `dependencies:` and all `*.tgz`. Delete the `charts-deps`, `charts-pack-*` make targets and the `ensure-helm` helper dependency step. Update `charts-sync-crd` to the new chart paths.
+
+**Step 4: Chart fixes found while running tdb-operator**
+
+- `storage.persistence.storageClassName` and its WAL variant: document that the operator never assumes a default StorageClass, and fail rendering with a clear message when empty and `pvcStorageClassRequired` is true (default true).
+- Remove all `replicasets`/`instances` from `examples/*.yaml`. The operator owns the topology (pods are `routers-001-0`, `storages-001-0`).
+- Remove the `app.vshard_bootstrapper` module from the default `routers` group.
+- Defaults: `image.repository: tarantool/tarantool`, `jobsImage` empty (set in Task 9).
+
+**Step 5: Gate**
+
+```bash
+helm lint charts/tarantool-operator charts/tarantool-cluster
+helm template smoke charts/tarantool-operator -n tarantool-system | grep -c 'kind: CustomResourceDefinition'
+helm template smoke charts/tarantool-cluster -n demo --set storage.persistence.storageClassName=local-path | grep -E '^kind: Tarantool'
+```
+
+Expected: lint clean, 7 CRDs (cluster, storage, routers, backup, restore, TtCluster, TtReplicaset), and the three `TarantoolCluster`, `TarantoolStorage`, `TarantoolRouters` documents.
+
+**Commit (user runs it)**: `refactor: rename kinds to Tarantool*`, then `refactor(charts): fold library subcharts`.
+
+---
+
+## Task 9: Public images
+
+**Files:**
+- Create: `build/Dockerfile` (operator + instance manager)
+- Create: `build/Dockerfile.jobs` (tt + rclone + kubectl)
+- Create: `build/Dockerfile.tarantool` (reference operand)
+- Delete: `Dockerfile`, `.dockerignore` entries that name corp paths
+
+**Step 1: Operator image**
+
+```dockerfile
+FROM golang:1.26 AS builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/manager ./cmd/manager \
+ && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/im ./cmd/instance-manager
+
+FROM gcr.io/distroless/static:nonroot
+COPY --from=builder /out/manager /manager
+COPY --from=builder /out/im /im
+USER 65532:65532
+ENTRYPOINT ["/manager"]
+```
+
+Rename the binary `/tdb-im` to `/im` everywhere: `grep -rn 'tdb-im' --exclude-dir=.git --exclude-dir=plans .`. Remove the `run-manager` symlink and update the chart `command`.
+
+Build and check: `podman build -f build/Dockerfile -t tarantool-operator:dev .`
+Expected: success. The init container that copies the instance manager must still find it (`pkg/sdk/workload/instance_manager.go`).
+
+**Step 2: Jobs image**
+
+Build from `alpine`, install `kubectl` and `rclone` from their official release archives, and `tt` from the tarantool/tt release archive. Pin each version and verify the SHA256 sums in the Dockerfile. Check what the Jobs run: `grep -rIn -E '"(tt|rclone|kubectl)' --include=*.go pkg | grep -v _test`.
+
+Verify: `podman run --rm tarantool-operator-jobs:dev sh -c 'tt version && rclone version && kubectl version --client'`
+Expected: three versions.
+
+**Step 3: Reference operand image**
+
+`FROM tarantool/tarantool:<tag from Task 7>`, add `vshard`, `crud` and `metrics` rocks, and a minimal app that defines the router and storage roles the example values use. First find how rocks install in that image: `podman run --rm tarantool/tarantool:<tag> sh -c 'which tt tarantoolctl; ls /usr/local/bin'`, then use `tt rocks` or `tarantoolctl rocks install vshard`. Record the working command in the Dockerfile comment.
+
+Verify: start it with podman and call `require('vshard')`, `require('crud')`, `require('metrics')` through `tarantool -e`.
+
+**Step 4: Point defaults at the new images**
+
+Chart values: operator image `tarantool-operator`, jobs image `tarantool-operator-jobs`, operand `tarantool/tarantool`. Registry prefixes are empty by default so users set `imageRegistry`.
+
+**Commit (user runs it)**: `build: public Dockerfiles for operator, jobs and reference operand`.
+
+---
+
+## Task 10: Real-cluster e2e on kind or k3s with podman
+
+**Files:**
+- Create: `test/e2e/cluster.sh`
+- Modify: `Makefile` (`e2e-kind` target)
+
+**Step 1: Write the script**
+
+Steps the script performs, each with a failing exit on error:
+
+1. Create or reuse the cluster (`KIND_EXPERIMENTAL_PROVIDER=podman kind create cluster --name tarantool-e2e`, or reuse the current k3s context when `USE_CURRENT_CONTEXT=1`).
+2. Build the three images, `podman save` each and import (`kind load image-archive`, or `sudo k3s ctr images import -`). Verify the import with a listing before installing. A missing image is the failure mode we hit before (`ImagePullBackOff` with `403`).
+3. `helm upgrade --install` the operator, then the cluster chart with `storage.persistence.storageClassName` set.
+4. `kubectl wait --for=condition=Ready tarantoolcluster/demo --timeout=10m`.
+5. Check the bootstrap: `box.space._bucket:count()` on the storage master through a router call is greater than zero. This proves the config and bootstrap phase ran.
+6. Write and read one tuple through the router with `crud`.
+7. Kill the storage pod and wait for Ready again.
+8. Uninstall and delete the namespaces.
+
+**Step 2: Run it**
+
+Run: `make e2e-kind`
+Expected: exits 0 and prints each step. If step 5 reports zero buckets, the pipeline fix did not reach the real wiring. Debug with `kubectl -n tarantool-system logs deploy/tarantool-operator`.
+
+**Commit (user runs it)**: `test: add real-cluster e2e`.
+
+---
+
+## Task 11: CI, docs, license
+
+**Step 1: GitHub Actions**
+
+Create `.github/workflows/ci.yml` with jobs: `unit` (`go vet`, `go test -race ./...`), `lint` (golangci-lint, `make archlint`, `make verify-crd`), `charts` (`helm lint`, `helm template`), `verify-open` (`make verify-open`), `e2e` (kind with podman, `make e2e-kind`, on pushes to main only).
+
+**Step 2: English docs**
+
+Replace `README.md` with an English version: what it is, CE-only scope, the CRDs, the pipeline phases (reuse the Mermaid diagrams), install steps, uninstall. Translate or drop each file under `docs/` (Russian). Derive `docs/quickstart.md` from `$SRC/demo.md` and keep only the CE parts: kubeconfig, image import, operator install, cluster install with `storageClassName`, watching, connecting, scenarios, cleanup, troubleshooting rows that still apply.
+
+**Step 3: License (blocked on the user)**
+
+Do not add a `LICENSE` file until the user confirms two things: the license (Tarantool itself uses BSD-2-Clause) and the right to open this code. Leave a `TODO` line in the README.
+
+**Commit (user runs it)**: `ci: add GitHub Actions` and `docs: English README and quickstart`.
+
+---
+
+## Task 12: Final verification
+
+**Step 1: Zero closed references**
+
+Run: `make verify-open`
+Expected: `verify-open: clean` and a successful `GOPRIVATE= GOFLAGS=-mod=readonly go build ./...`.
+
+**Step 2: Full checks**
+
+Run: `make check` (generate, vet, test, race, lint, archlint, verify-crd) and `make e2e-kind`.
+Expected: all green.
+
+**Step 3: Clean-room build**
+
+```bash
+rm -rf /tmp/to-clone && git clone . /tmp/to-clone && cd /tmp/to-clone
+GOFLAGS=-mod=readonly GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org go build ./...
+podman build -f build/Dockerfile -t tarantool-operator:clean .
+```
+
+Expected: both succeed from a fresh clone with only public inputs.
+
+**Step 4: Review**
+
+Use @superpowers:requesting-code-review on the whole branch. Pay attention to: leftover `etcd` and `edition` words in comments, status reasons that mention removed features, the failure catalog entries for TCM and etcd, webhook configuration names, and metric names that contain the old product name.
+
+---
+
+## Risks to watch during execution
+
+- Task 6 can expose coupling between SDK packages. Use `go-arch-lint` and `go mod why` before deleting more than one package at a time.
+- Task 3 turns on the recovery gates for the multi-CR path for the first time. Treat a new failing test in `operators/tt` as information.
+- Task 9 Step 3 depends on how the official image installs rocks. Resolve this before Task 10.
+- The license and the right to publish are decisions outside the code. They block the first public push, not development.
