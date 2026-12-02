@@ -7,10 +7,10 @@ GREMLINS ?= gremlins
 MUTATION_PKG ?= ./pkg/sdk/config
 MUTATION_EFFICACY ?= 55
 STRESS_COUNT ?= 100
-STRESS_PKGS ?= ./pkg/sdk/config/... ./pkg/sdk/discovery/... ./pkg/sdk/instance/...
+STRESS_PKGS ?= ./pkg/sdk/config/... ./pkg/sdk/instance/...
 # Fuzz defaults (override: make fuzz FUZZ_TIME=5m FUZZ_PKG=./pkg/sdk/config)
 FUZZ_PKG ?= ./pkg/sdk/config
-FUZZ_FUNC ?= FuzzConfigContentDigest
+FUZZ_FUNC ?= FuzzStableCollectorDigest
 FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2

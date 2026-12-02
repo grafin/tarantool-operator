@@ -3,16 +3,13 @@ package config
 import (
 	"context"
 	"fmt"
-	"net"
 	"sort"
-	"strconv"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
-	"tarantool-operator/pkg/sdk/topology"
 	"tarantool-operator/pkg/sdk/tt"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload/meta"
@@ -46,37 +43,12 @@ func ResolveJobsImage(h *cluster.Handle, fallbackDefault string) string {
 	return strings.TrimSpace(fallbackDefault)
 }
 
-func etcdPrefix(h *cluster.Handle) string {
-	if h != nil && h.Plat.Etcd.Prefix != "" {
-		return h.Plat.Etcd.Prefix
-	}
-	if h != nil && h.Config.Publish.Prefix != "" {
-		return strings.TrimSpace(h.Config.Publish.Prefix)
-	}
-	return DefaultEtcdPrefix
-}
-
-func storagePrefix(h *cluster.Handle) string {
-	if h != nil && h.Plat.ConfigStorage.Prefix != "" {
-		return h.Plat.ConfigStorage.Prefix
-	}
-	if h != nil && h.Config.Publish.Prefix != "" {
-		return strings.TrimSpace(h.Config.Publish.Prefix)
-	}
-	return DefaultEtcdPrefix
-}
-
 const (
-	yamlCredPasswordKey       = "pass" + "word"
-	yamlClientPasswordTpl     = "{{ context.client_" + "password" + " }}"
-	yamlAdminPasswordTpl      = "{{ context.admin_" + "password" + " }}"
-	envClientCred             = "TT_CLIENT_" + "CRED"
-	envAdminCred              = "TT_ADMIN_" + "CRED"
-	envConfigEtcdEndpoints    = "TT_CONFIG_ETCD_ENDPOINTS"
-	envConfigEtcdPrefix       = "TT_CONFIG_ETCD_PREFIX"
-	envConfigEtcdHTTPTimeout  = "TT_CONFIG_ETCD_HTTP_REQUEST_TIMEOUT"
-	envConfigStorageEndpoints = "TT_CONFIG_STORAGE_ENDPOINTS"
-	envConfigStoragePrefix    = "TT_CONFIG_STORAGE_PREFIX"
+	yamlCredPasswordKey   = "pass" + "word"
+	yamlClientPasswordTpl = "{{ context.client_" + "password" + " }}"
+	yamlAdminPasswordTpl  = "{{ context.admin_" + "password" + " }}"
+	envClientCred         = "TT_CLIENT_" + "CRED"
+	envAdminCred          = "TT_ADMIN_" + "CRED"
 )
 
 func TLSEnabled(h *cluster.Handle) bool {
@@ -154,14 +126,8 @@ func PodHasCredentialEnv(pod *corev1.Pod, h *cluster.Handle) bool {
 }
 
 // AppPodNeedsCentralConfigRecreate is true when an existing storage/router pod
-// lacks config env/volumes required for its publish mode (file / etcd / config.storage).
+// lacks config env/volumes required for file delivery.
 func AppPodNeedsCentralConfigRecreate(pod *corev1.Pod, h *cluster.Handle) bool {
-	if UsesEtcdConfig(h) && !podHasEtcdConfigEnv(pod, h) {
-		return true
-	}
-	if UsesTarantoolStorageConfig(h) && !podHasConfigStorageEnv(pod, h) {
-		return true
-	}
 	if UsesFileConfig(h) && !podHasFileConfigEnv(pod, h) {
 		return true
 	}
@@ -237,95 +203,4 @@ func skipExtraCredUser(name, clientUser string) bool {
 
 func ConfigMapName(h *cluster.Handle) string {
 	return h.Instance() + "-config"
-}
-
-// EtcdClientEndpoints returns etcd client URLs for publish, instance env, and watches.
-func EtcdClientEndpoints(h *cluster.Handle) []string {
-	return etcdClientEndpoints(h)
-}
-
-func etcdClientEndpoints(h *cluster.Handle) []string {
-	if h == nil {
-		return nil
-	}
-	if len(h.Plat.Etcd.Endpoints) > 0 {
-		return append([]string(nil), h.Plat.Etcd.Endpoints...)
-	}
-	instance := h.Instance()
-	headless := instance + "-etcd-headless"
-	n := topology.EtcdCount(h.Plat.Topology)
-	eps := make([]string, 0, n)
-	for i := 0; i < n; i++ {
-		name := fmt.Sprintf("%s-etcd-%d", instance, i)
-		eps = append(eps, "http://"+net.JoinHostPort(meta.PodServiceFQDN(name, headless, h.Namespace()), strconv.FormatInt(int64(meta.DefaultEtcdPort), 10)))
-	}
-	return eps
-}
-
-// EtcdConfigEnv wires Tarantool 3 centralized config from etcd (TT_CONFIG_ETCD_*).
-func EtcdConfigEnv(h *cluster.Handle) []corev1.EnvVar {
-	out := []corev1.EnvVar{
-		{Name: envConfigEtcdEndpoints, Value: strings.Join(etcdClientEndpoints(h), ",")},
-		{Name: envConfigEtcdPrefix, Value: etcdPrefix(h)},
-	}
-	if h.Plat.Etcd.HTTPTimeoutSec > 0 {
-		out = append(out, corev1.EnvVar{
-			Name:  envConfigEtcdHTTPTimeout,
-			Value: fmt.Sprintf("%d", h.Plat.Etcd.HTTPTimeoutSec),
-		})
-	}
-	return out
-}
-
-// ConfigStorageClientEndpoints returns config.storage client URLs for publish and instance bootstrap.
-func ConfigStorageClientEndpoints(h *cluster.Handle) []string {
-	return configStorageClientEndpoints(h)
-}
-
-func configStorageClientEndpoints(h *cluster.Handle) []string {
-	if h == nil {
-		return nil
-	}
-	if len(h.Plat.ConfigStorage.Endpoints) > 0 {
-		return append([]string(nil), h.Plat.ConfigStorage.Endpoints...)
-	}
-	instance := h.Instance()
-	headless := instance + "-config-storage-headless"
-	n := h.Plat.Topology.ConfigStorageCount
-	eps := make([]string, 0, n)
-	for i := 0; i < n; i++ {
-		name := fmt.Sprintf("%s-config-storage-%d", instance, i)
-		host := meta.PodServiceFQDN(name, headless, h.Namespace())
-		eps = append(eps, fmt.Sprintf("%s:%d", strings.TrimSuffix(host, "."), meta.DefaultAppPort))
-	}
-	return eps
-}
-
-// ConfigStorageConfigEnv wires Tarantool 3 centralized config from config.storage.
-func ConfigStorageConfigEnv(h *cluster.Handle) []corev1.EnvVar {
-	return []corev1.EnvVar{
-		{Name: envConfigStorageEndpoints, Value: strings.Join(configStorageClientEndpoints(h), ",")},
-		{Name: envConfigStoragePrefix, Value: storagePrefix(h)},
-	}
-}
-
-func podHasEtcdConfigEnv(pod *corev1.Pod, h *cluster.Handle) bool {
-	want := ""
-	for _, e := range EtcdConfigEnv(h) {
-		if e.Name == envConfigEtcdEndpoints {
-			want = e.Value
-			break
-		}
-	}
-	if want == "" {
-		return false
-	}
-	for _, c := range pod.Spec.Containers {
-		for _, e := range c.Env {
-			if e.Name == envConfigEtcdEndpoints {
-				return e.Value == want
-			}
-		}
-	}
-	return false
 }

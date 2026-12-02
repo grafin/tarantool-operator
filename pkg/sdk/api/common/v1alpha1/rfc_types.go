@@ -19,67 +19,17 @@ type NativeConfig struct {
 // ConfigDeliverySpec selects how instances receive configuration (TtCluster).
 type ConfigDeliverySpec struct {
 	// +kubebuilder:validation:Enum=file
-	// file is the only CE mode; etcd/tarantool are EE via TdbCluster.configStorage.
+	// file is the only supported mode.
 	Type string `json:"type"`
 }
 
-// ConfigStorageSpec selects centralized config storage (TdbCluster).
+// ConfigStorageSpec selects where the cluster config is stored (TdbCluster).
 type ConfigStorageSpec struct {
-	File      *FileConfigStorageSpec      `json:"file,omitempty"`
-	Etcd      *EtcdConfigStorageSpec      `json:"etcd,omitempty"`
-	Tarantool *TarantoolConfigStorageSpec `json:"tarantool,omitempty"`
-	// Integrity enables EE hash/signature publish (go-storage integrity.Codec).
-	Integrity *IntegritySpec `json:"integrity,omitempty"`
+	File *FileConfigStorageSpec `json:"file,omitempty"`
 }
 
-// IntegritySpec configures EE config publish integrity (tt cluster publish parity).
-type IntegritySpec struct {
-	Enabled       bool   `json:"enabled,omitempty"`
-	SigningSecret string `json:"signingSecret,omitempty"`
-}
-
-// FileConfigStorageSpec stores full config in a Kubernetes Secret (CE).
+// FileConfigStorageSpec stores the full config in a Kubernetes Secret and ConfigMap.
 type FileConfigStorageSpec struct{}
-
-// EtcdConfigStorageSpec is etcd-backed config storage (EE).
-type EtcdConfigStorageSpec struct {
-	Managed  *ManagedEtcdStorageSpec  `json:"managed,omitempty"`
-	External *ExternalEtcdStorageSpec `json:"external,omitempty"`
-}
-
-// ManagedEtcdStorageSpec runs etcd pods managed by the operator.
-type ManagedEtcdStorageSpec struct {
-	Replicas    int32            `json:"replicas"`
-	Persistence *EtcdPersistence `json:"persistence,omitempty"`
-}
-
-// ExternalEtcdStorageSpec uses customer etcd.
-type ExternalEtcdStorageSpec struct {
-	Endpoints         []string `json:"endpoints"`
-	Prefix            string   `json:"prefix"`
-	CredentialsSecret string   `json:"credentialsSecret,omitempty"`
-	TLS               *TLSSpec `json:"tls,omitempty"`
-}
-
-// TarantoolConfigStorageSpec uses Tarantool config.storage role (EE).
-type TarantoolConfigStorageSpec struct {
-	Managed  *ManagedTarantoolStorageSpec  `json:"managed,omitempty"`
-	External *ExternalTarantoolStorageSpec `json:"external,omitempty"`
-}
-
-// ManagedTarantoolStorageSpec runs config.storage replicas.
-type ManagedTarantoolStorageSpec struct {
-	Replicas    int32            `json:"replicas"`
-	Persistence *EtcdPersistence `json:"persistence,omitempty"`
-	Prefix      string           `json:"prefix,omitempty"`
-}
-
-// ExternalTarantoolStorageSpec uses external config.storage endpoints.
-type ExternalTarantoolStorageSpec struct {
-	Endpoints         []string `json:"endpoints"`
-	Prefix            string   `json:"prefix"`
-	CredentialsSecret string   `json:"credentialsSecret,omitempty"`
-}
 
 // GroupPersistenceSpec is per-group data/wal PVC sizing.
 type GroupPersistenceSpec struct {

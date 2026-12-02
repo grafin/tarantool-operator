@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -12,7 +11,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	"tarantool-operator/pkg/sdk/cluster"
-	deliverycentralized "tarantool-operator/pkg/sdk/config/delivery/centralized"
 	"tarantool-operator/pkg/sdk/platform"
 	"tarantool-operator/pkg/sdk/workload/meta"
 )
@@ -62,7 +60,7 @@ func createOrUpdateConfigMap(ctx context.Context, r *Reconciler, cm *corev1.Conf
 	return res, err
 }
 
-// ReconcileConfigPublish publishes config via go-storage or file Secret.
+// ReconcileConfigPublish publishes config via the file Secret.
 func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Handle, _ string) (bool, error) {
 	if err := ValidateConfigYAML(ctx, h); err != nil {
 		return false, err
@@ -81,9 +79,6 @@ func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Hand
 		return false, err
 	}
 	if err := r.publishConfigYAML(ctx, h, []byte(yaml)); err != nil {
-		if errors.Is(err, deliverycentralized.ErrPublishLocked) {
-			return true, nil
-		}
 		return false, err
 	}
 	if publishMode(h) == PublishModeFile {

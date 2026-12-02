@@ -15,34 +15,14 @@ func TestValidateConfigDelivery(t *testing.T) {
 			t.Fatalf("type %q: %v", typ, err)
 		}
 	}
-	for _, typ := range []string{config.PublishModeEtcd, config.PublishModeTarantool, "bogus"} {
+	for _, typ := range []string{"etcd", "tarantool"} {
 		err := config.ValidateConfigDelivery(commonv1.ConfigDeliverySpec{Type: typ})
-		if err == nil || !strings.Contains(err.Error(), "Tarantool Enterprise Edition") {
-			t.Fatalf("type %q: want rejection, got %v", typ, err)
+		if err == nil || !strings.Contains(err.Error(), "requires Tarantool Enterprise Edition") {
+			t.Fatalf("type %q: want EE message, got %v", typ, err)
 		}
 	}
-}
-
-func TestValidateConfigStorage(t *testing.T) {
-	t.Parallel()
-	if err := config.ValidateConfigStorage(commonv1.ConfigStorageSpec{File: &commonv1.FileConfigStorageSpec{}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := config.ValidateConfigStorage(commonv1.ConfigStorageSpec{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := config.ValidateConfigStorage(commonv1.ConfigStorageSpec{Integrity: &commonv1.IntegritySpec{}}); err != nil {
-		t.Fatalf("disabled integrity must pass: %v", err)
-	}
-	rejected := map[string]commonv1.ConfigStorageSpec{
-		"etcd":      {Etcd: &commonv1.EtcdConfigStorageSpec{Managed: &commonv1.ManagedEtcdStorageSpec{Replicas: 3}}},
-		"tarantool": {Tarantool: &commonv1.TarantoolConfigStorageSpec{}},
-		"integrity": {Integrity: &commonv1.IntegritySpec{Enabled: true}},
-	}
-	for field, spec := range rejected {
-		err := config.ValidateConfigStorage(spec)
-		if err == nil || !strings.Contains(err.Error(), "configStorage."+field) {
-			t.Fatalf("%s: want rejection, got %v", field, err)
-		}
+	err := config.ValidateConfigDelivery(commonv1.ConfigDeliverySpec{Type: "bogus"})
+	if err == nil || !strings.Contains(err.Error(), `"bogus" is not supported`) || strings.Contains(err.Error(), "Enterprise") {
+		t.Fatalf("bogus: want not-supported message, got %v", err)
 	}
 }

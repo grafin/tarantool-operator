@@ -285,7 +285,6 @@ func (r *Reconciler) createStoragePod(
 		corev1.EnvVar{Name: envTTWalDir, Value: walDir},
 		corev1.EnvVar{Name: envTTInstanceName, Value: name},
 	)
-	env = append(env, EtcdConfigEnv(h)...)
 	env = append(env, CredentialEnv(h)...)
 	var err error
 	vols, mounts, err = AppendServerTLS(ctx, r.Client, h, vols, mounts)

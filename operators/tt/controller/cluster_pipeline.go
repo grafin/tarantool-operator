@@ -21,7 +21,6 @@ import (
 type ClusterPipelineRunner struct {
 	Client                      client.Client
 	Scheme                      *runtime.Scheme
-	Caps                        pipeline.Capabilities
 	Wiring                      ClusterWiring
 	DefaultJobsImage            string
 	DefaultInstanceManagerImage string
@@ -78,7 +77,7 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 			pipeOpts.Addons = addons
 		}
 	}
-	pipe := &pipeline.Reconciler{Options: pipeOpts, Caps: r.Caps}
+	pipe := &pipeline.Reconciler{Options: pipeOpts}
 	res, err := pipe.Reconcile(ctx, h)
 	if err != nil {
 		return res, err

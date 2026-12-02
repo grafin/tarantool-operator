@@ -70,125 +70,12 @@ spec:
                 type: object
                 x-kubernetes-preserve-unknown-fields: true
               configStorage:
-                description: ConfigStorageSpec selects centralized config storage
-                  (TdbCluster).
+                description: ConfigStorageSpec selects where the cluster config is
+                  stored (TdbCluster).
                 properties:
-                  etcd:
-                    description: EtcdConfigStorageSpec is etcd-backed config storage
-                      (EE).
-                    properties:
-                      external:
-                        description: ExternalEtcdStorageSpec uses customer etcd.
-                        properties:
-                          credentialsSecret:
-                            type: string
-                          endpoints:
-                            items:
-                              type: string
-                            type: array
-                          prefix:
-                            type: string
-                          tls:
-                            description: TLSSpec is managed server TLS (cert-manager
-                              / BYO Secret mount + iproto.ssl).
-                            properties:
-                              enabled:
-                                type: boolean
-                              existingSecret:
-                                type: string
-                              mountPath:
-                                type: string
-                            type: object
-                        required:
-                        - endpoints
-                        - prefix
-                        type: object
-                      managed:
-                        description: ManagedEtcdStorageSpec runs etcd pods managed
-                          by the operator.
-                        properties:
-                          persistence:
-                            description: EtcdPersistence matches typical cluster-chart
-                              etcd PVC fields.
-                            properties:
-                              accessModes:
-                                items:
-                                  type: string
-                                type: array
-                              enabled:
-                                type: boolean
-                              size:
-                                type: string
-                              storageClass:
-                                type: string
-                            type: object
-                          replicas:
-                            format: int32
-                            type: integer
-                        required:
-                        - replicas
-                        type: object
-                    type: object
                   file:
-                    description: FileConfigStorageSpec stores full config in a Kubernetes
-                      Secret (CE).
-                    type: object
-                  integrity:
-                    description: Integrity enables EE hash/signature publish (go-storage
-                      integrity.Codec).
-                    properties:
-                      enabled:
-                        type: boolean
-                      signingSecret:
-                        type: string
-                    type: object
-                  tarantool:
-                    description: TarantoolConfigStorageSpec uses Tarantool config.storage
-                      role (EE).
-                    properties:
-                      external:
-                        description: ExternalTarantoolStorageSpec uses external config.storage
-                          endpoints.
-                        properties:
-                          credentialsSecret:
-                            type: string
-                          endpoints:
-                            items:
-                              type: string
-                            type: array
-                          prefix:
-                            type: string
-                        required:
-                        - endpoints
-                        - prefix
-                        type: object
-                      managed:
-                        description: ManagedTarantoolStorageSpec runs config.storage
-                          replicas.
-                        properties:
-                          persistence:
-                            description: EtcdPersistence matches typical cluster-chart
-                              etcd PVC fields.
-                            properties:
-                              accessModes:
-                                items:
-                                  type: string
-                                type: array
-                              enabled:
-                                type: boolean
-                              size:
-                                type: string
-                              storageClass:
-                                type: string
-                            type: object
-                          prefix:
-                            type: string
-                          replicas:
-                            format: int32
-                            type: integer
-                        required:
-                        - replicas
-                        type: object
+                    description: FileConfigStorageSpec stores the full config in a
+                      Kubernetes Secret and ConfigMap.
                     type: object
                 type: object
               credentials:

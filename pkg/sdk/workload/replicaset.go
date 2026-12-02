@@ -375,12 +375,6 @@ func (r *Reconciler) replicasetPodEnvAndVolumes(
 		vols = append(vols, FileConfigVolume(rw.Cluster))
 		mounts = append(mounts, FileConfigVolumeMount())
 	}
-	if UsesEtcdConfig(rw.Cluster) {
-		env = append(env, EtcdConfigEnv(rw.Cluster)...)
-	}
-	if UsesTarantoolStorageConfig(rw.Cluster) {
-		env = append(env, ConfigStorageConfigEnv(rw.Cluster)...)
-	}
 
 	vols, mounts, err := AppendServerTLS(ctx, r.Client, rw.Cluster, vols, mounts)
 	if err != nil {

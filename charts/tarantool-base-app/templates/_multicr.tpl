@@ -17,25 +17,13 @@ annotations:
 
 {{- define "tarantool-base-app.multicrConfigStorage" -}}
 {{- $root := . -}}
-{{- $v := dict "root" $root -}}
-{{- include "tarantool-base-app.resolveRoles" $v -}}
 {{- $cd := $root.Values.configDelivery | default dict -}}
 {{- $mode := default "file" $cd.type -}}
 {{- if eq $mode "file" -}}
 configStorage:
   file: {}
-{{- else if eq $mode "etcd" -}}
-configStorage:
-  etcd:
-    managed:
-      replicas: {{ index $v "etcdN" | int }}
-{{- else if eq $mode "tarantool" -}}
-configStorage:
-  tarantool:
-    managed:
-      replicas: {{ default 1 (($root.Values.configStorage | default dict).tarantool | default dict).replicas | int }}
 {{- else -}}
-{{- fail (printf "configDelivery.type %q unsupported (file|etcd|tarantool)" $mode) -}}
+{{- fail (printf "configDelivery.type %q unsupported (only file)" $mode) -}}
 {{- end -}}
 {{- end -}}
 

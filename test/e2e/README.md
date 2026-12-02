@@ -12,7 +12,7 @@
 - `scaleDownPolicy=Forbid` keeps surplus storage pods
 - Spaces Job uses `box.schema.space.create` only
 - Mutating webhook defaults
-- tt scripts aligned with chart (`tt replicaset vshard bootstrap`, `tt cluster publish`, backup/restore)
+- tt scripts aligned with chart (`tt replicaset vshard bootstrap`, backup/restore)
 - Backup CronJob `{instance}-backup-box` (and optional `-hot-memtx` / `-replica-cold` / `-wal`) from `spec.backup`
 - Restore Job `{instance}-restore-{generation}`; fingerprint skips re-run
 

@@ -138,9 +138,9 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Config** | Publish to storage | `types.PublishTarget` | [`config/publish.go`](config/publish.go) `ReconcileConfigPublish`, [`config/publish_storage.go`](config/publish_storage.go) |
 | **Config** | Bootstrap (vshard) | — | [`config/bootstrap.go`](config/bootstrap.go) `ReconcileBootstrap` |
 | **Config** | Restart after publish | — | [`config/restart.go`](config/restart.go), [`config/restart/reload.go`](config/restart/reload.go) |
-| **Config** | Fingerprints / drift | — | [`config/fingerprint.go`](config/fingerprint.go), [`config/drift.go`](config/drift.go) |
+| **Config** | Fingerprints | — | [`config/fingerprint.go`](config/fingerprint.go) |
 | **Config** | Validation (runtime) | — | [`config/validate.go`](config/validate.go), [`config/schema.go`](config/schema.go) |
-| **Config delivery** | CE file / EE centralized | [`config/delivery/api.go`](config/delivery/api.go) | [`config/delivery/file/`](config/delivery/file/), [`config/delivery/centralized/`](config/delivery/centralized/) |
+| **Config delivery** | File (ConfigMap and Secret) | [`config/delivery/api.go`](config/delivery/api.go) | [`config/delivery/file/`](config/delivery/file/) |
 | **Network** | Managed Services | — | [`network/services.go`](network/services.go), [`network/reconciler.go`](network/reconciler.go) |
 | **Network** | Prometheus CRDs | — | [`network/servicemonitor.go`](network/servicemonitor.go), [`network/prometheusrule.go`](network/prometheusrule.go) |
 | **Recovery** | PVC replace / pod bounce | — | [`recovery/recovery.go`](recovery/recovery.go), [`recovery/reconciler.go`](recovery/reconciler.go) |
@@ -154,7 +154,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Discover** | Instance topology | [`instance.Snapshot`](instance/discover.go) | [`instance/discover.go`](instance/discover.go), [`instance/discover_job.go`](instance/discover_job.go), [`instance/observed_role.go`](instance/observed_role.go) |
 | **Jobs** | Shared Job builder | [`jobs.Job`](jobs/job.go) | [`jobs/job.go`](jobs/job.go), [`jobs/observe.go`](jobs/observe.go) |
 | **Jobs** | tt CLI scripts | — | [`tt/scripts.go`](tt/scripts.go), [`tt/scripts/`](tt/scripts/) |
-| **Pipeline** | Capabilities (static observer) | [`pipeline.Capabilities`](pipeline/pipeline.go) | [`config/validate_ce.go`](config/validate_ce.go) |
+| **Validation** | File-only delivery | — | [`config/validate_ce.go`](config/validate_ce.go) |
 | **Iproto** | Tarantool binary protocol | — | [`iproto/client.go`](iproto/client.go), [`iproto/cluster.go`](iproto/cluster.go), [`iproto/tls.go`](iproto/tls.go) |
 | **Infra** | Naming / labels | [`platform.Scheme`](platform/scheme.go), [`naming`](naming/naming.go) | [`naming/naming.go`](naming/naming.go), [`naming/multicr.go`](naming/multicr.go) |
 | **Infra** | K8s object builders | — | [`k8sbuild/builders.go`](k8sbuild/builders.go) |
@@ -163,8 +163,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Infra** | Topology helpers | [`topology.Desired`](topology/desired.go) | [`topology/desired.go`](topology/desired.go) |
 | **Infra** | Status conditions | — | [`status/conditions.go`](status/conditions.go) |
 | **Infra** | Operator metrics | — | [`metrics/metrics.go`](metrics/metrics.go) |
-| **Infra** | etcd config watch | — | [`discovery/discovery.go`](discovery/discovery.go), [`discovery/watch_manager.go`](discovery/watch_manager.go) |
-| **Runtime observe** | Static workload observer | — | [`runtime/observe/`](runtime/observe/) |
+| **Runtime observe** | Pod role label patch | — | [`runtime/observe/`](runtime/observe/) |
 
 ### Product operators (`operators/*`)
 

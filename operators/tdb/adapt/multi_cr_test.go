@@ -9,7 +9,6 @@ import (
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
-	"tarantool-operator/pkg/sdk/config"
 )
 
 func TestAggregateMultiCR_TopologyFromConfig(t *testing.T) {
@@ -102,51 +101,6 @@ func TestAggregateMultiCR_GroupConfigOverlay(t *testing.T) {
 	memtx, ok := h.Config.Hierarchy.Groups["storages"].(map[string]any)["memtx"].(map[string]any)
 	if !ok || fmt.Sprint(memtx["memory"]) != "536870912" {
 		t.Fatalf("group overlay: %+v", h.Config.Hierarchy.Groups)
-	}
-}
-
-func TestAggregateMultiCR_managedEtcdTopology(t *testing.T) {
-	cluster := &ttv2alpha1.TtCluster{}
-	cluster.Name = "demo"
-	product := &tdbv1alpha1.TdbCluster{
-		Spec: tdbv1alpha1.TdbClusterSpec{
-			ConfigStorage: commonv1.ConfigStorageSpec{
-				Etcd: &commonv1.EtcdConfigStorageSpec{
-					Managed: &commonv1.ManagedEtcdStorageSpec{Replicas: 3},
-				},
-			},
-		},
-	}
-	h := AggregateMultiCR(MultiCRInput{Cluster: cluster, Product: product})
-	if h.Plat.Topology.EtcdCount != 3 {
-		t.Fatalf("etcd count %d", h.Plat.Topology.EtcdCount)
-	}
-	if h.Plat.Etcd.Prefix != "/demo" {
-		t.Fatalf("prefix %q", h.Plat.Etcd.Prefix)
-	}
-	if h.Config.Publish.Mode != "etcd" || !h.Config.Publish.Managed {
-		t.Fatalf("publish %+v", h.Config.Publish)
-	}
-}
-
-func TestAggregateMultiCR_managedConfigStorage(t *testing.T) {
-	cluster := &ttv2alpha1.TtCluster{}
-	cluster.Name = "demo"
-	product := &tdbv1alpha1.TdbCluster{
-		Spec: tdbv1alpha1.TdbClusterSpec{
-			ConfigStorage: commonv1.ConfigStorageSpec{
-				Tarantool: &commonv1.TarantoolConfigStorageSpec{
-					Managed: &commonv1.ManagedTarantoolStorageSpec{Replicas: 3},
-				},
-			},
-		},
-	}
-	h := AggregateMultiCR(MultiCRInput{Cluster: cluster, Product: product})
-	if h.Plat.Topology.ConfigStorageCount != 3 {
-		t.Fatalf("count %d", h.Plat.Topology.ConfigStorageCount)
-	}
-	if h.Config.Publish.Mode != config.PublishModeTarantool || !h.Config.Publish.Managed {
-		t.Fatalf("publish %+v", h.Config.Publish)
 	}
 }
 

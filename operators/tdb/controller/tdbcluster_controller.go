@@ -83,9 +83,6 @@ func (r *TdbClusterReconciler) ensureTtCluster(ctx context.Context, tdb *tdbv1al
 		ObjectMeta: k8sbuild.ObjectMeta(tdb.Name, tdb.Namespace, tdbsync.ClusterLabel(tdb.Name)),
 	}
 	delivery := commonv1.ConfigDeliverySpec{Type: "file"}
-	if tdb.Spec.ConfigStorage.File == nil && (tdb.Spec.ConfigStorage.Etcd != nil || tdb.Spec.ConfigStorage.Tarantool != nil) {
-		delivery.Type = "file"
-	}
 	wantSpec := ttv2alpha1.TtClusterSpec{
 		CredentialsSecret: tdb.Spec.CredentialsSecret,
 		ConfigDelivery:    delivery,

@@ -82,12 +82,12 @@ Annotation override: `allow-scale-down=true` (same effect as Force for the gate)
 
 ## App config restart
 
-After `tt cluster publish`, router/storage pods are rolled when restart-required knobs change:
+After config publish, router/storage pods are rolled when restart-required knobs change:
 
 - **memtx decrease** (Tarantool cannot shrink `memtx_memory` dynamically)
 - **wal_mode** change (not dynamic)
 
-Memtx **increase** updates the pod annotation only (live apply via etcd). Publish fingerprint includes all portal app knobs so live_update republishes even without topology change.
+Memtx **increase** updates the pod annotation only (live apply by config reload). Publish fingerprint includes all portal app knobs so live_update republishes even without topology change.
 
 ## Spaces
 

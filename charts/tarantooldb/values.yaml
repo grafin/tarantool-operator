@@ -10,12 +10,9 @@ app:
   name: tarantooldb
 
 # --- Config delivery (TdbCluster.configStorage) ------------------------------
-# CE default: file-backed config Secret. EE: etcd|tarantool via configStorage.
+# File-backed config Secret and ConfigMap. This is the only supported type.
 configDelivery:
   type: file
-configStorage:
-  tarantool:
-    replicas: 1
 
 # --- Identity ----------------------------------------------------------------
 # CR metadata.name + app.kubernetes.io/instance (owned pods/PVCs prefix).
@@ -278,8 +275,6 @@ podRecovery:
 pvcRetention: retain                  # retain|delete
 scaleDownPolicy: Forbid               # Forbid|Force
 primaryUpdateMethod: restart          # restart|switchover
-
-# EE etcd/tarantool config storage prefix → configStorage.*.managed.prefix or external.prefix.
 
 # --- Jobs ServiceAccount (ops Jobs run in the cluster namespace) --------------
 # Distinct from the operator controller SA. Empty name → {name}-jobs.

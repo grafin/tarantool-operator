@@ -7,13 +7,13 @@ Config render, publish, bootstrap, restart, and delivery for all products. Entry
 | Area | Files / packages | Entry points |
 | --- | --- | --- |
 | **Render** | `render.go`, `goconf/`, `goconf.go` | `RenderConfigYAML`, `MarshalGoconfYAML` |
-| **Publish** | `publish.go`, `publish_storage.go`, `publish_etcd.go` | `ReconcileConfigPublish` |
-| **Delivery** | `delivery/file/` (CE), `delivery/centralized/` (EE) | `delivery.Reader`, etcd/tarantool publishers |
+| **Publish** | `publish.go`, `publish_storage.go` | `ReconcileConfigPublish` |
+| **Delivery** | `delivery/file/` | `delivery.Publisher` |
 | **Bootstrap** | `bootstrap.go` | `ReconcileBootstrap` — vshard bootstrap Job |
 | **Restart** | `restart.go`, `restart/reload.go` | post-publish instance reload |
 | **Topology** | `topology_*.go`, `hierarchy_merge.go` | native config → `TopologySpec` / hierarchy |
 | **Collectors** | `collectors_product.go`, `collectors_credentials.go`, `collectors_computed.go` | hooks → computed config fields |
-| **Fingerprints** | `fingerprint.go`, `drift.go`, `stable_digest.go` | publish/skip decisions |
+| **Fingerprints** | `fingerprint.go`, `stable_digest.go` | publish/skip decisions |
 | **Validation** | `validate.go`, `schema.go`, `validate_product.go` | runtime + admission helpers |
 | **Cluster CM/Secret** | `publish.go` (top), `credentials_publish.go` | owned ConfigMap / Secret materialization |
 

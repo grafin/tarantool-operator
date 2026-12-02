@@ -1,3 +1,4 @@
+// Package observe holds shared helpers for pod role labels.
 package observe
 
 import (

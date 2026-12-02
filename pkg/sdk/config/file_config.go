@@ -77,24 +77,3 @@ func podHasFileConfigEnv(pod *corev1.Pod, h *cluster.Handle) bool {
 	}
 	return false
 }
-
-func podHasConfigStorageEnv(pod *corev1.Pod, h *cluster.Handle) bool {
-	want := ""
-	for _, e := range ConfigStorageConfigEnv(h) {
-		if e.Name == envConfigStorageEndpoints {
-			want = e.Value
-			break
-		}
-	}
-	if want == "" {
-		return !UsesTarantoolStorageConfig(h)
-	}
-	for _, c := range pod.Spec.Containers {
-		for _, e := range c.Env {
-			if e.Name == envConfigStorageEndpoints {
-				return e.Value == want
-			}
-		}
-	}
-	return false
-}

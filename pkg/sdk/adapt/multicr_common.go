@@ -60,14 +60,6 @@ func ApplyProductPlatform(plat *sdktypes.PlatformSpec, in ProductPlatformInput) 
 	if jobs := strings.TrimSpace(in.JobsImage); jobs != "" {
 		plat.Images.Jobs = jobs
 	}
-	if etcd, n := config.EtcdRuntimeFromConfigStorage(in.ConfigStorage, in.ClusterName); n > 0 || len(etcd.Endpoints) > 0 || etcd.Prefix != "" {
-		plat.Etcd = etcd
-		plat.Topology.EtcdCount = n
-	}
-	if cs, n := config.ConfigStorageRuntimeFromSpec(in.ConfigStorage, in.ClusterName); n > 0 || len(cs.Endpoints) > 0 || cs.Prefix != "" {
-		plat.ConfigStorage = cs
-		plat.Topology.ConfigStorageCount = n
-	}
 	ApplyTrustBundle(plat, in.TrustBundle)
 	ApplyTLS(plat, in.TLS)
 	if sec := strings.TrimSpace(in.CredSecret); sec != "" {

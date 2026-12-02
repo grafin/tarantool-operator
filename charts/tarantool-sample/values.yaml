@@ -12,9 +12,6 @@ app:
 # --- Config delivery (TdbCluster.configStorage) ------------------------------
 configDelivery:
   type: file
-configStorage:
-  tarantool:
-    replicas: 1
 
 # --- Identity ----------------------------------------------------------------
 name: demo

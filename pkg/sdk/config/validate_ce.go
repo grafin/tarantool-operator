@@ -14,19 +14,10 @@ func ValidateConfigDelivery(spec commonv1.ConfigDeliverySpec) error {
 	if mode == "" || mode == PublishModeFile {
 		return nil
 	}
-	return fmt.Errorf("spec.configDelivery.type %q requires Tarantool Enterprise Edition (only %q is supported)", mode, PublishModeFile)
-}
-
-// ValidateConfigStorage rejects centralized config storage backends.
-func ValidateConfigStorage(spec commonv1.ConfigStorageSpec) error {
-	if spec.Etcd != nil {
-		return fmt.Errorf("spec.configStorage.etcd requires Tarantool Enterprise Edition")
+	switch mode {
+	case "etcd", "tarantool":
+		return fmt.Errorf("configDelivery.type %q requires Tarantool Enterprise Edition, only %q is supported", mode, PublishModeFile)
+	default:
+		return fmt.Errorf("configDelivery.type %q is not supported, only %q is supported", mode, PublishModeFile)
 	}
-	if spec.Tarantool != nil {
-		return fmt.Errorf("spec.configStorage.tarantool requires Tarantool Enterprise Edition")
-	}
-	if spec.Integrity != nil && spec.Integrity.Enabled {
-		return fmt.Errorf("spec.configStorage.integrity requires Tarantool Enterprise Edition")
-	}
-	return nil
 }

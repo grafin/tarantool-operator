@@ -228,7 +228,7 @@ kubectl --context "$KUBE_CONTEXT" -n tnt-demo wait --for=condition=Ready tdbclus
 
 | Компонент | Поведение |
 |-----------|-----------|
-| etcd | pods + PVC; config в etcd через `tt cluster publish` |
+| etcd | pods + PVC |
 | Jobs image | `tt` + `rclone` + `kubectl` — bootstrap, publish, backup, restore |
 | Credentials | chart создаёт Secret с паролем (`clientPasswordSecret.create: true`); plaintext в values **нельзя** |
 | PVC | `storage.persistence.storageClassName` — если в кластере нет default StorageClass |

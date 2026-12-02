@@ -688,3 +688,13 @@ Collected from the reviews of Tasks 1 to 5. Each item names the task that should
 - Task 6 group C: `pipeline.Capabilities.Observer` is read nowhere, and it was not read before the edition layer was removed. The static observer is wired but inert. Decide whether to remove `Capabilities`, the `Caps` fields on `ClusterPipelineRunner` and `TtClusterReconciler`, and the `pkg/sdk/runtime/observe` packages if nothing else uses them. Check `git grep -n 'runtime/observe'` first.
 - Cleanup: `TtClusterReconciler.SetupWithManager(ctx, ...)` no longer uses `ctx`. Rename it to `_` if the signature is not shared.
 - Optional: add webhook tests for the tarantool and integrity rejections. The rule-level tests already cover them.
+
+### Added after Task 6 group C1
+
+Task 6 is split in two commits for group C. C1 removed the config delivery layer. C2 removes the etcd workloads. These follow-ups come from the C1 review.
+
+- C2: `Plat.ConfigStorage`, `Topology.ConfigStorageCount`, `topology.ConfigStorageCount`, `ReconcileConfigStorage`, `workload/config_storage.go` and `ReconcileEtcd` are reachable but do nothing since nothing sets the counts. Delete them with the etcd workloads. `topologyFingerprint` still includes `etcd=N`. Drop it. `EtcdImage`, `EtcdPersistence`, `platform.AnnEtcdImage`, `DefaultEtcdPrefix` and the `Plat.Etcd` fields go with the etcd workloads.
+- C2: `ReconcileConfigPublish` returns `(bool, error)` and the bool is always false. Change the signature to `error`. Drop the `pubInProgress` branch in `pkg/sdk/pipeline/config.go` and the `export.go` facade. Remove the redundant `publishMode(h) == PublishModeFile` check in `publish.go`.
+- C2: remove the unset `PublishTarget` fields (`Managed`, `Endpoints`, `CredentialsSecret`, `TLSSecret`, `IntegrityEnabled`, `IntegritySigningSecret`) and the stale `// file | etcd | tarantool` comment in `pkg/sdk/types/types.go`.
+- C2: the legacy `ensureRouterPod` and `createStoragePod` paths in `pkg/sdk/workload` are reachable only from tests, because the binary wires `ClusterEnsurer`. Check with `go run golang.org/x/tools/cmd/deadcode@latest ./cmd/manager` and delete them with their tests if nothing else needs them.
+- Optional: move `pkg/sdk/config/goconf/parity_tt_cluster_test.go` into a nested module such as `test/parity/go.mod`. That removes `tt/lib/cluster`, `etcd/client/v3` and `etcd/tests/v3` from the root `go.mod`. The test is the only independent check of the generated cluster YAML against the upstream Tarantool schema, so keep the test.

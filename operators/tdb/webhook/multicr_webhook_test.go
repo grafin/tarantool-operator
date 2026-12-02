@@ -32,13 +32,11 @@ func handleTdbCreate(t *testing.T, storage commonv1.ConfigStorageSpec) admission
 	return webhook.NewTdbClusterValidator(admission.NewDecoder(scheme)).Handle(context.Background(), req)
 }
 
-func TestTdbClusterValidator_RejectsEtcdStorage(t *testing.T) {
+func TestTdbClusterValidator_RejectsMissingFileStorage(t *testing.T) {
 	t.Parallel()
-	resp := handleTdbCreate(t, commonv1.ConfigStorageSpec{
-		Etcd: &commonv1.EtcdConfigStorageSpec{Managed: &commonv1.ManagedEtcdStorageSpec{Replicas: 3}},
-	})
+	resp := handleTdbCreate(t, commonv1.ConfigStorageSpec{})
 	if resp.Allowed {
-		t.Fatal("expected etcd config storage to be rejected")
+		t.Fatal("expected empty config storage to be rejected")
 	}
 }
 

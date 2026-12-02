@@ -19,8 +19,6 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
-	"tarantool-operator/pkg/sdk/pipeline"
-	"tarantool-operator/pkg/sdk/runtime/observe/static"
 )
 
 const (
@@ -38,7 +36,6 @@ type TtClusterReconciler struct {
 	client.Client
 	Scheme                      *runtime.Scheme
 	MaxConcurrentReconciles     int
-	Caps                        pipeline.Capabilities
 	Pipeline                    ClusterPipelineRunner
 	DefaultJobsImage            string
 	DefaultInstanceManagerImage string
@@ -66,7 +63,6 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		pipe = ClusterPipelineRunner{
 			Client:                      r.Client,
 			Scheme:                      r.Scheme,
-			Caps:                        r.Caps,
 			Wiring:                      r.Pipeline.Wiring,
 			DefaultJobsImage:            r.DefaultJobsImage,
 			DefaultInstanceManagerImage: r.DefaultInstanceManagerImage,
@@ -156,9 +152,6 @@ func (r *TtClusterReconciler) patchTtClusterStatus(ctx context.Context, req ctrl
 }
 
 func (r *TtClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	if r.Caps.Observer == nil {
-		r.Caps = pipeline.Capabilities{Observer: &static.Observer{Client: r.Client}}
-	}
 	if r.Scheme == nil {
 		r.Scheme = mgr.GetScheme()
 	}

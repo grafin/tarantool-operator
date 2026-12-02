@@ -30,7 +30,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 | Боль клиента / платформы | Use case | Как решает оператор |
 |--------------------------|----------|---------------------|
 | Ручная сборка router/storage/etcd | [1. Создание кластера](#1-создание-кластера) | Pods + PVC + Services + credentials из Spec |
-| Конфиг руками / рассинхрон инстансов | [2. Конфигурация](#2-конфигурация-и-publish) | `config.yml` → etcd via `tt cluster publish` |
+| Конфиг руками / рассинхрон инстансов | [2. Конфигурация](#2-конфигурация-и-publish) | `config.yml` → ConfigMap и Secret (file delivery) |
 | Кластер поднялся, vshard не bootstrap | [3. Bootstrap](#3-bootstrap-vshard) | Job после Ready pods |
 | Смена topology ломает buckets | [4. Scale / rebalance](#4-масштабирование-и-rebalance) | Forbid по умолчанию; Force + rebalance Job |
 | Rolling image upgrade убивает primary | [5. Upgrade](#5-rolling-upgrade) | replicas first; optional switchover wait |
@@ -128,18 +128,18 @@ config:
 
 **Проблема:** правки `box.cfg` / roles / TLS на каждом инстансе → дрейф.
 
-**Use case:** изменить knobs в Spec (`config.global`, tier-2 overlay) → единый config в etcd.
+**Use case:** изменить knobs в Spec (`config.global`, tier-2 overlay) → единый `config.yml` на всех инстансах.
 
 **Как:**
 1. `goconf.Build` из Spec (operator topology + `config.global` / groups / document).
 2. **Pre-publish:** `ValidateConfigYAML` (Tarantool JSON Schema) — при ошибке `InvalidConfig` в status с keypath, publish **не** стартует.
-3. ConfigMap → Job `tt cluster publish`.
+3. ConfigMap и Secret с `config.yml`, reload инстансов.
 4. Fingerprint = stable hash canonical `config.yml` (`goconf:…`); republish при любом изменении assembled config.
 5. После publish: rolling restart router/storage при **уменьшении memtx** или смене **wal_mode** (не dynamic / cannot decrease). Увеличение memtx — только annotation, без рестарта.
 
 **Admission (до записи CR):** validating webhook отклоняет `password`/`secret`/`token` в `spec.config.*` и operator-owned keys (`groups.*.replicasets`, `iproto.listen`).
 
-**Проблемы, которые ловит:** `InvalidConfig` → schema/keypath в Message; `ConfigPublishFailed` → Job logs + etcd Ready ([TROUBLESHOOTING](TROUBLESHOOTING.md)).
+**Проблемы, которые ловит:** `InvalidConfig` → schema/keypath в Message; `ConfigPublishFailed` → operator logs ([TROUBLESHOOTING](TROUBLESHOOTING.md)).
 
 **Values**
 

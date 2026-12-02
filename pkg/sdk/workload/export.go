@@ -41,18 +41,6 @@ func CredentialEnv(h *cluster.Handle) []corev1.EnvVar {
 	return config.CredentialEnv(h)
 }
 
-func EtcdConfigEnv(h *cluster.Handle) []corev1.EnvVar {
-	return config.EtcdConfigEnv(h)
-}
-
-func UsesEtcdConfig(h *cluster.Handle) bool {
-	return config.UsesEtcdConfig(h)
-}
-
-func UsesTarantoolStorageConfig(h *cluster.Handle) bool {
-	return config.UsesTarantoolStorageConfig(h)
-}
-
 func UsesFileConfig(h *cluster.Handle) bool {
 	return config.UsesFileConfig(h)
 }
@@ -67,10 +55,6 @@ func FileConfigVolume(h *cluster.Handle) corev1.Volume {
 
 func FileConfigVolumeMount() corev1.VolumeMount {
 	return config.FileConfigVolumeMount()
-}
-
-func ConfigStorageConfigEnv(h *cluster.Handle) []corev1.EnvVar {
-	return config.ConfigStorageConfigEnv(h)
 }
 
 func (r *Reconciler) configRec() *config.Reconciler {

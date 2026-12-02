@@ -11,7 +11,7 @@ Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
 | Без оператора | С оператором |
 |---------------|--------------|
 | Вручную собирать router/storage/etcd, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
-| Конфиг на каждом инстансе расходится | `config.yml` публикуется в etcd через `tt cluster publish` |
+| Конфиг на каждом инстансе расходится | `config.yml` собирается оператором и доставляется через ConfigMap и Secret |
 | vshard bootstrap / rebalance — скрипты и runbook | Jobs после Ready; scale с `Force` + rebalance Job |
 | Rolling upgrade может убить primary | replicas first, optional switchover wait |
 | Backup/restore — отдельные CronJob и fingerprint в голове | `spec.backup` / `spec.restore` в CR, fingerprint в status |
@@ -52,9 +52,7 @@ flowchart TB
   pipe --> pods & svc & jobs & sec
   pipe --> addons
   pods --> tnt
-  sec --> etcd
-  pipe -->|tt cluster publish| etcd
-  tnt --> etcd
+  sec -->|config.yml| tnt
 ```
 
 **Object model:** нет StatefulSet как source of truth — отдельные Pods со stable identity (`instance`, `role`, `shard`, `replica`). Подробнее: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -134,7 +132,7 @@ flowchart TB
 
   subgraph p3["③ config"]
     c1{restore active?}
-    c2[tt cluster publish]
+    c2[publish config.yml]
     c3[restore-creds Job]
     c4[vshard bootstrap Job]
     c1 -->|нет| c2 --> c3 --> c4
@@ -206,7 +204,7 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 
 | Шаг | Job / действие | `status` reason |
 |-----|----------------|-----------------|
-| **publish** | `tt cluster publish` → etcd | `PublishingConfig` |
+| **publish** | запись `config.yml` в Secret, reload инстансов | `PublishingConfig` |
 | **restore-creds** | `passwd` admin/client/`credentials.users` после restore | `RestoreCreds` |
 | **bootstrap** | vshard bootstrap (если `Hooks.BootstrapEnabled()`) | `Bootstrapping` |
 
@@ -369,7 +367,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-sa
 | Задача | Куда | Продукт |
 |--------|------|---------|
 | Поднять кластер из Spec | [USE_CASES §1](docs/USE_CASES.md#1-создание-кластера) | TDB |
-| Config publish в etcd | [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
+| Config publish (file) | [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
 | Bootstrap vshard | [§3](docs/USE_CASES.md#3-bootstrap-vshard) | TDB |
 | Scale / rebalance buckets | [§4](docs/USE_CASES.md#4-масштабирование-и-rebalance) | TDB |
 | Rolling upgrade | [§5](docs/USE_CASES.md#5-rolling-upgrade) | все |
@@ -539,7 +537,7 @@ tls:
 
 **Operator-managed** — `existingSecret` пустой, оператор создаст self-signed (smoke/dev).
 
-**Как работает:** TLS попадает в `config.yml` → `tt cluster publish` → при смене memtx↓ или `wal_mode` — rolling restart. Ошибки: `ConfigPublishFailed` / `CNTDBError` — см. [TROUBLESHOOTING § TLS](docs/TROUBLESHOOTING.md).
+**Как работает:** TLS попадает в `config.yml` → ConfigMap и Secret → при смене memtx↓ или `wal_mode` — rolling restart. Ошибки: `ConfigPublishFailed` / `CNTDBError` — см. [TROUBLESHOOTING § TLS](docs/TROUBLESHOOTING.md).
 
 Matrix e2e: `Test_TLS` (все продукты).
 

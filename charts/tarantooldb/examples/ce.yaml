@@ -1,4 +1,4 @@
-# CE overlay: file config delivery (no managed etcd in TdbCluster).
+# Overlay with file config delivery.
 #
 #   helm upgrade --install demo ./charts/tarantooldb -n tdb-demo \
 #     --create-namespace -f charts/tarantooldb/examples/ce.yaml

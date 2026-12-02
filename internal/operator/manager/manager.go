@@ -30,8 +30,6 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	ttcontroller "tarantool-operator/operators/tt/controller"
 	ttwebhook "tarantool-operator/operators/tt/webhook"
-	pipelinesdk "tarantool-operator/pkg/sdk/pipeline"
-	"tarantool-operator/pkg/sdk/runtime/observe/static"
 )
 
 var (
@@ -171,7 +169,6 @@ func newManager(f managerFlags) (ctrl.Manager, error) {
 const reconcileModeCNTDB = "cntdb"
 
 func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerFlags) error {
-	caps := pipelinesdk.Capabilities{Observer: &static.Observer{Client: mgr.GetClient()}}
 	if err := ttcontroller.EnsureTtReplicasetClusterIndex(ctx, mgr); err != nil {
 		return fmt.Errorf("TtReplicaset index: %w", err)
 	}
@@ -182,7 +179,6 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 	pipeline := ttcontroller.ClusterPipelineRunner{
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
-		Caps:                        caps,
 		Wiring:                      wiring,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
@@ -219,7 +215,6 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
 		MaxConcurrentReconciles:     f.maxConcurrent,
-		Caps:                        caps,
 		Pipeline:                    pipeline,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,

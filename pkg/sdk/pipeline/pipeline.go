@@ -8,20 +8,12 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	"tarantool-operator/pkg/sdk/cluster"
-	"tarantool-operator/pkg/sdk/runtime/observe"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
-
-// Capabilities is the dependency bundle injected into the pipeline.
-type Capabilities struct {
-	Observer observe.TopologyObserver
-}
 
 // Reconciler runs the shared platform pipeline.
 type Reconciler struct {
 	Options sdktypes.PipelineOptions
-	// Caps optional wiring. Zero value keeps legacy paths.
-	Caps Capabilities
 }
 
 // Reconcile executes the platform control loop for a prepared Handle.

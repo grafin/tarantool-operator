@@ -8,10 +8,10 @@ import (
 	sdkgoconf "tarantool-operator/pkg/sdk/config/goconf"
 )
 
-// ValidateConfigStoragePresent requires one of file/etcd/tarantool backends.
+// ValidateConfigStoragePresent requires the file backend.
 func ValidateConfigStoragePresent(cs commonv1.ConfigStorageSpec) error {
-	if cs.File == nil && cs.Etcd == nil && cs.Tarantool == nil {
-		return fmt.Errorf("spec.configStorage: one of file, etcd, or tarantool is required")
+	if cs.File == nil {
+		return fmt.Errorf("spec.configStorage.file is required")
 	}
 	return nil
 }

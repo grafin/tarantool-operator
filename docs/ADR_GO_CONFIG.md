@@ -13,14 +13,14 @@ Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)
 - `BuildDocumentMap` — operator-owned document (topology, hooks, augmenter);
 - collectors: product defaults (`ProductConfigDefaults`), tier-2 `Hierarchy`, tier-3 `document`;
 - `RenderConfigYAML` → `MarshalGoconfYAML` + embedded Tarantool JSON Schema;
-- pre-publish `ValidateConfigYAML` перед `tt cluster publish`;
+- pre-publish `ValidateConfigYAML` перед записью конфига;
 - legacy `ConfigDoc` / `deepMergeOverlay` удалены.
 - product defaults в chart `config.groups` / `ProductConfigDefaults` (hooks только для продуктовых ролей);
 - topology (`groups.*.replicasets/instances`) — в `spec.config` (tier 2); оператор дополняет `iproto` и считает shard×RF для workload;
-- publish в etcd — Job `tt cluster publish`;
+- publish в Secret и ConfigMap (file delivery);
 - валидации по JSON Schema tt почти нет → ошибки в pod (CrashLoop).
 
-[Tarantool go-config](https://github.com/tarantool/go-config) (`github.com/tarantool/go-config/v2`) — целевой движок central config: иерархия `global → groups → replicasets → instances`, merge-стратегии, `Effective()`, collectors (map/file/env/etcd), schema validation, `MarshalYAML`.
+[Tarantool go-config](https://github.com/tarantool/go-config) (`github.com/tarantool/go-config/v2`) — целевой движок config: иерархия `global → groups → replicasets → instances`, merge-стратегии, `Effective()`, collectors (map/file/env), schema validation, `MarshalYAML`.
 
 Цель: **полностью заменить** render/overlay на go-config, сохранив reconcile, Jobs, fingerprint-gates и product hooks.
 
@@ -28,7 +28,7 @@ Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)
 
 1. **Единственный builder** central config — go-config (`pkg/sdk/config/goconf`).
 2. **Публичный контракт** для пользователя — три уровня (см. ниже), не «всё в values».
-3. **Publish-транспорт** в v1 без изменений: ConfigMap + `tt cluster publish` Job; pre-publish — `cfg.Validate()`.
+3. **Publish-транспорт** в v1 без изменений: ConfigMap и Secret (file delivery); pre-publish — `cfg.Validate()`.
 4. **Оператор владеет** topology, instance names, `iproto.listen`/`advertise`, credentials placeholders — не отдаём в values/overlay.
 
 ## Публичный контракт (API)
@@ -92,8 +92,7 @@ CR + Helm values
         WithJSONSchema(tt schema)
         Build() → Validate()
     → MarshalYAML() → ConfigMap
-    → ReconcileConfigPublish → tt Job → etcd
-    → (опц.) etcd collector → diff в status
+    → ReconcileConfigPublish → Secret (file delivery)
 ```
 
 Удаляется: `ConfigDoc`, `deepMergeOverlay`, большая часть `render.go`.
@@ -139,7 +138,6 @@ CR + Helm values
 |---|--------|----------|
 | 3.1 | Pre-publish: `Validate()` → `SetFailed(InvalidConfig, keypath)` | unit + matrix | **done** |
 | 3.2 | `ConfigPublishFingerprint` от canonical YAML или stable hash | нет лишних publish | **done** |
-| 3.3 | (опц.) etcd storage collector: desire vs fact в status message | manual на stand | deferred |
 | 3.4 | Обновить USE_CASES §2, COOKBOOK, TROUBLESHOOTING | docs | **done** |
 
 ### Фаза 4 — Cleanup (2–3 дня)
@@ -156,7 +154,7 @@ CR + Helm values
 |---------|-----|
 | Unit | golden YAML per product/topology; `Effective()` per instance; Validate errors |
 | Parity | таблица из `render_test.go`, `adapt_test.go` (TDB peer-in-shard, side group) |
-| Integration | после publish: etcd → `Effective()` совпадает с desire |
+| Integration | после publish: Secret → `Effective()` совпадает с desire |
 | Matrix | `Test_1x1`, `Test_FullLifecycle`, TLS |
 | Stand | `stand-test-all.sh`; config validate до CrashLoop |
 
@@ -173,7 +171,6 @@ CR + Helm values
 ## Non-goals (v1)
 
 - Hot-reload через `MutableConfig` в runtime (оператор = desired state).
-- Прямая запись в etcd без `tt cluster publish` (фаза post-v1).
 - Замена K8s workload reconcile.
 - Vault / NetworkPolicy / Ingress.
 

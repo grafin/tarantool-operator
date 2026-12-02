@@ -79,7 +79,7 @@ func TestReconcileRouter_SyncExistingPodLabels(t *testing.T) {
 			Containers: []corev1.Container{{
 				Name: "tarantool", Image: "app:1",
 				Resources: h.Plat.Router.Resources,
-				Env:       append(EtcdConfigEnv(h), CredentialEnv(h)...),
+				Env:       CredentialEnv(h),
 			}},
 		},
 	}

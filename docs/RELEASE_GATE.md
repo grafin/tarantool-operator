@@ -47,7 +47,7 @@ Matrix waits on product cluster CR kinds: `TdbCluster`.
 
 ## CE smoke: file config delivery
 
-Helm overlay без managed etcd:
+Helm overlay с file delivery:
 
 ```bash
 helm upgrade --install demo ./charts/tarantooldb -n tdb-demo \
@@ -60,7 +60,7 @@ kubectl -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=20m
 - рендерится `TdbCluster` + group CRs;
 - `configDelivery.type: file`.
 
-Оператор: `charts/tdb-operator` → `cmd/manager`; webhook отклоняет `configDelivery: etcd|tarantool` на `TdbCluster` / `TtCluster`.
+Оператор: `charts/tdb-operator` → `cmd/manager`; webhook отклоняет `configDelivery.type` кроме `file` на `TtCluster`.
 
 ---
 

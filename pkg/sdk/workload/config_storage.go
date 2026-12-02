@@ -76,7 +76,6 @@ func (r *Reconciler) ensureConfigStoragePod(
 	labels := podLabels(h, instance, RoleConfigStorage)
 	labels[LabelReplica] = fmt.Sprintf("%d", idx)
 	env := append([]corev1.EnvVar{}, CredentialEnv(h)...)
-	env = append(env, ConfigStorageConfigEnv(h)...)
 	pod := &corev1.Pod{
 		ObjectMeta: k8sbuild.ObjectMeta(name, h.Namespace(), labels),
 		Spec: k8sbuild.AlwaysPodSpec([]corev1.Container{{

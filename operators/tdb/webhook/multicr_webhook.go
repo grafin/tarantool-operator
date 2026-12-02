@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	admissionv1 "k8s.io/api/admission/v1"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
@@ -30,15 +29,6 @@ func (v *TdbClusterValidator) Handle(ctx context.Context, req admission.Request)
 	tag := strings.TrimSpace(obj.Spec.Image.Tag)
 	if err := validate.ValidateTdbClusterSpec(ctx, obj.Spec, tag); err != nil {
 		return admission.Denied(err.Error())
-	}
-	if req.Operation == admissionv1.Update {
-		old := &tdbv1alpha1.TdbCluster{}
-		if err := v.decoder.DecodeRaw(req.OldObject, old); err != nil {
-			return admission.Errored(http.StatusBadRequest, err)
-		}
-		if err := validate.ValidateTdbClusterUpdate(old.Spec, obj.Spec); err != nil {
-			return admission.Denied(err.Error())
-		}
 	}
 	return admission.Allowed("")
 }

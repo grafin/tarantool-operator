@@ -96,11 +96,11 @@ Tier «инквизиция» (CodeQL, Gobra, Gremlins): [docs/VERIFICATION_TIER
 
 **nilaway** не встроен в golangci-lint v2.5 — только отдельный бинарник. Первый прогон медленный (минуты на пакет).
 
-**Fuzz:** corpus → `testdata/fuzz/FuzzConfigContentDigest/`; коммитить seed-кorpus после `-fuzz`.
+**Fuzz:** corpus → `testdata/fuzz/FuzzStableCollectorDigest/`; коммитить seed-кorpus после `-fuzz`.
 
 ```bash
 make fuzz FUZZ_TIME=10m
-go test ./pkg/sdk/config -run='^$' -fuzz=FuzzConfigContentDigest -fuzztime=10m
+go test ./pkg/sdk/config -run='^$' -fuzz=FuzzStableCollectorDigest -fuzztime=10m
 ```
 
 

@@ -174,7 +174,6 @@ func TestAppPodRecreateReason_AllBranches(t *testing.T) {
 			Subdomain:       "demo-storage-0",
 			Containers: []corev1.Container{{
 				Name: "tarantool", Resources: wantRes,
-				Env: EtcdConfigEnv(h),
 			}},
 		},
 	}

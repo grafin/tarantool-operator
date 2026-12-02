@@ -91,13 +91,6 @@ func TestGlobalRestartKnobsFromConfig(t *testing.T) {
 	if fp == "" {
 		t.Fatal("expected publish fingerprint")
 	}
-	if etcdPrefix(h) != DefaultEtcdPrefix {
-		t.Fatal("default prefix")
-	}
-	h.Plat.Etcd.Prefix = "/custom"
-	if etcdPrefix(h) != "/custom" {
-		t.Fatal("custom prefix")
-	}
 }
 
 func TestTLSEnabledAndInstanceDoc(t *testing.T) {
@@ -216,15 +209,7 @@ func TestCredentialEnvAndPodChecks(t *testing.T) {
 	if len(CredentialEnv(h)) != 1 {
 		t.Fatal("only extra user")
 	}
-	pod = &corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "app", Env: EtcdConfigEnv(h)}}}}
-	if !podHasEtcdConfigEnv(pod, h) {
-		t.Fatal("etcd env")
-	}
-	h.Plat.Etcd.HTTPTimeoutSec = 15
-	env = EtcdConfigEnv(h)
-	if len(env) != 3 || env[2].Value != "15" {
-		t.Fatalf("timeout env=%v", env)
-	}
+	pod = &corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "app"}}}}
 	if !AppPodNeedsCentralConfigRecreate(pod, h) {
 		t.Fatal("missing cred env triggers recreate")
 	}

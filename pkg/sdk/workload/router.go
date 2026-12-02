@@ -103,7 +103,6 @@ func (r *Reconciler) ensureRouterPod(ctx context.Context, h *cluster.Handle, ins
 		corev1.EnvVar{Name: envTTInstanceName, Value: name},
 		corev1.EnvVar{Name: envTTServiceString, Value: fmt.Sprintf("%s:%d", ServiceFQDN(headless, h.Namespace()), DefaultAppPort)},
 	)
-	env = append(env, EtcdConfigEnv(h)...)
 	env = append(env, CredentialEnv(h)...)
 	vols, mounts, err := AppendServerTLS(ctx, r.Client, h, nil, nil)
 	if err != nil {

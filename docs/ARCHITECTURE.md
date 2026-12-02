@@ -150,8 +150,8 @@ Helm cluster chart
 | **L2** Admission | webhooks + `pkg/sdk/config/validate_ce.go` | file-only delivery, config schema |
 | **L3** Product ctrl | `TdbClusterReconciler`, … | product → `TtCluster` + **pipeline** |
 | **L4** Platform | `TtClusterReconciler` (status mirror), `TtReplicasetReconciler` | aggregate status; Pods/PVC/Svc via replicaset |
-| **L5–L7** Config | `pkg/sdk/config/goconf`, `delivery/*` | build, publish, drift |
-| **L8** Runtime | `iproto`, `discovery`, `observe/*` | reload, watch, enqueue |
+| **L5–L7** Config | `pkg/sdk/config/goconf`, `delivery/*` | build, publish |
+| **L8** Runtime | `iproto`, `observe` | reload, pod role labels |
 | **L9–L10** Ops | `TdbBackup*`, `pkg/sdk/backup` | backup/restore Jobs |
 
 **Release:** [RELEASE_GATE.md](RELEASE_GATE.md).

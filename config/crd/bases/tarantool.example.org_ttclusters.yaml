@@ -60,8 +60,7 @@ spec:
                   (TtCluster).
                 properties:
                   type:
-                    description: file is the only CE mode; etcd/tarantool are EE via
-                      TdbCluster.configStorage.
+                    description: file is the only supported mode.
                     enum:
                     - file
                     type: string
