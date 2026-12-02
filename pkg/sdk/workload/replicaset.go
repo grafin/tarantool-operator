@@ -84,7 +84,7 @@ func (r *Reconciler) ReconcileReplicaset(ctx context.Context, rw ReplicasetWorkl
 			return err
 		}
 	}
-	return r.deleteReplicasetOrphans(ctx, rw, wanted)
+	return r.deleteReplicasetOrphans(ctx, rw, role, wanted)
 }
 
 func replicaOrdinals(replicas int) []int {
@@ -387,7 +387,10 @@ func (r *Reconciler) replicasetPodEnvAndVolumes(
 	return env, vols, mounts, nil
 }
 
-func (r *Reconciler) deleteReplicasetOrphans(ctx context.Context, rw ReplicasetWorkload, wanted map[string]struct{}) error {
+// deleteReplicasetOrphans removes surplus pods of one replicaset. Surplus
+// storage pods hold data, so they stay unless AllowStorageScaleDown permits the
+// removal. Router pods hold no data and are always removed.
+func (r *Reconciler) deleteReplicasetOrphans(ctx context.Context, rw ReplicasetWorkload, role string, wanted map[string]struct{}) error {
 	var pods corev1.PodList
 	if err := r.Client.List(ctx, &pods, client.InNamespace(rw.Cluster.Namespace()), client.MatchingLabels(map[string]string{
 		LabelShard: rw.Name,
@@ -400,6 +403,9 @@ func (r *Reconciler) deleteReplicasetOrphans(ctx context.Context, rw ReplicasetW
 			continue
 		}
 		if !metav1.IsControlledBy(p, rw.Owner) {
+			continue
+		}
+		if role == RoleStorage && !AllowStorageScaleDown(rw.Cluster) {
 			continue
 		}
 		if err := r.Client.Delete(ctx, p); err != nil && !apierrors.IsNotFound(err) {

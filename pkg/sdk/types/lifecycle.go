@@ -46,6 +46,11 @@ func ApplyLifecycleAnnotations(plat *PlatformSpec, ann map[string]string) {
 			plat.ScaleDownPolicy = scaleDownForbid
 		}
 	}
+	// The allow annotation lives on the product object. The platform object
+	// that the workloads see does not carry it, so it is folded into the policy here.
+	if strings.EqualFold(strings.TrimSpace(ann[platform.AnnAllowScaleDown]), "true") {
+		plat.ScaleDownPolicy = scaleDownForce
+	}
 	if ann[platform.AnnMetricsService] == "true" {
 		plat.ManagedServices.Metrics.Enabled = true
 	}

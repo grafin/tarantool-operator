@@ -55,10 +55,10 @@ Ready requires expected storage + router Ready. Invariants:
 
 | Policy | Behavior |
 |--------|----------|
-| `Forbid` (default) | Surplus storage pods kept; status `scaleDownBlocked` |
+| `Forbid` (default) | Surplus storage pods and replicasets are kept. A log line reports the blocked scale-down. No status condition is set yet |
 | `Force` | Surplus deleted; config republish + rebalance via `tt replicaset vshard bootstrap` |
 
-Annotation override: `allow-scale-down=true` (same effect as Force for the gate).
+Annotation override: `allow-scale-down=true` on the cluster object (same effect as Force for the gate). Router pods hold no data and are always scaled down.
 
 ## PVC retention on CR delete
 

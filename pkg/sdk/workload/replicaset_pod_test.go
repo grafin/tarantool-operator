@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
 	"tarantool-operator/pkg/sdk/tt"
 	sdktypes "tarantool-operator/pkg/sdk/types"
@@ -971,6 +972,7 @@ func TestReconcileReplicaset_TerminatingPodNotTouched(t *testing.T) {
 func TestReconcileReplicaset_DeletesOnlyOwnedOrphans(t *testing.T) {
 	t.Parallel()
 	h := testHandle()
+	h.Plat.ScaleDownPolicy = meta.ScaleDownPolicyForce
 	podFor := func(name, shard string, controller metav1.Object) *corev1.Pod {
 		p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
@@ -1024,7 +1026,9 @@ func TestReconcileReplicaset_OrphanDeleteErrorReturned(t *testing.T) {
 			APIVersion: "v1", Kind: "ConfigMap", Name: owner.Name, UID: owner.UID, Controller: &yes,
 		}},
 	}}
-	f := newRSFixture(t, testHandle(), RoleStorage, 1, orphan)
+	h := testHandle()
+	h.Plat.ScaleDownPolicy = meta.ScaleDownPolicyForce
+	f := newRSFixture(t, h, RoleStorage, 1, orphan)
 	f.inject = func(verb, kind string) error {
 		if verb == "delete" && kind == "Pod" {
 			return errRSBoom
@@ -1174,5 +1178,67 @@ func TestReconcileReplicaset_InvalidPodNameRejected(t *testing.T) {
 	}
 	if names := f.podNames(); len(names) != 0 {
 		t.Fatalf("pods = %v, want none", names)
+	}
+}
+
+func rsSurplusPod(name, role string) *corev1.Pod {
+	owner := rsOwner()
+	yes := true
+	return &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+		Name:      name,
+		Namespace: rsNamespace,
+		Labels: map[string]string{
+			meta.AppNameKey:  meta.AppNameVal,
+			meta.InstanceKey: "demo",
+			LabelRole:        role,
+			LabelShard:       rsName,
+		},
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: "v1", Kind: "ConfigMap", Name: owner.Name, UID: owner.UID, Controller: &yes,
+		}},
+	}}
+}
+
+func TestReconcileReplicaset_StorageScaleDownGate(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name        string
+		role        string
+		prepare     func(h *cluster.Handle)
+		wantDeleted bool
+	}{
+		{name: "storage default keeps surplus", role: RoleStorage, wantDeleted: false},
+		{
+			name: "storage Forbid keeps surplus", role: RoleStorage, wantDeleted: false,
+			prepare: func(h *cluster.Handle) { h.Plat.ScaleDownPolicy = meta.ScaleDownPolicyForbid },
+		},
+		{
+			name: "storage Force deletes surplus", role: RoleStorage, wantDeleted: true,
+			prepare: func(h *cluster.Handle) { h.Plat.ScaleDownPolicy = meta.ScaleDownPolicyForce },
+		},
+		{
+			name: "storage allow annotation deletes surplus", role: RoleStorage, wantDeleted: true,
+			prepare: func(h *cluster.Handle) {
+				h.Object.SetAnnotations(map[string]string{meta.AnnotationAllowScaleDown: "true"})
+			},
+		},
+		{name: "router surplus always deleted", role: RoleRouter, wantDeleted: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := testHandle()
+			if tc.prepare != nil {
+				tc.prepare(h)
+			}
+			f := newRSFixture(t, h, tc.role, 1, rsSurplusPod("rs-a-5", tc.role))
+			f.mustReconcile()
+			if gone := !f.hasObject(&corev1.Pod{}, "rs-a-5"); gone != tc.wantDeleted {
+				t.Fatalf("surplus pod deleted = %v, want %v (pods %v)", gone, tc.wantDeleted, f.podNames())
+			}
+			if !f.hasObject(&corev1.Pod{}, "rs-a-0") {
+				t.Fatal("wanted pod rs-a-0 missing")
+			}
+		})
 	}
 }
