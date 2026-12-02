@@ -23,15 +23,6 @@ storage:
 
 router: {}
 
-etcd:
-  replicaCount: 1
-  image:
-    repository: __ETCD_REPO__
-    tag: "__ETCD_TAG__"
-    pullPolicy: IfNotPresent
-  persistence:
-    size: 1Gi
-
 backup:
   boxBackup:
     enabled: false

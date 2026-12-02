@@ -12,7 +12,6 @@ import (
 func TestAppPodNeedsCentralConfigRecreate_FileMode(t *testing.T) {
 	t.Parallel()
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
-	h.Plat.Topology.EtcdCount = 0
 	h.Config.Publish = sdktypes.PublishTarget{Mode: PublishModeFile}
 
 	pod := &corev1.Pod{Spec: corev1.PodSpec{Containers: []corev1.Container{{
@@ -36,8 +35,8 @@ func TestUsesFileConfig(t *testing.T) {
 	if !UsesFileConfig(h) {
 		t.Fatal("expected file mode")
 	}
-	h.Config.Publish.Mode = "etcd"
+	h.Config.Publish.Mode = "other"
 	if UsesFileConfig(h) {
-		t.Fatal("etcd is not file mode")
+		t.Fatal("other mode is not file mode")
 	}
 }

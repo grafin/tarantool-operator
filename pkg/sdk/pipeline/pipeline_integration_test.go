@@ -36,15 +36,11 @@ func integrationHandle() *cluster.Handle {
 		Plat: sdktypes.PlatformSpec{
 			Topology: sdktypes.TopologySpec{
 				StorageShards: 1, StorageReplicas: 1,
-				RouterEnabled: false, EtcdCount: 1,
+				RouterEnabled: false,
 			},
 			RouterEnabled: false,
-			Images:        sdktypes.ImagesSpec{App: "app:1", Etcd: "etcd:1", Jobs: "jobs:1"},
+			Images:        sdktypes.ImagesSpec{App: "app:1", Jobs: "jobs:1"},
 			Persistence:   sdktypes.PersistenceSpec{Size: "8Gi", StorageClassName: "standard"},
-			Etcd: sdktypes.EtcdRuntime{
-				PersistenceSize: "1Gi", PersistenceSC: "standard",
-				Prefix: config.DefaultEtcdPrefix,
-			},
 			Credentials: sdktypes.CredentialsRuntime{
 				ClientUser: "client", ClientSecretName: "platform-client", ClientSecretKey: "password",
 			},
@@ -67,7 +63,7 @@ func clientCredSecret(h *cluster.Handle) *corev1.Secret {
 }
 
 // TestReconcile_Integration_MinimalCluster runs the full pipeline on a minimal
-// storage+etcd Handle and asserts core objects were materialized (workloads + config publish).
+// storage Handle and asserts core objects were materialized (workloads + config publish).
 func TestReconcile_Integration_MinimalCluster(t *testing.T) {
 	t.Parallel()
 	scheme := coverScheme(t)
@@ -90,7 +86,6 @@ func TestReconcile_Integration_MinimalCluster(t *testing.T) {
 	}
 
 	assertObjectExists(t, c, &corev1.Pod{}, "demo-storage-0-0", "ns")
-	assertObjectExists(t, c, &corev1.Pod{}, "demo-etcd-0", "ns")
 	assertObjectExists(t, c, &corev1.Secret{}, workload.CredentialsSecretName(h), "ns")
 	assertObjectExists(t, c, &corev1.ConfigMap{}, config.ConfigMapName(h), "ns")
 

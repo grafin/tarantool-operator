@@ -15,10 +15,9 @@ func TestDesiredClusterPods(t *testing.T) {
 			RouterEnabled:   true,
 			RouterShards:    1,
 			RouterReplicas:  1,
-			EtcdCount:       3,
 		},
 	}
-	const wantPods = 2*2 + 1*1 + 3
+	const wantPods = 2*2 + 1*1
 	got := topology.DesiredClusterPods(plat)
 	if got != wantPods {
 		t.Fatalf("got %d want %d", got, wantPods)
@@ -52,28 +51,18 @@ func TestDesiredHelpersDisabledAndUnset(t *testing.T) {
 	if topology.DesiredRouterPods(sdktypes.TopologySpec{RouterEnabled: false, RouterShards: 1, RouterReplicas: 1}) != 0 {
 		t.Fatal("router disabled")
 	}
-	if topology.DesiredEtcdPods(empty) != 0 {
-		t.Fatal("no etcd")
-	}
-	if topology.DesiredEtcdPods(sdktypes.TopologySpec{EtcdCount: 1}) != 1 {
-		t.Fatal("etcd count")
-	}
 }
 
-func TestRouterDesiredAndEtcdCount(t *testing.T) {
+func TestRouterDesired(t *testing.T) {
 	t.Parallel()
 	topo := sdktypes.TopologySpec{
 		RouterEnabled:  true,
 		RouterShards:   2,
 		RouterReplicas: 3,
-		EtcdCount:      5,
 	}
 	rs, rr, en := topology.RouterDesired(topo)
 	if rs != 2 || rr != 3 || !en {
 		t.Fatalf("router %d %d %v", rs, rr, en)
-	}
-	if topology.EtcdCount(topo) != 5 {
-		t.Fatal("etcd")
 	}
 }
 

@@ -14,16 +14,10 @@ import (
 type ImageSpec = commonv1.ImageSpec
 
 // +kubebuilder:object:generate=false
-type EtcdImage = commonv1.EtcdImage
-
-// +kubebuilder:object:generate=false
 type StoragePersistence = commonv1.StoragePersistence
 
 // +kubebuilder:object:generate=false
 type WALPersistence = commonv1.WALPersistence
-
-// +kubebuilder:object:generate=false
-type EtcdPersistence = commonv1.EtcdPersistence
 
 // +kubebuilder:object:generate=false
 type TLSSpec = commonv1.TLSSpec

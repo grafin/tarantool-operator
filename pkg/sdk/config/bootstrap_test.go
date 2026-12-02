@@ -30,7 +30,7 @@ func bootstrapHandle(name string) *cluster.Handle {
 		Labels: meta.DefaultLabelScheme(),
 		Plat: sdktypes.PlatformSpec{
 			Topology: sdktypes.TopologySpec{
-				StorageShards: 1, StorageReplicas: 1, EtcdCount: 1,
+				StorageShards: 1, StorageReplicas: 1,
 			},
 			Credentials: sdktypes.CredentialsRuntime{
 				ClientUser: "client", ClientSecretName: "cred", ClientSecretKey: "password",

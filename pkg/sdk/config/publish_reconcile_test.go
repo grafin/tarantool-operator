@@ -43,12 +43,8 @@ func TestReconcileConfigPublish_FileModeSuccess(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, clientCredSecret(h)).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 
-	inProgress, err := r.ReconcileConfigPublish(context.Background(), h, "")
-	if err != nil {
+	if err := r.ReconcileConfigPublish(context.Background(), h, ""); err != nil {
 		t.Fatal(err)
-	}
-	if inProgress {
-		t.Fatal("expected publish complete")
 	}
 }
 
@@ -62,9 +58,8 @@ func TestReconcileConfigPublish_SkipsWhenFingerprintMatches(t *testing.T) {
 	})
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
-	inProgress, err := r.ReconcileConfigPublish(context.Background(), h, "")
-	if err != nil || inProgress {
-		t.Fatalf("inProgress=%v err=%v", inProgress, err)
+	if err := r.ReconcileConfigPublish(context.Background(), h, ""); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -81,7 +76,7 @@ func TestReconcileConfigPublish_FileModeAnnotateError(t *testing.T) {
 			},
 		}).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
-	if _, err := r.ReconcileConfigPublish(context.Background(), h, ""); err == nil {
+	if err := r.ReconcileConfigPublish(context.Background(), h, ""); err == nil {
 		t.Fatal("expected annotate patch error")
 	}
 }

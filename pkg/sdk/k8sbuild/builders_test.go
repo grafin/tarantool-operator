@@ -17,17 +17,6 @@ func TestObjectMeta(t *testing.T) {
 	}
 }
 
-func TestTCPProbe(t *testing.T) {
-	t.Parallel()
-	p := k8sbuild.TCPProbe(3301, 5, 10)
-	if p.TCPSocket == nil || p.TCPSocket.Port.IntVal != 3301 {
-		t.Fatalf("tcp=%+v", p.TCPSocket)
-	}
-	if p.InitialDelaySeconds != 5 || p.PeriodSeconds != 10 {
-		t.Fatalf("timing=%+v", p)
-	}
-}
-
 func TestHTTPProbe(t *testing.T) {
 	t.Parallel()
 	p := k8sbuild.HTTPProbe("/metrics", 8082, 5, 10)

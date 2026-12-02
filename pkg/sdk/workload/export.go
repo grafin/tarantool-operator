@@ -16,14 +16,11 @@ const (
 	LabelShard   = meta.LabelShard
 	LabelReplica = meta.LabelReplica
 
-	RoleStorage       = meta.RoleStorage
-	RoleRouter        = meta.RoleRouter
-	RoleEtcd          = meta.RoleEtcd
-	RoleConfigStorage = meta.RoleConfigStorage
+	RoleStorage = meta.RoleStorage
+	RoleRouter  = meta.RoleRouter
 
 	DefaultAppPort     = meta.DefaultAppPort
 	DefaultMetricsPort = meta.DefaultMetricsPort
-	DefaultEtcdPort    = meta.DefaultEtcdPort
 )
 
 // ConfigRestartResult is an alias for the config-package result type.
@@ -69,10 +66,10 @@ func (r *Reconciler) ReconcileClusterConfig(ctx context.Context, h *cluster.Hand
 	return r.configRec().ReconcileClusterConfig(ctx, h)
 }
 
-// ReconcileConfigPublish publishes config to file Secret or centralized storage.
+// ReconcileConfigPublish publishes config to the file Secret.
 //
 // Deprecated: use config.Reconciler.ReconcileConfigPublish directly.
-func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Handle, jobsImage string) (bool, error) {
+func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Handle, jobsImage string) error {
 	return r.configRec().ReconcileConfigPublish(ctx, h, jobsImage)
 }
 

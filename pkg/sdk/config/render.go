@@ -17,7 +17,6 @@ import (
 
 const (
 	AnnotationJobsImage = platform.AnnJobsImage
-	DefaultEtcdPrefix   = "/tarantooldb"
 
 	defaultPasswordSecretKey = "password"
 	tarantoolAdminUser       = "admin"

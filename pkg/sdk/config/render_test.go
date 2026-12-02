@@ -420,7 +420,6 @@ func fixtureHandle(name string, routerOn bool, ss, sr, rs, rr int) *cluster.Hand
 			RouterEnabled:   routerOn,
 			RouterShards:    rs,
 			RouterReplicas:  rr,
-			EtcdCount:       1,
 		},
 		RouterEnabled: routerOn,
 		Credentials: sdktypes.CredentialsRuntime{
@@ -428,7 +427,6 @@ func fixtureHandle(name string, routerOn bool, ss, sr, rs, rr int) *cluster.Hand
 			ClientSecretName: "client-cred",
 			ClientSecretKey:  "password",
 		},
-		Etcd: sdktypes.EtcdRuntime{Prefix: DefaultEtcdPrefix},
 	}
 	cfg := sdktypes.ConfigDesire{
 		BootstrapEnabled:  true,

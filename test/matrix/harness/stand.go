@@ -49,7 +49,6 @@ func StandHelmExtraSet(p Product) []string {
 	case "tdb", "tnt":
 		out = append(out,
 			"storage.persistence.storageClassName="+sc,
-			"etcd.persistence.storageClassName="+sc,
 			"placement.tolerations[0].key="+key,
 			"placement.tolerations[0].operator=Equal",
 			"placement.tolerations[0].value="+val,

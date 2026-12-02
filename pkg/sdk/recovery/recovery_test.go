@@ -242,14 +242,14 @@ func TestReconcilePodRecovery_SkipsOtherRoles(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme()
 	h := testHandle(true, nil)
-	etcd := &corev1.Pod{
+	other := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: "demo-etcd-0", Namespace: "ns",
-			Labels: meta.BaseLabels("demo", meta.RoleEtcd),
+			Name: "demo-other-0", Namespace: "ns",
+			Labels: meta.BaseLabels("demo", "other"),
 		},
 		Status: corev1.PodStatus{Phase: corev1.PodFailed},
 	}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, etcd).Build()
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, other).Build()
 	res, err := (&recovery.Reconciler{Client: c}).ReconcilePodRecovery(context.Background(), h)
 	if err != nil || res.Bounced || res.Message != "no failed pods to bounce" {
 		t.Fatalf("%+v err=%v", res, err)

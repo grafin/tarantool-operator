@@ -26,7 +26,6 @@ const (
 	GroupStorages = "storages"
 	RoleStorage   = "storage"
 	RoleRouter    = "router"
-	RoleEtcd      = "etcd"
 )
 
 // VshardShardingRoles returns default vshard roles for storages/routers groups.
@@ -74,44 +73,16 @@ type ImagesSpec struct {
 	AppRepository   string
 	AppTag          string
 	ImageRegistry   string
-	Etcd            string
-	EtcdRepository  string
-	EtcdTag         string
-	EtcdRegistry    string
 	Jobs            string
 	InstanceManager string
 }
 
 type TopologySpec struct {
-	StorageShards      int
-	StorageReplicas    int
-	RouterEnabled      bool
-	RouterShards       int
-	RouterReplicas     int
-	EtcdCount          int
-	ConfigStorageCount int
-}
-
-type EtcdRuntime struct {
-	Prefix             string
-	Endpoints          []string // external etcd client URLs; empty → managed in-cluster DNS
-	HTTPTimeoutSec     int
-	Resources          corev1.ResourceRequirements
-	PodLabels          map[string]string
-	PodAnnotations     map[string]string
-	PersistenceSize    string
-	PersistenceSC      string
-	Placement          PlacementSpec
-	PodExtras          PodExtras
-	PodSecurityContext *corev1.PodSecurityContext
-}
-
-// ConfigStorageRuntime describes managed/external Tarantool config.storage (EE).
-type ConfigStorageRuntime struct {
-	Prefix          string
-	Endpoints       []string
-	PersistenceSize string
-	PersistenceSC   string
+	StorageShards   int
+	StorageReplicas int
+	RouterEnabled   bool
+	RouterShards    int
+	RouterReplicas  int
 }
 
 type PersistenceSpec struct {
@@ -132,7 +103,6 @@ type PlacementSpec struct {
 type ResourcesSpec struct {
 	Storage corev1.ResourceRequirements
 	Router  corev1.ResourceRequirements
-	Etcd    corev1.ResourceRequirements
 }
 
 // RolePodSpec is workload pod shape for a role (not config.yml group roles).
@@ -234,14 +204,12 @@ type TrustBundleSpec struct {
 }
 
 // PlatformSpec is the *core* desired platform state shared by all products:
-// topology, images, persistence, etcd/router/storage pods, network, recovery policies.
+// topology, images, persistence, router/storage pods, network, recovery policies.
 // It must stay free of product-only and ops-only bags — those live on Handle.Config / Handle.Ops / Handle.Product.
 type PlatformSpec struct {
 	Topology            TopologySpec
 	Images              ImagesSpec
 	Persistence         PersistenceSpec
-	Etcd                EtcdRuntime
-	ConfigStorage       ConfigStorageRuntime
 	RouterEnabled       bool
 	Router              RolePodSpec
 	Storage             RolePodSpec
@@ -279,18 +247,10 @@ type ConfigDesire struct {
 }
 
 // PublishTarget describes where the operator publishes full config YAML.
+// Only the file mode exists. The config lands in a Secret named FileSecretName.
 type PublishTarget struct {
-	Mode              string // file | etcd | tarantool
-	Managed           bool   // etcd: resolve endpoints from operator-managed etcd pods
-	Prefix            string
-	Endpoints         []string
-	CredentialsSecret string
-	TLSSecret         string // external etcd TLS material (ca.crt, tls.crt, tls.key)
-	FileSecretName    string
-	// IntegrityEnabled selects EE integrity.Codec publish (hash + optional signature).
-	IntegrityEnabled bool
-	// IntegritySigningSecret references a Secret with RSA private key PEM (tls.key).
-	IntegritySigningSecret string
+	Mode           string
+	FileSecretName string
 }
 
 // OpsDesire is optional backup/restore intent. Zero value = feature off.

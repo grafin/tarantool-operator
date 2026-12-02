@@ -207,35 +207,3 @@ func TestUpgradeManager_RestartWaitsForReadyPeerBeforePrimary(t *testing.T) {
 		t.Fatalf("restart should wait for ready peer before primary: %+v", res)
 	}
 }
-
-func TestUpgradeManager_EtcdImage(t *testing.T) {
-	t.Parallel()
-	scheme := runtime.NewScheme()
-	_ = clientgoscheme.AddToScheme(scheme)
-	obj := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "ns", UID: "u"}}
-	trueVal := true
-	owner := []metav1.OwnerReference{{APIVersion: "v1", Kind: "ConfigMap", Name: "demo", UID: "u", Controller: &trueVal}}
-	etcd := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "demo-etcd-0", Namespace: "ns", OwnerReferences: owner,
-			Labels: map[string]string{
-				"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
-				instance.LabelRole: sdktypes.RoleEtcd,
-			},
-		},
-		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "etcd", Image: "etcd:old"}}},
-	}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj, etcd).Build()
-	h := &cluster.Handle{
-		Object: obj,
-		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
-			InstanceKey: "app.kubernetes.io/instance",
-		},
-		Plat: sdktypes.PlatformSpec{Images: sdktypes.ImagesSpec{Etcd: "etcd:new"}},
-	}
-	res, err := (&lifecycle.UpgradeManager{Client: c}).Reconcile(context.Background(), h)
-	if err != nil || res.Deleted != "demo-etcd-0" {
-		t.Fatalf("etcd upgrade: %+v err=%v", res, err)
-	}
-}

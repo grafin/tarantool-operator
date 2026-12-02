@@ -19,10 +19,10 @@ import (
 
 const (
 	fixTolerationOp = "set tolerations[].operator to Equal or Exists (case-sensitive; chart typo \"equal\" is invalid); re-apply CR/chart"
-	fixStorageClass = "set Spec tarantool.storage.persistence.storageClassName and tarantool.etcd.persistence.storageClass from chart podGroups.*.persistentVolumeClaims.data.storageClassName (required when the cluster has no default StorageClass)"
+	fixStorageClass = "set Spec tarantool.storage.persistence.storageClassName from chart podGroups.*.persistentVolumeClaims.data.storageClassName (required when the cluster has no default StorageClass)"
 	fixPVCSize      = "set Spec persistence volumeSize/size to a valid Quantity (e.g. 8Gi)"
 	fixPVCAccess    = "set PVC accessModes (usually [ReadWriteOnce]) on chart PVC volumeClaimTemplates"
-	fixEmptyImage   = "set Spec image repository+tag (tarantool / etcd / jobs image)"
+	fixEmptyImage   = "set Spec image repository+tag (tarantool / jobs image)"
 	fixServicePort  = "ensure Service ports have port > 0"
 	fixDNSName      = "use a DNS-1123 subdomain for metadata.name / DNS label for namespace"
 )

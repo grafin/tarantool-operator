@@ -25,4 +25,11 @@ Status: accepted
 - kubectl 1.27 and later reject unknown fields by default (`--validate=strict`). Older clients and `--validate=false` drop them silently.
 - A `TdbCluster` stored with `configStorage.etcd` reads back as `configStorage: {}` after pruning. The webhook then rejects every update to it, including removing the finalizer. Before upgrading, edit such an object to `configStorage: {file: {}}` or delete it.
 
+## No upgrade path from tdb-operator
+
+- This operator is a new project. It does not migrate clusters created by tdb-operator.
+- The topology fingerprint format changed when the etcd workloads were removed.
+- A cluster created by an older build re-runs bootstrap (idempotent) and one vshard rebalance on its first reconcile.
+- Leftover `*-etcd-N` pods, their PVCs and the `-etcd-headless` Service are not managed or deleted. Remove them by hand.
+
 See `docs/plans/2026-10-02-tarantool-ce-operator-design.md`.

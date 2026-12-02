@@ -6,7 +6,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
-	"tarantool-operator/pkg/sdk/platform"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
@@ -39,7 +38,4 @@ func ApplyProductAnnotations(plat *sdktypes.PlatformSpec, ann map[string]string)
 		return
 	}
 	sdktypes.ApplyLifecycleAnnotations(plat, ann)
-	if v := strings.TrimSpace(ann[platform.AnnEtcdImage]); v != "" {
-		plat.Images.Etcd = v
-	}
 }

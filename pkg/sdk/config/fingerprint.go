@@ -12,7 +12,7 @@ func topologyFingerprint(h *cluster.Handle) string {
 	topo := h.Plat.Topology
 	ss, sr := topology.StorageShardsRF(topo)
 	rs, rr, re := topology.RouterDesired(topo)
-	base := fmt.Sprintf("storage=%dx%d;router=%dx%d;en=%v;etcd=%d", ss, sr, rs, rr, re, topology.EtcdCount(topo))
+	base := fmt.Sprintf("storage=%dx%d;router=%dx%d;en=%v", ss, sr, rs, rr, re)
 	if names := sortedExtraUserNames(h); len(names) > 0 {
 		base += ";users=" + strings.Join(names, ",")
 	}

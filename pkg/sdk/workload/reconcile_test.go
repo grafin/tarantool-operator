@@ -68,32 +68,6 @@ func TestApplyScheduling_TolerationsAndAffinity(t *testing.T) {
 	}
 }
 
-func TestReconcileEtcd_DeletesOrphanPods(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// etcd count already 1 from testHandle
-	orphan := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "demo-etcd-9", Namespace: "ns",
-			Labels: map[string]string{
-				meta.AppNameKey: meta.AppNameVal, meta.InstanceKey: "demo",
-				LabelRole: RoleEtcd,
-			},
-			OwnerReferences: []metav1.OwnerReference{ownerRefs(h)[0]},
-		},
-	}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, orphan).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	err := c.Get(context.Background(), types.NamespacedName{Name: "demo-etcd-9", Namespace: "ns"}, &corev1.Pod{})
-	if err == nil {
-		t.Fatal("orphan etcd pod should be deleted")
-	}
-}
-
 func TestEnsureSizedPVC_SkipsExisting(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -181,7 +155,6 @@ func TestReconcileAll_RouterErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterShards, h.Plat.Topology.RouterReplicas = 1, 1
 	h.Plat.Topology.RouterEnabled, h.Plat.RouterEnabled = true, true
-	// etcd count already 1 from testHandle
 	// storage 1x1 from testHandle
 	boom := fmt.Errorf("router boom")
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).
@@ -207,7 +180,6 @@ func TestReconcileAll_PDBErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	// etcd count already 1 from testHandle
 	// storage 1x1 from testHandle
 	boom := fmt.Errorf("pdb boom")
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).
@@ -243,46 +215,6 @@ func TestReconcileCredentials_SchemeError(t *testing.T) {
 	r := &Reconciler{Client: c, Scheme: runtime.NewScheme()}
 	if err := r.ReconcileCredentials(context.Background(), h); err == nil {
 		t.Fatal("expected scheme error")
-	}
-}
-
-func TestReconcileEtcd_NilTarantoolAndGetError(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Persistence.StorageClassName = ""
-	h.Plat.Etcd.PersistenceSC = ""
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err == nil || !strings.Contains(err.Error(), "storageClassName") {
-		t.Fatalf("nil tarantool: want storageClassName error, got %v", err)
-	}
-	h = testHandle()
-	boom := fmt.Errorf("get boom")
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, ok := obj.(*corev1.Pod); ok {
-					return boom
-				}
-				return cl.Get(ctx, key, obj, opts...)
-			},
-		}).Build()
-	r2 := &Reconciler{Client: c2, Scheme: scheme}
-	if err := r2.ReconcileEtcd(context.Background(), h); err == nil {
-		t.Fatal("expected etcd pod get error")
-	}
-}
-
-func TestReconcileEtcd_SchemeErrorOnCreate(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// etcd count already 1 from testHandle
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: runtime.NewScheme()}
-	if err := r.ReconcileEtcd(context.Background(), h); err == nil {
-		t.Fatal("expected scheme error on pod create")
 	}
 }
 
@@ -440,7 +372,6 @@ func TestDeleteOrphansByRole_ListAndDeleteErrors(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
-	// etcd count already 1 from testHandle
 	listBoom := fmt.Errorf("list boom")
 	c0 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).
 		WithInterceptorFuncs(interceptor.Funcs{
@@ -452,16 +383,16 @@ func TestDeleteOrphansByRole_ListAndDeleteErrors(t *testing.T) {
 			},
 		}).Build()
 	r0 := &Reconciler{Client: c0, Scheme: scheme}
-	if err := r0.ReconcileEtcd(context.Background(), h); err == nil {
+	if err := r0.deleteOrphansByRole(context.Background(), h, "demo", RoleRouter, map[string]struct{}{}); err == nil {
 		t.Fatal("expected list error")
 	}
 
 	orphan := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: "demo-etcd-9", Namespace: "ns",
+			Name: "demo-router-9", Namespace: "ns",
 			Labels: map[string]string{
 				meta.AppNameKey: meta.AppNameVal, meta.InstanceKey: "demo",
-				LabelRole: RoleEtcd,
+				LabelRole: RoleRouter,
 			},
 			OwnerReferences: []metav1.OwnerReference{ownerRefs(h)[0]},
 		},
@@ -470,14 +401,14 @@ func TestDeleteOrphansByRole_ListAndDeleteErrors(t *testing.T) {
 	c1 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, orphan).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Delete: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-				if p, ok := obj.(*corev1.Pod); ok && p.Name == "demo-etcd-9" {
+				if p, ok := obj.(*corev1.Pod); ok && p.Name == "demo-router-9" {
 					return delBoom
 				}
 				return cl.Delete(ctx, obj, opts...)
 			},
 		}).Build()
 	r1 := &Reconciler{Client: c1, Scheme: scheme}
-	if err := r1.ReconcileEtcd(context.Background(), h); err == nil {
+	if err := r1.deleteOrphansByRole(context.Background(), h, "demo", RoleRouter, map[string]struct{}{}); err == nil {
 		t.Fatal("expected delete error")
 	}
 }
@@ -719,37 +650,6 @@ func TestEnsureStoragePod_NilLabelsPatchAndSchemeError(t *testing.T) {
 	}
 }
 
-func TestReconcileEtcd_ExistingPodAndServiceError(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// etcd count already 1 from testHandle
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal("second etcd reconcile should skip existing pods")
-	}
-
-	svcBoom := fmt.Errorf("etcd svc boom")
-	h2 := testHandle(withNameNS("e2", "ns"))
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h2.Object).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Create: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
-				if _, ok := obj.(*corev1.Service); ok {
-					return svcBoom
-				}
-				return cl.Create(ctx, obj, opts...)
-			},
-		}).Build()
-	r2 := &Reconciler{Client: c2, Scheme: scheme}
-	if err := r2.ReconcileEtcd(context.Background(), h2); err == nil {
-		t.Fatal("expected etcd headless service error")
-	}
-}
-
 func TestPodCreate_SchemeErrors(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -757,23 +657,6 @@ func TestPodCreate_SchemeErrors(t *testing.T) {
 	owner := func(h *cluster.Handle) []metav1.OwnerReference {
 		return ownerRefs(h)
 	}
-
-	t.Run("etcd", func(t *testing.T) {
-		t.Parallel()
-		h := testHandle(withNameNS("etcd-scheme", "ns"))
-		// etcd count already 1 from testHandle
-		pvc := &corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{
-				Name: "data-etcd-scheme-etcd-0", Namespace: "ns",
-				OwnerReferences: owner(h),
-			},
-		}
-		c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, pvc).Build()
-		r := &Reconciler{Client: c, Scheme: empty}
-		if err := r.ReconcileEtcd(context.Background(), h); err == nil {
-			t.Fatal("expected etcd pod scheme error")
-		}
-	})
 
 	t.Run("router", func(t *testing.T) {
 		t.Parallel()
@@ -870,49 +753,6 @@ func TestListRolePods(t *testing.T) {
 	}
 }
 
-func TestReconcileEtcd_CreatesPodsPVCService(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Etcd.Placement.NodeSelector = map[string]string{"disk": "ssd"}
-	h.Plat.Etcd.PersistenceSC = "lvm-localpv"
-	h.Plat.Etcd.PersistenceSize = "2Gi"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	if err := c.List(context.Background(), &pods, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	if len(pods.Items) != 1 {
-		t.Fatalf("etcd pods=%d want 1", len(pods.Items))
-	}
-	if pods.Items[0].Spec.NodeSelector["disk"] != "ssd" {
-		t.Fatalf("scheduling not applied: %+v", pods.Items[0].Spec.NodeSelector)
-	}
-	var pvc corev1.PersistentVolumeClaim
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "data-demo-etcd-0", Namespace: "ns"}, &pvc); err != nil {
-		t.Fatal(err)
-	}
-	if pvc.Spec.StorageClassName == nil || *pvc.Spec.StorageClassName != "lvm-localpv" {
-		t.Fatalf("storageClass=%v", pvc.Spec.StorageClassName)
-	}
-	want := resource.MustParse("2Gi")
-	if got := pvc.Spec.Resources.Requests[corev1.ResourceStorage]; !got.Equal(want) {
-		t.Fatalf("size=%s want 2Gi", got.String())
-	}
-	var svc corev1.Service
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-etcd-headless", Namespace: "ns"}, &svc); err != nil {
-		t.Fatal(err)
-	}
-	if svc.Spec.ClusterIP != corev1.ClusterIPNone {
-		t.Fatalf("ClusterIP=%s", svc.Spec.ClusterIP)
-	}
-}
-
 func TestReconcileRouter_CreatesAndDisables(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -978,7 +818,6 @@ func TestReconcileAll_CreatesWorkloads(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	h.Plat.Topology.EtcdCount = 1
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 	if err := r.ReconcileAll(context.Background(), h); err != nil {
@@ -986,9 +825,9 @@ func TestReconcileAll_CreatesWorkloads(t *testing.T) {
 	}
 	var pods corev1.PodList
 	_ = c.List(context.Background(), &pods, client.InNamespace("ns"))
-	// storage 1 + etcd 1 (router disabled)
-	if len(pods.Items) < 2 {
-		t.Fatalf("pods=%d want >=2", len(pods.Items))
+	// storage 1 (router disabled)
+	if len(pods.Items) < 1 {
+		t.Fatalf("pods=%d want >=1", len(pods.Items))
 	}
 	var sec corev1.Secret
 	if err := c.Get(context.Background(), types.NamespacedName{Name: CredentialsSecretName(h), Namespace: "ns"}, &sec); err != nil {

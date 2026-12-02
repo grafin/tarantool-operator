@@ -25,13 +25,6 @@ func routerResources(h *cluster.Handle) corev1.ResourceRequirements {
 	return h.Plat.Router.Resources
 }
 
-func etcdResources(h *cluster.Handle) corev1.ResourceRequirements {
-	if h == nil {
-		return corev1.ResourceRequirements{}
-	}
-	return h.Plat.Etcd.Resources
-}
-
 func resourcesFingerprint(r corev1.ResourceRequirements) string {
 	if len(r.Requests) == 0 && len(r.Limits) == 0 && len(r.Claims) == 0 {
 		return ""
@@ -56,15 +49,6 @@ func containerResourcesNeedRecreate(pod *corev1.Pod, containerName string, want 
 		return !equality.Semantic.DeepEqual(c.Resources, want)
 	}
 	return true
-}
-
-// etcdPodSecurityContext returns pod-level security for etcd (Spec override or bitnami default).
-func etcdPodSecurityContext(h *cluster.Handle) *corev1.PodSecurityContext {
-	if h != nil && h.Plat.Etcd.PodSecurityContext != nil {
-		return h.Plat.Etcd.PodSecurityContext.DeepCopy()
-	}
-	fsGroup := DefaultEtcdFSGroup
-	return &corev1.PodSecurityContext{FSGroup: &fsGroup}
 }
 
 func appPodSecurityContext(_ *cluster.Handle) *corev1.PodSecurityContext {

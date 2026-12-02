@@ -114,9 +114,6 @@ func publishTargetFromVanilla(ttCluster *ttv2alpha1.TtCluster) sdktypes.PublishT
 	if t := strings.TrimSpace(ttCluster.Spec.ConfigDelivery.Type); t != "" {
 		out.Mode = t
 	}
-	if out.Prefix == "" {
-		out.Prefix = "/" + ttCluster.Name
-	}
 	return out
 }
 

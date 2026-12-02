@@ -15,12 +15,8 @@ import (
 )
 
 const (
-	DefaultDataSize  = "8Gi"
-	DefaultEtcdSize  = "1Gi"
-	DefaultImage     = "tarantooldb:latest"
-	DefaultEtcdImage = "bitnami/etcd:3.5.15"
-	// DefaultEtcdFSGroup matches bitnami/etcd (uid 1001); local CSI volumes need group write.
-	DefaultEtcdFSGroup int64 = 1001
+	DefaultDataSize = "8Gi"
+	DefaultImage    = "tarantooldb:latest"
 	// DefaultAppFSGroup matches non-root app images (uid 1000) on local PVC.
 	DefaultAppFSGroup int64 = 1000
 	// DefaultShardParallelism is how many storage shards may ensure concurrently.
@@ -45,7 +41,7 @@ type Reconciler struct {
 	mutateMu            sync.Mutex
 }
 
-// ReconcileAll runs cluster platform + storage + router (+ etcd) workload reconciliation.
+// ReconcileAll runs cluster platform + storage + router workload reconciliation.
 func (r *Reconciler) ReconcileAll(ctx context.Context, h *cluster.Handle) error {
 	if err := r.ReconcileCluster(ctx, h); err != nil {
 		return err
@@ -78,8 +74,6 @@ func platformLabelsForRole(h *cluster.Handle, role string) map[string]string {
 		return h.Plat.Storage.TemplateLabels
 	case RoleRouter:
 		return h.Plat.Router.TemplateLabels
-	case RoleEtcd:
-		return h.Plat.Etcd.PodLabels
 	}
 	return nil
 }

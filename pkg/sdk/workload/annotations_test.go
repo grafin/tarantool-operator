@@ -45,12 +45,11 @@ func TestAnnotationsHelpers(t *testing.T) {
 			},
 		},
 		Router: sdktypes.RolePodSpec{TemplateAnnotations: map[string]string{"user.io/r": "1"}},
-		Etcd:   sdktypes.EtcdRuntime{PodAnnotations: map[string]string{"user.io/e": "1"}},
 	}}
 	if platformAnnotationsForRole(nil, RoleStorage) != nil {
 		t.Fatal("nil h")
 	}
-	for _, role := range []string{RoleStorage, RoleRouter, RoleEtcd} {
+	for _, role := range []string{RoleStorage, RoleRouter} {
 		if platformAnnotationsForRole(h, role) == nil {
 			t.Fatalf("role %s", role)
 		}

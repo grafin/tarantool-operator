@@ -11,9 +11,7 @@ Pod / PVC / Service materialization without StatefulSet. Called from [`pipeline`
 | **Orchestration** | [`reconcile.go`](reconcile.go), [`reconcile_cluster.go`](reconcile_cluster.go) | `ReconcileAll`, `ReconcileCluster` |
 | **Storage** | [`storage.go`](storage.go), [`replicaset.go`](replicaset.go), [`replicaset_ensurer.go`](replicaset_ensurer.go) | Shard/replica Pods + PVCs |
 | **Router** | [`router.go`](router.go) | Router Pods |
-| **etcd** | [`etcd.go`](etcd.go) | Embedded etcd cluster Pods |
 | **Credentials** | [`credentials.go`](credentials.go) | Platform credential Secret |
-| **Config storage** | [`config_storage.go`](config_storage.go) | EE config-storage Pods |
 | **Managed Services** | [`network_facade.go`](network_facade.go) | Headless / access Services |
 | **PDBs** | [`pdb.go`](pdb.go) | PodDisruptionBudgets |
 | **Spec / templates** | [`spec.go`](spec.go), [`podtemplate_pvc.go`](podtemplate_pvc.go), [`app_pod.go`](app_pod.go) | Pod spec builders |
@@ -28,7 +26,7 @@ Pod / PVC / Service materialization without StatefulSet. Called from [`pipeline`
 Inside `ReconcileCluster` (cluster-wide):
 
 ```text
-credentials → etcd → config-storage → cluster ConfigMap/Secret → services → PDBs
+credentials → cluster ConfigMap/Secret → services → PDBs
 ```
 
 Then per replicaset (multi-CR): storage and/or router Pods via `ReplicasetEnsurer`.

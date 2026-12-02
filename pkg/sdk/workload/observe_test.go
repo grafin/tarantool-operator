@@ -43,11 +43,10 @@ func TestObserve_ReadyAndEmpty(t *testing.T) {
 			},
 		}
 	}
-	// storage 1x1 + router 1x1 + etcd 1 = 3 desired cluster pods
+	// storage 1x1 + router 1x1 = 2 desired cluster pods
 	pods := []*corev1.Pod{
 		readyPod("demo-storage-0-0"),
 		readyPod("demo-router-0-0"),
-		readyPod("demo-etcd-0"),
 	}
 	objs := []client.Object{h.Object}
 	for _, p := range pods {
@@ -55,7 +54,6 @@ func TestObserve_ReadyAndEmpty(t *testing.T) {
 		objs = append(objs, p)
 	}
 	pods[1].Labels[LabelRole] = RoleRouter
-	pods[2].Labels[LabelRole] = RoleEtcd
 	c2 := fake.NewClientBuilder().WithObjects(objs...).Build()
 	obs, err = Observe(context.Background(), c2, h)
 	if err != nil || !obs.Ready || obs.Reason != "PodsReady" {

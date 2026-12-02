@@ -11,13 +11,6 @@ type ImageSpec struct {
 	Tag        string `json:"tag,omitempty"`
 }
 
-// EtcdImage is an etcd container image (registry + repository + tag).
-type EtcdImage struct {
-	Registry   string `json:"registry,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Tag        string `json:"tag,omitempty"`
-}
-
 // StoragePersistence is storage PVC size/class plus optional WAL volume.
 type StoragePersistence struct {
 	Enabled    *bool  `json:"enabled,omitempty"`
@@ -34,14 +27,6 @@ type WALPersistence struct {
 	VolumeSize       string `json:"volumeSize,omitempty"`
 	StorageClassName string `json:"storageClassName,omitempty"`
 	StorageClass     string `json:"storageClass,omitempty"`
-}
-
-// EtcdPersistence matches typical cluster-chart etcd PVC fields.
-type EtcdPersistence struct {
-	Enabled      *bool                               `json:"enabled,omitempty"`
-	StorageClass string                              `json:"storageClass,omitempty"`
-	Size         string                              `json:"size,omitempty"`
-	AccessModes  []corev1.PersistentVolumeAccessMode `json:"accessModes,omitempty"`
 }
 
 // TLSSpec is managed server TLS (cert-manager / BYO Secret mount + iproto.ssl).
@@ -164,7 +149,7 @@ type CredentialsSpec struct {
 }
 
 // ClientUserSpec identifies the app client user. Password must come from a Secret —
-// never embed plaintext in the CR Spec (etcd audit / multi-tenant).
+// never embed plaintext in the CR Spec (audit logs / multi-tenant).
 type ClientUserSpec struct {
 	Name string `json:"name,omitempty"`
 	// PasswordSecretRef selects Secret data key with the password (default key: password).

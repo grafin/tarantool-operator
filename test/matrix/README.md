@@ -47,7 +47,7 @@ Config = Helm + `tdb/values/*`. Backup/restore values kept for `Test_Backup` / `
 
 ## TNT tests (`test/matrix/tnt`)
 
-Plain Tarantool via `charts/tarantool-sample` (same Kind + `tdb-operator` as TDB; empty roles in `config.groups`, etcd prefix `/tnt`).
+Plain Tarantool via `charts/tarantool-sample` (same Kind + `tdb-operator` as TDB; empty roles in `config.groups`).
 
 | Test | Scope |
 |------|-------|

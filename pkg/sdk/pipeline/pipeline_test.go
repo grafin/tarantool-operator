@@ -181,7 +181,6 @@ func coverHandle(bootstrap bool) *cluster.Handle {
 			Topology: sdktypes.TopologySpec{
 				StorageShards: 1, StorageReplicas: 1,
 				RouterEnabled: true, RouterShards: 1, RouterReplicas: 1,
-				EtcdCount: 1,
 			},
 			RouterEnabled: true,
 			Images:        sdktypes.ImagesSpec{App: "app:1", Jobs: "jobs:1"},

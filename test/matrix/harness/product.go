@@ -44,8 +44,6 @@ type Product struct {
 	TLSSpecJSONPath        string
 	OperatorDeploySelector string
 	JobsImage              string
-	EtcdRepo               string
-	EtcdTag                string
 }
 
 func envOr(k, def string) string {
@@ -66,10 +64,6 @@ var (
 	jobsRepo  = envOr("JOBS_REPO", prefix+"/tarantool-tt-2.14.0-redos8")
 	jobsTag   = envOr("JOBS_TAG", "v0.1.0")
 	jobsImage = envOr("JOBS_IMAGE", img(registry, jobsRepo, jobsTag))
-
-	etcdRepo  = envOr("ETCD_REPO", prefix+"/etcd-3.5.15-redos8")
-	etcdTag   = envOr("ETCD_TAG", "v0.1.0")
-	etcdImage = envOr("ETCD_IMAGE", img(registry, etcdRepo, etcdTag))
 
 	appRegistry = envOr("APP_REGISTRY", "registry-gitlab.corp.mail.ru")
 )
@@ -124,13 +118,11 @@ func ProductTDB() Product {
 		TLSSpecJSONPath:        `{.spec.tls.enabled}`,
 		OperatorDeploySelector: "app.kubernetes.io/name=tdb-operator",
 		JobsImage:              jobsImage,
-		EtcdRepo:               etcdRepo,
-		EtcdTag:                etcdTag,
 	}
 }
 
 // ProductTNT returns the plain Tarantool matrix product (charts/tarantool-sample).
-// Same Kind + tdb-operator as ProductTDB; empty application roles and etcd prefix /tnt.
+// Same Kind + tdb-operator as ProductTDB; empty application roles.
 func ProductTNT() Product {
 	p := ProductTDB()
 	p.Name = "tnt"

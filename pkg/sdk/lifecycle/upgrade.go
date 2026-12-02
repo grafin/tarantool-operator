@@ -37,15 +37,14 @@ type UpgradeManager struct {
 	Client client.Client
 }
 
-// Reconcile rolls app/etcd/router pods toward Plat.Images.App (etcd uses Plat.Images.Etcd).
+// Reconcile rolls app and router pods toward Plat.Images.App.
 func (m *UpgradeManager) Reconcile(ctx context.Context, h *cluster.Handle) (UpgradeResult, error) {
 	res := UpgradeResult{}
 	if m == nil || m.Client == nil || h == nil {
 		return res, fmt.Errorf("upgrade: manager and handle required")
 	}
 	desiredApp := h.Plat.Images.App
-	desiredEtcd := h.Plat.Images.Etcd
-	if desiredApp == "" && desiredEtcd == "" {
+	if desiredApp == "" {
 		res.Done = true
 		res.Message = "no desired image"
 		return res, nil
@@ -58,7 +57,7 @@ func (m *UpgradeManager) Reconcile(ctx context.Context, h *cluster.Handle) (Upgr
 	}
 
 	_, replicaKey := upgradeLabelKeys(h)
-	stale := collectStaleImagePods(snap, desiredApp, desiredEtcd)
+	stale := collectStaleImagePods(snap, desiredApp)
 	res.Pending = len(stale)
 	if len(stale) == 0 {
 		res.Done = true
@@ -180,18 +179,14 @@ func upgradeLabelKeys(h *cluster.Handle) (string, string) {
 	return h.Labels.ShardKey(), h.Labels.ReplicaKey()
 }
 
-func collectStaleImagePods(snap instance.Snapshot, desiredApp, desiredEtcd string) []corev1.Pod {
+func collectStaleImagePods(snap instance.Snapshot, desiredApp string) []corev1.Pod {
 	stale := make([]corev1.Pod, 0, len(snap.ByName))
 	for _, mem := range snap.ByName {
 		p := mem.Pod
 		if len(p.Spec.Containers) == 0 {
 			continue
 		}
-		want := desiredApp
-		if mem.Role == sdktypes.RoleEtcd {
-			want = desiredEtcd
-		}
-		if want == "" || p.Spec.Containers[0].Image == want {
+		if desiredApp == "" || p.Spec.Containers[0].Image == desiredApp {
 			continue
 		}
 		stale = append(stale, p)

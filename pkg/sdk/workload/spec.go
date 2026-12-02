@@ -12,13 +12,6 @@ func resolveImage(h *cluster.Handle) string {
 	return h.Plat.Images.App
 }
 
-func resolveEtcdImage(h *cluster.Handle) string {
-	if h == nil || h.Plat.Images.Etcd == "" {
-		return DefaultEtcdImage
-	}
-	return h.Plat.Images.Etcd
-}
-
 func storageVolumeSize(h *cluster.Handle) string {
 	if h != nil && h.Plat.Persistence.Size != "" {
 		return h.Plat.Persistence.Size
@@ -43,20 +36,6 @@ func walStorageClass(h *cluster.Handle) string {
 	return storageStorageClass(h)
 }
 
-func etcdVolumeSize(h *cluster.Handle) string {
-	if h != nil && h.Plat.Etcd.PersistenceSize != "" {
-		return h.Plat.Etcd.PersistenceSize
-	}
-	return DefaultEtcdSize
-}
-
-func etcdStorageClass(h *cluster.Handle) string {
-	if h == nil {
-		return ""
-	}
-	return h.Plat.Etcd.PersistenceSC
-}
-
 // WalEnabled reports whether a separate WAL PVC is configured for storage pods.
 func WalEnabled(h *cluster.Handle) bool {
 	return h != nil && h.Plat.Persistence.WALEnabled
@@ -69,10 +48,6 @@ func walVolumeSize(h *cluster.Handle) string {
 		return h.Plat.Persistence.WALSize
 	}
 	return storageVolumeSize(h)
-}
-
-func etcdCount(h *cluster.Handle) int {
-	return topology.EtcdCount(h.Plat.Topology)
 }
 
 func routerDesired(h *cluster.Handle) (int, int, bool) {

@@ -119,27 +119,6 @@ tarantool.example.org
 {{- if $podRecovery.enabled }}
 {{ printf "%s/pod-recovery" $dom }}: "true"
 {{- end }}
-{{- $v := dict "root" . -}}
-{{- include "tarantool-base-app.resolveRoles" $v -}}
-{{- $eimg := index $v "etcdImg" -}}
-{{- if and $eimg $eimg.repository }}
-{{ printf "%s/etcd-image" $dom }}: {{ include "tarantool-base-app.etcdImageRef" . | quote }}
-{{- end }}
-{{- end -}}
-
-{{- define "tarantool-base-app.etcdImageRef" -}}
-{{- $v := dict "root" . -}}
-{{- include "tarantool-base-app.resolveRoles" $v -}}
-{{- $eimg := index $v "etcdImg" -}}
-{{- $global := .Values.global | default dict -}}
-{{- $reg := $global.imageRegistry | default "" -}}
-{{- $repo := $eimg.repository -}}
-{{- $tag := $eimg.tag | default "3.5.15" -}}
-{{- if $reg -}}
-{{- printf "%s/%s:%s" $reg $repo $tag -}}
-{{- else -}}
-{{- printf "%s:%s" $repo $tag -}}
-{{- end -}}
 {{- end -}}
 
 {{- define "tarantool-base-app.clientPasswordSecretName" -}}

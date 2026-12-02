@@ -61,7 +61,7 @@ graph TD
 
     subgraph DataPlane["Data plane"]
         IM[Instance Manager<br/>cmd/instance-manager]
-        TT[Tarantool / etcd]
+        TT[Tarantool]
     end
 
     PC --> ADAPT
@@ -93,7 +93,7 @@ operators/*/adapt.AggregateMultiCR  →  cluster.Handle
       5. product addons                   (TDB spaces+extrepl)
 ```
 
-Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → PDBs.
+Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → storage → router → PDBs.
 
 ## Handle Model
 
@@ -129,7 +129,6 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Workloads** | Pod / PVC / Service materialization | [`workload.Reconciler`](workload/reconcile.go) | [`workload/reconcile.go`](workload/reconcile.go) `ReconcileAll`, [`workload/cluster_ensurer.go`](workload/cluster_ensurer.go) |
 | **Workloads** | Storage shards | [`workload/storage.go`](workload/storage.go) | [`workload/replicaset_ensurer.go`](workload/replicaset_ensurer.go), [`workload/spec.go`](workload/spec.go) |
 | **Workloads** | Routers | — | [`workload/router.go`](workload/router.go) |
-| **Workloads** | etcd cluster | — | [`workload/etcd.go`](workload/etcd.go) |
 | **Workloads** | Credentials Secret | — | [`workload/credentials.go`](workload/credentials.go) |
 | **Workloads** | PDBs | — | [`workload/pdb.go`](workload/pdb.go) |
 | **Workloads** | Workload labels / fingerprint | [`workload/meta`](workload/meta/meta.go) | [`workload/workloads_fp.go`](workload/workloads_fp.go), [`workload/observe.go`](workload/observe.go) |

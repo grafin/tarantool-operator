@@ -76,24 +76,6 @@ router:
   templateLabels: {}
   templateAnnotations: {}
 
-etcd:
-  replicaCount: 1
-  image:
-    repository: etcd
-    tag: "3.5.15"
-    pullPolicy: IfNotPresent
-  podSecurityContext:
-    fsGroup: 1001
-  resources: {}
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-  podLabels: {}
-  podAnnotations: {}
-  persistence:
-    storageClassName: ""
-    size: 1Gi
-
 # --- Tarantool 3 config (go-config tier 2/3) -----------------------------------
 config:
   global:

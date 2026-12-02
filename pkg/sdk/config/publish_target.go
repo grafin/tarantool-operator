@@ -22,8 +22,5 @@ func PublishTargetFromConfigStorage(clusterName, configDeliveryType string, cs c
 	if out.Mode == "" {
 		out.Mode = "file"
 	}
-	if out.Prefix == "" && clusterName != "" {
-		out.Prefix = "/" + clusterName
-	}
 	return out
 }

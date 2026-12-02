@@ -18,11 +18,6 @@ func RouterDesired(t sdktypes.TopologySpec) (int, int, bool) {
 	return t.RouterShards, t.RouterReplicas, t.RouterEnabled
 }
 
-// EtcdCount returns etcd replica count from a resolved TopologySpec.
-func EtcdCount(t sdktypes.TopologySpec) int {
-	return t.EtcdCount
-}
-
 // DesiredStoragePods returns shards * RF.
 func DesiredStoragePods(t sdktypes.TopologySpec) int {
 	return t.StorageShards * t.StorageReplicas
@@ -36,27 +31,10 @@ func DesiredRouterPods(t sdktypes.TopologySpec) int {
 	return t.RouterShards * t.RouterReplicas
 }
 
-// DesiredEtcdPods returns etcd replica count.
-func DesiredEtcdPods(t sdktypes.TopologySpec) int {
-	return t.EtcdCount
-}
-
-// ConfigStorageCount returns config.storage replica count.
-func ConfigStorageCount(t sdktypes.TopologySpec) int {
-	return t.ConfigStorageCount
-}
-
-// DesiredConfigStoragePods returns managed config.storage replica count.
-func DesiredConfigStoragePods(t sdktypes.TopologySpec) int {
-	return t.ConfigStorageCount
-}
-
-// DesiredClusterPods is storage+router+etcd+config-storage for Ready gating.
+// DesiredClusterPods is storage+router for Ready gating.
 func DesiredClusterPods(plat sdktypes.PlatformSpec) int {
 	return DesiredStoragePods(plat.Topology) +
-		DesiredRouterPods(plat.Topology) +
-		DesiredEtcdPods(plat.Topology) +
-		DesiredConfigStoragePods(plat.Topology)
+		DesiredRouterPods(plat.Topology)
 }
 
 // Int32Count converts a non-negative pod/replica count to int32 for status fields.

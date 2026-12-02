@@ -34,10 +34,7 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 	if storageVolumeSize(nil) != DefaultDataSize || storageStorageClass(nil) != "" {
 		t.Fatal("storage nil")
 	}
-	if etcdVolumeSize(nil) != DefaultEtcdSize || etcdStorageClass(nil) != "" {
-		t.Fatal("etcd nil")
-	}
-	if storageResources(nil).Requests != nil || routerResources(nil).Requests != nil || etcdResources(nil).Requests != nil {
+	if storageResources(nil).Requests != nil || routerResources(nil).Requests != nil {
 		t.Fatal("nil resource reqs")
 	}
 	h := &cluster.Handle{
@@ -49,9 +46,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 			Router: sdktypes.RolePodSpec{Resources: corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")},
 			}},
-			Etcd: sdktypes.EtcdRuntime{Resources: corev1.ResourceRequirements{
-				Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3")},
-			}},
 		},
 	}
 	if q := storageResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("1")) != 0 {
@@ -59,9 +53,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 	}
 	if q := routerResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("2")) != 0 {
 		t.Fatal("router", q.String())
-	}
-	if q := etcdResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("3")) != 0 {
-		t.Fatal("etcd", q.String())
 	}
 }
 
@@ -115,14 +106,12 @@ func TestApplyPVCRetention_IncompleteLabels(t *testing.T) {
 }
 
 func coverHandleOpts(h *cluster.Handle) {
-	h.Plat.Images = sdktypes.ImagesSpec{App: "app:1", Etcd: "etcd:1"}
+	h.Plat.Images = sdktypes.ImagesSpec{App: "app:1"}
 	h.Plat.Persistence.WALEnabled = true
 	h.Plat.Persistence.WALSize = "2Gi"
 	h.Plat.Persistence.WALStorageClass = "wal-sc"
 	h.Plat.Persistence.Size = "8Gi"
 	h.Plat.Persistence.StorageClassName = "sc"
-	h.Plat.Etcd.PersistenceSize = "1Gi"
-	h.Plat.Etcd.PersistenceSC = "etcd-sc"
 	h.Plat.Storage = sdktypes.RolePodSpec{Resources: corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("128Mi")},
 	}, TemplateAnnotations: map[string]string{"stor-ann": "1"}}
@@ -138,7 +127,7 @@ func TestWorkloadsFingerprint_FullDigest(t *testing.T) {
 	t.Parallel()
 	h := testHandle(coverHandleOpts)
 	fp := WorkloadsFingerprint(h, "im:default")
-	if fp == "" || !containsAll(fp, "img=", "etcdImg=", "wal=", "data=", "walVol=", "etcdVol=", "storRes=", "rtrRes=", "tls=", "pwd=custom-pwd", "im=im:default") {
+	if fp == "" || !containsAll(fp, "img=", "wal=", "data=", "walVol=", "storRes=", "rtrRes=", "tls=", "pwd=custom-pwd", "im=im:default") {
 		t.Fatalf("fp=%q", fp)
 	}
 	h.Object.SetAnnotations(map[string]string{AnnotationWorkloadsApplied: fp})
@@ -293,63 +282,6 @@ func TestReconcileStorage_WALCreatesWalPVC(t *testing.T) {
 	}
 }
 
-func TestReconcileEtcd_CustomImage(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Images.Etcd = "reg.io/etcd:3.5"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-etcd-0"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.Containers[0].Image != "reg.io/etcd:3.5" {
-		t.Fatalf("image=%s", pod.Spec.Containers[0].Image)
-	}
-}
-
-func TestReconcileEtcd_ImageFromGlobalRegistry(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Images.Etcd = "global.reg/bitnami/etcd:v1"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-etcd-0"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.Containers[0].Image != "global.reg/bitnami/etcd:v1" {
-		t.Fatalf("image=%s", pod.Spec.Containers[0].Image)
-	}
-}
-
-func TestReconcileEtcd_EmptyRepositoryFallsBack(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Images.Etcd = ""
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-etcd-0"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.Containers[0].Image != DefaultEtcdImage {
-		t.Fatalf("image=%s want %s", pod.Spec.Containers[0].Image, DefaultEtcdImage)
-	}
-}
-
 func TestHasSurplusStoragePods_False(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -401,30 +333,6 @@ func TestReconcileStorage_WALFallsBackToDataSize(t *testing.T) {
 	}
 }
 
-func TestReconcileEtcd_RepoOnlyImageAndDefaultCount(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// default count (no ReplicaCount) + image; keep Persistence from helper then clear count
-	h.Plat.Topology.EtcdCount = 3
-	h.Plat.Images.Etcd = "bitnami/etcd:3.5.15"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileEtcd(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	if err := c.List(context.Background(), &pods, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	if len(pods.Items) != 3 {
-		t.Fatalf("default etcd count pods=%d", len(pods.Items))
-	}
-	if pods.Items[0].Spec.Containers[0].Image != "bitnami/etcd:3.5.15" {
-		t.Fatalf("image=%s", pods.Items[0].Spec.Containers[0].Image)
-	}
-}
-
 func TestReconcileStorage_PatchesExistingLabels(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -463,7 +371,7 @@ func TestReconcileAll_CredentialsErrorWrapped(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.Contains(err.Error(), "credentials") {
+	if err == nil || !strings.HasPrefix(err.Error(), "credentials:") {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -509,28 +417,6 @@ func TestListSurplusStoragePods_ListError(t *testing.T) {
 	}
 }
 
-func TestReconcileAll_EtcdErrorWrapped(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	cred := withClientSecret(h)
-	boom := fmt.Errorf("etcd boom")
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
-				if _, ok := obj.(*corev1.PersistentVolumeClaim); ok {
-					return boom
-				}
-				return c.Create(ctx, obj, opts...)
-			},
-		}).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.Contains(err.Error(), "etcd") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestReconcileStorage_BadVolumeSize(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -550,7 +436,6 @@ func TestReconcileAll_StorageErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	// etcd count already 1 from testHandle
 	h.Plat.Persistence.Size = "bad!!"
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
@@ -585,7 +470,6 @@ func TestReconcileAll_ConfigmapErrorWrapped(t *testing.T) {
 	scheme := testScheme(t)
 	h := testHandle()
 	cred := withClientSecret(h)
-	// etcd count already 1 from testHandle
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
 	// storage 1x1 from testHandle

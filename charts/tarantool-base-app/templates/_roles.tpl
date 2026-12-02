@@ -7,16 +7,11 @@
 {{- $vals := $root.Values -}}
 {{- $s := $vals.storage | default dict -}}
 {{- $r := $vals.router | default dict -}}
-{{- $e := $vals.etcd | default dict -}}
 {{- $place := $vals.placement | default dict -}}
 {{- $persist := $vals.persistence | default dict -}}
 {{- $res := $vals.resources | default dict -}}
 {{- $sp := $s.persistence | default dict -}}
-{{- $ep := $e.persistence | default dict -}}
 {{- $wal := $sp.wal | default $persist.wal | default dict -}}
-{{- $newImg := $e.image | default dict -}}
-{{- $eimg := dict "repository" ($newImg.repository | default "etcd") "tag" ($newImg.tag | default "3.5.15") "pullPolicy" ($newImg.pullPolicy | default "IfNotPresent") -}}
-{{- $epsc := $e.podSecurityContext | default dict -}}
 {{- $globalNS := $place.nodeSelector | default (dig "global" "nodeSelector" dict $place) | default dict -}}
 {{- $globalTol := $place.tolerations | default (dig "global" "tolerations" list $place) | default list -}}
 {{- $globalAff := $place.affinity | default (dig "global" "affinity" dict $place) | default dict -}}
@@ -49,7 +44,6 @@
 {{- $_ := set . "rf" ($rf | int) -}}
 {{- $_ := set . "routers" ($routers | int) -}}
 {{- $_ := set . "routerRF" ($routerRF | int) -}}
-{{- $_ := set . "etcdN" ($e.replicaCount | default 1 | int) -}}
 {{- $_ := set . "wal" $wal -}}
 {{- if hasKey $persist "dataSize" -}}
 {{- $_ := set . "dataSize" $persist.dataSize -}}
@@ -60,11 +54,6 @@
 {{- $_ := set . "storageClassName" $persist.storageClassName -}}
 {{- else -}}
 {{- $_ := set . "storageClassName" ($sp.storageClassName | default "") -}}
-{{- end -}}
-{{- if hasKey $persist "etcdSize" -}}
-{{- $_ := set . "etcdSize" $persist.etcdSize -}}
-{{- else -}}
-{{- $_ := set . "etcdSize" ($ep.size | default "1Gi") -}}
 {{- end -}}
 {{- $_ := set . "globalNS" $globalNS -}}
 {{- $_ := set . "globalTol" $globalTol -}}
@@ -91,16 +80,4 @@
 {{- $_ := set . "routerNS" ($r.nodeSelector | default (dig "router" "nodeSelector" dict $place) | default $globalNS) -}}
 {{- $_ := set . "routerTol" ($r.tolerations | default (dig "router" "tolerations" list $place) | default $globalTol) -}}
 {{- $_ := set . "routerAff" ($r.affinity | default (dig "router" "affinity" dict $place) | default $globalAff) -}}
-{{- if hasKey $res "etcd" -}}
-{{- $_ := set . "etcdRes" $res.etcd -}}
-{{- else -}}
-{{- $_ := set . "etcdRes" ($e.resources | default dict) -}}
-{{- end -}}
-{{- $_ := set . "etcdPL" ($e.podLabels | default (dig "etcd" "podLabels" dict $place) | default dict) -}}
-{{- $_ := set . "etcdPA" ($e.podAnnotations | default (dig "etcd" "podAnnotations" dict $place) | default dict) -}}
-{{- $_ := set . "etcdNS" ($e.nodeSelector | default (dig "etcd" "nodeSelector" dict $place) | default $globalNS) -}}
-{{- $_ := set . "etcdTol" ($e.tolerations | default (dig "etcd" "tolerations" list $place) | default $globalTol) -}}
-{{- $_ := set . "etcdAff" ($e.affinity | default (dig "etcd" "affinity" dict $place) | default $globalAff) -}}
-{{- $_ := set . "etcdPSC" $epsc -}}
-{{- $_ := set . "etcdImg" $eimg -}}
 {{- end -}}

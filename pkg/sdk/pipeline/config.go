@@ -34,15 +34,8 @@ func reconcileConfig(ctx context.Context, opt sdktypes.PipelineOptions, h *clust
 		return step, nil
 	}
 
-	pubInProgress, err := wr.ReconcileConfigPublish(ctx, h, jobsImage) //nolint:staticcheck // workload facade delegates to config.Reconciler
-	if err != nil {
+	if err := wr.ReconcileConfigPublish(ctx, h, jobsImage); err != nil { //nolint:staticcheck // workload facade delegates to config.Reconciler
 		return step, fmt.Errorf("config publish: %w", err)
-	}
-	if pubInProgress {
-		step.InProgress = true
-		step.Reason = "PublishingConfig"
-		step.Message = "config publish in progress"
-		return step, nil
 	}
 
 	credsInProgress, err := backup.ReconcileRestoreCreds(ctx, opt.Client, opt.Scheme, h, jobsImage)

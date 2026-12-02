@@ -17,7 +17,6 @@ const (
 	ReasonRestoreFailed             = "RestoreFailed"
 	ReasonRestoring                 = "Restoring"
 	ReasonConfigPublishFailed       = "ConfigPublishFailed"
-	ReasonPublishingConfig          = "PublishingConfig"
 	ReasonBootstrapFailed           = "BootstrapFailed"
 	ReasonBootstrapping             = "Bootstrapping"
 	ReasonCNTDBError                = "CNTDBError"
@@ -46,7 +45,7 @@ var fixCatalog = map[string]string{
 	ReasonScaleDownBlocked:          "set scaleDownPolicy=Force or annotation allow-scale-down=true (data risk) — docs/OPERATOR.md",
 	ReasonUnusablePVC:               "peer Ready in shard → annotate pvc-replace=<pvc>; else spec.restore from backup — docs/BACKUP_RESTORE.md",
 	ReasonRestoreFailed:             "S3 member Job: kubectl logs job/<status.restoreJob> + annotate restore-retry=<fingerprint>; post-restore passwords: kubectl logs -l tarantool.example.org/job=restore-creds — docs/BACKUP_RESTORE.md",
-	ReasonConfigPublishFailed:       "kubectl get/logs jobs -l tarantool.example.org/job=config-publish; check etcd Ready",
+	ReasonConfigPublishFailed:       "kubectl get/logs jobs -l tarantool.example.org/job=config-publish",
 	ReasonBootstrapFailed:           "kubectl get/logs jobs -l tarantool.example.org/job=bootstrap; check router Ready",
 	ReasonCNTDBError:                "check passwordSecretRef Secret, TLS Secret, pods/pvc; if Message mentions storageClassName or tolerations — follow that fix; docs/TROUBLESHOOTING.md",
 	ReasonRebalanceFailed:           "kubectl logs rebalance Job; WaitingHealthy rechecks pods — docs/TROUBLESHOOTING.md",

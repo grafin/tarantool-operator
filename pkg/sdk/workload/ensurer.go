@@ -1,4 +1,4 @@
-// Package workload materializes etcd/storage/router Pod+PVC+Service without StatefulSet.
+// Package workload materializes storage/router Pod+PVC+Service without StatefulSet.
 package workload
 
 import (

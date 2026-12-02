@@ -84,7 +84,7 @@ spec:
                   clientUser:
                     description: |-
                       ClientUserSpec identifies the app client user. Password must come from a Secret —
-                      never embed plaintext in the CR Spec (etcd audit / multi-tenant).
+                      never embed plaintext in the CR Spec (audit logs / multi-tenant).
                     properties:
                       name:
                         type: string

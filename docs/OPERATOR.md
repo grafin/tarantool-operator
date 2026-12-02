@@ -49,7 +49,7 @@ Ops Jobs/CronJobs (backup, restore, bootstrap, publish, spaces, rebalance, disco
 
 ## Ready (role-based)
 
-Ready requires expected storage + router + etcd Ready. Invariants:
+Ready requires expected storage + router Ready. Invariants:
 
 - Never `Ready=True` with non-empty `status.unusablePVCs`
 - Never `Ready=True` while rebalance phase/condition is active
@@ -95,7 +95,7 @@ Job applies **name/engine** only (`box.schema.space.create`). Indexes/format/gra
 
 ## Webhooks
 
-- Validating: RF/shards/etcd constraints, etc.
+- Validating: RF/shards constraints, etc.
 - Mutating: defaults on create.
 - Helm package: Secret via **genCA** (lookup on upgrade) or `webhook.certManager=true` → Issuer + Certificate + CA inject; Service + VWC/MWC.
 - Optional `webhook.url` for environments where apiserver cannot reach ClusterIP (minikube `hostNetwork`).

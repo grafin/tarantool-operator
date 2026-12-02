@@ -31,21 +31,12 @@ func routerExtras(h *cluster.Handle) sdktypes.PodExtras {
 	return h.Plat.Router.PodExtras
 }
 
-func etcdExtras(h *cluster.Handle) sdktypes.PodExtras {
-	if h == nil {
-		return sdktypes.PodExtras{}
-	}
-	return h.Plat.Etcd.PodExtras
-}
-
 func roleExtras(h *cluster.Handle, role string) sdktypes.PodExtras {
 	switch role {
 	case RoleStorage:
 		return storageExtras(h)
 	case RoleRouter:
 		return routerExtras(h)
-	case RoleEtcd:
-		return etcdExtras(h)
 	default:
 		return sdktypes.PodExtras{}
 	}
@@ -150,9 +141,6 @@ func allPodExtrasFingerprint(h *cluster.Handle) string {
 	}
 	if v := podExtrasFingerprint(h.Plat.Router.PodExtras); v != "" {
 		fp += "rtr=" + v + ";"
-	}
-	if v := podExtrasFingerprint(h.Plat.Etcd.PodExtras); v != "" {
-		fp += "etcd=" + v + ";"
 	}
 	return fp
 }

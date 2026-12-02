@@ -281,7 +281,7 @@ func withRouter(shards, rf int, enabled bool) handleOpt {
 }
 
 // testHandle builds a Kind-free Handle matching historical baseCluster defaults
-// (storage 1×1, etcd 1, router on 1×1, persistence standard/8Gi).
+// (storage 1×1, router on 1×1, persistence standard/8Gi).
 func testHandle(opts ...handleOpt) *cluster.Handle {
 	obj := testOwner("demo", "ns")
 	h := &cluster.Handle{
@@ -293,17 +293,11 @@ func testHandle(opts ...handleOpt) *cluster.Handle {
 				RouterEnabled:   true,
 				RouterShards:    1,
 				RouterReplicas:  1,
-				EtcdCount:       1,
 			},
 			RouterEnabled: true,
 			Persistence: sdktypes.PersistenceSpec{
 				Size:             "8Gi",
 				StorageClassName: "standard",
-			},
-			Etcd: sdktypes.EtcdRuntime{
-				Prefix:          config.DefaultEtcdPrefix,
-				PersistenceSize: "1Gi",
-				PersistenceSC:   "standard",
 			},
 			TrustBundle: sdktypes.TrustBundleSpec{AutoReload: true},
 			Credentials: sdktypes.CredentialsRuntime{

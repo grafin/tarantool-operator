@@ -10,7 +10,7 @@ Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
 
 | Без оператора | С оператором |
 |---------------|--------------|
-| Вручную собирать router/storage/etcd, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
+| Вручную собирать router/storage, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
 | Конфиг на каждом инстансе расходится | `config.yml` собирается оператором и доставляется через ConfigMap и Secret |
 | vshard bootstrap / rebalance — скрипты и runbook | Jobs после Ready; scale с `Force` + rebalance Job |
 | Rolling upgrade может убить primary | replicas first, optional switchover wait |
@@ -43,7 +43,6 @@ flowchart TB
   end
 
   subgraph dataplane["Data plane"]
-    etcd[etcd cluster]
     tnt[Tarantool instances]
   end
 
@@ -73,14 +72,13 @@ flowchart TB
   subgraph tdb["TarantoolDB / Plain"]
     direction LR
     R1[router] --- S1[storage shards]
-    S1 --- E1[etcd]
   end
 ```
 
 | Продукт | Платформа (SDK) | Продуктовые addons |
 |---------|-----------------|-------------------|
-| **TarantoolDB** | router + storage + etcd; vshard bootstrap/rebalance | spaces, external replication |
-| **Plain Tarantool** | то же, пустые `routerRoles`/`storageRoles`, prefix `/tnt` | — |
+| **TarantoolDB** | router + storage; vshard bootstrap/rebalance | spaces, external replication |
+| **Plain Tarantool** | то же, пустые `routerRoles`/`storageRoles` | — |
 
 ## Reconcile pipeline
 
@@ -122,12 +120,11 @@ flowchart TB
     g1[pvc-replace gate]
     g2[pod bounce gate]
     w1[credentials Secret]
-    w2[etcd pods + PVC]
     w3[ConfigMap config.yml]
     w4[storage pods + PVC]
     w5[router pods]
     w6[Services + PDB]
-    g1 --> g2 --> w1 --> w2 --> w3 --> w4 --> w5 --> w6
+    g1 --> g2 --> w1 --> w3 --> w4 --> w5 --> w6
   end
 
   subgraph p3["③ config"]
@@ -181,7 +178,7 @@ flowchart TB
 **`ReconcileAll`** (`pkg/sdk/workload/reconcile.go`) — строгий порядок:
 
 ```text
-credentials → etcd → ConfigMap (config.yml placeholders)
+credentials → ConfigMap (config.yml placeholders)
   → storage (parallel per shard, budget 1 pod delete/reconcile)
   → router → managed Services → PDBs
 ```
@@ -189,7 +186,6 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 | Компонент | Создаёт |
 |-----------|---------|
 | credentials | owned `{instance}-tdb-credentials` из `passwordSecretRef` |
-| etcd | pods + PVC, headless Service |
 | ConfigMap | `config.yml` (placeholders; publish позже) |
 | storage/router | pods + PVC (data/wal), Instance Manager PID 1 |
 | Services/PDB | headless DNS, access/metrics, disruption budget |
@@ -204,7 +200,7 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 
 | Шаг | Job / действие | `status` reason |
 |-----|----------------|-----------------|
-| **publish** | запись `config.yml` в Secret, reload инстансов | `PublishingConfig` |
+| **publish** | запись `config.yml` в Secret, reload инстансов | — |
 | **restore-creds** | `passwd` admin/client/`credentials.users` после restore | `RestoreCreds` |
 | **bootstrap** | vshard bootstrap (если `Hooks.BootstrapEnabled()`) | `Bootstrapping` |
 
@@ -236,7 +232,7 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 |---------|-------------------------------|
 | **TDB** | spaces Job, external replication status |
 
-Addons идут **после** platform Ready gates — не блокируют создание etcd/storage.
+Addons идут **после** platform Ready gates — не блокируют создание storage.
 
 ### Handle model (вход pipeline)
 
@@ -278,7 +274,7 @@ kubectl -n tdb-demo get tdbcluster demo -o jsonpath='{.status.failure}'
 | `status` reason (примеры) | Объект |
 |---------------------------|--------|
 | `Restoring` / `RestoreCreds` | restore / restore-creds Jobs |
-| `PublishingConfig` / `Bootstrapping` | publish / bootstrap Jobs |
+| `Bootstrapping` | bootstrap Jobs |
 | `Upgrading` / `Rebalancing` | upgrade / rebalance Jobs |
 | `Recovery` | pvc-replace / pod bounce |
 | `WorkloadsIncomplete` | pod delete budget |

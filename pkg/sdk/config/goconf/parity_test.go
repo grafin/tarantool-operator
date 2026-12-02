@@ -120,7 +120,6 @@ func tntFixtureHandle() *cluster.Handle {
 			RouterEnabled:   true,
 			RouterShards:    1,
 			RouterReplicas:  1,
-			EtcdCount:       1,
 		},
 		RouterEnabled: true,
 		Credentials: sdktypes.CredentialsRuntime{
@@ -128,7 +127,6 @@ func tntFixtureHandle() *cluster.Handle {
 			ClientSecretName: "client-cred",
 			ClientSecretKey:  "password",
 		},
-		Etcd: sdktypes.EtcdRuntime{Prefix: sdkconfig.DefaultEtcdPrefix},
 	}
 	cfg := sdktypes.ConfigDesire{
 		BootstrapEnabled:  true,
@@ -180,7 +178,6 @@ func tdbFixtureHandle() *cluster.Handle {
 			RouterEnabled:   true,
 			RouterShards:    1,
 			RouterReplicas:  1,
-			EtcdCount:       1,
 		},
 		RouterEnabled: true,
 		Credentials: sdktypes.CredentialsRuntime{
@@ -188,7 +185,6 @@ func tdbFixtureHandle() *cluster.Handle {
 			ClientSecretName: "client-cred",
 			ClientSecretKey:  "password",
 		},
-		Etcd: sdktypes.EtcdRuntime{Prefix: sdkconfig.DefaultEtcdPrefix},
 	}
 	cfg := sdktypes.ConfigDesire{
 		BootstrapEnabled:  true,

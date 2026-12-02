@@ -9,7 +9,7 @@ import (
 func TestPublishTarget_file(t *testing.T) {
 	cs := commonv1.ConfigStorageSpec{File: &commonv1.FileConfigStorageSpec{}}
 	out := PublishTargetFromConfigStorage("demo", "", cs)
-	if out.Mode != PublishModeFile || out.FileSecretName != "demo-config" || out.Prefix != "/demo" {
+	if out.Mode != PublishModeFile || out.FileSecretName != "demo-config" {
 		t.Fatalf("%+v", out)
 	}
 }

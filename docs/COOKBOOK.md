@@ -164,7 +164,7 @@ helm --kube-context "$KUBE_CONTEXT" uninstall "$OP_RELEASE" -n "$OP_NS"
 | **TarantoolDB** | `TdbCluster` | `tdb-operator` | `tarantooldb` | `cmd/manager` (`tdb-operator`) |
 | **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
 
-TDB и plain Tarantool — **один operator**, различаются chart defaults (roles, etcd prefix).
+TDB и plain Tarantool — **один operator**, различаются chart defaults (roles).
 
 ### TarantoolDB
 
@@ -172,7 +172,7 @@ TDB и plain Tarantool — **один operator**, различаются chart d
 
 | | |
 |--|--|
-| Topology | storage shards × RF + router + etcd |
+| Topology | storage shards × RF + router |
 | Роли в config | `roles.crud-*`, `dictionary.*`, `app.vshard_bootstrapper` (defaults chart) |
 | Product addons | spaces Job, external replication status |
 | App image | см. [§ Образы приложений](#образы-приложений) → TDB / plain Tarantool |
@@ -228,7 +228,6 @@ kubectl --context "$KUBE_CONTEXT" -n tnt-demo wait --for=condition=Ready tdbclus
 
 | Компонент | Поведение |
 |-----------|-----------|
-| etcd | pods + PVC |
 | Jobs image | `tt` + `rclone` + `kubectl` — bootstrap, publish, backup, restore |
 | Credentials | chart создаёт Secret с паролем (`clientPasswordSecret.create: true`); plaintext в values **нельзя** |
 | PVC | `storage.persistence.storageClassName` — если в кластере нет default StorageClass |
@@ -246,7 +245,7 @@ kubectl config use-context "$KUBE_CONTEXT"
 
 ## Образы
 
-Три слоя: **operator** (этот репозиторий), **app** (продукт Tarantool), **platform** (jobs + etcd). Ниже — откуда каждый берётся в коде.
+Три слоя: **operator** (этот репозиторий), **app** (продукт Tarantool), **platform** (jobs). Ниже — откуда каждый берётся в коде.
 
 ### Operator images (этот репозиторий)
 
@@ -264,12 +263,11 @@ push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images
 
 Источник env-defaults: [`test/matrix/harness/product.go`](../test/matrix/harness/product.go) (`OPERATOR_REPO`).
 
-### Platform images (jobs + etcd)
+### Platform images (jobs)
 
 | Компонент | Chart default (kind) | Откуда в corp / matrix |
 |-----------|----------------------|-------------------------|
 | **Jobs** (`tt` + `rclone` + `kubectl`) | `jobsImage.repository: infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8`, `tag: v0.1.0` + опционально `imageRegistry` — [`charts/tdb-operator/values.yaml`](../charts/tdb-operator/values.yaml) | `push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8:v0.1.0` (`JOBS_IMAGE` в `product.go`) |
-| **etcd** | `etcd.image.repository` / `tag` в [`charts/tarantooldb/values.yaml`](../charts/tarantooldb/values.yaml) (и остальные cluster charts) | matrix подставляет `__ETCD_REPO__` / `__ETCD_TAG__` в `etcd.image` |
 
 Jobs image передаётся в operator Deployment как `--jobs-image` (chart `jobsImage`).
 
@@ -307,7 +305,7 @@ export KUBE_CONTEXT=kind-tdb
 kubectl config use-context "$KUBE_CONTEXT"
 
 kind load docker-image \
-  tdb-operator:dev tarantooldb:dev etcd:3.5.15 \
+  tdb-operator:dev tarantooldb:dev \
   --name tdb
 ```
 

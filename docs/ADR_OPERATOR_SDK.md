@@ -52,4 +52,4 @@ A0 sdk/api/common  A1 sdk/types
 
 ## Non-goals
 
-Vault, NetworkPolicy, Ingress, tenant RBAC, StatefulSet as source of truth, Bitnami etcd extras inside SDK.
+Vault, NetworkPolicy, Ingress, tenant RBAC, StatefulSet as source of truth.

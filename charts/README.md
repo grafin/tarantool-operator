@@ -59,7 +59,7 @@ helm upgrade --install demo ./charts/tarantooldb -n tdb-demo --create-namespace
 | Credentials | `clientPasswordSecret` (+ `credentials.users` on TDB) |
 | Topology | `config.groups.*.replicasets/instances` |
 | `config.global` | log, memtx, wal, buckets, checkpoints, replication.failover |
-| `storage.*` / `router.*` / `etcd.*` | persistence (`storage.persistence.dataSize`), resources, scheduling |
+| `storage.*` / `router.*` | persistence (`storage.persistence.dataSize`), resources, scheduling |
 | `tls` | TLS |
 | `spaces` / `backup.*` / `restore` | TDB only: schema Job + box backup + restore |
 | `observability` / `managedServices` / `podRecovery` | Prometheus + Services + recovery |

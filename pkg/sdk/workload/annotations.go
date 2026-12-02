@@ -35,8 +35,6 @@ func platformAnnotationsForRole(h *cluster.Handle, role string) map[string]strin
 		raw = h.Plat.Storage.TemplateAnnotations
 	case RoleRouter:
 		raw = h.Plat.Router.TemplateAnnotations
-	case RoleEtcd:
-		raw = h.Plat.Etcd.PodAnnotations
 	}
 	return filterUserAnnotations(raw)
 }
@@ -158,9 +156,6 @@ func roleAnnotationsFingerprint(h *cluster.Handle) string {
 	}
 	if v := annotationsFingerprint(platformAnnotationsForRole(h, RoleRouter)); v != "" {
 		parts = append(parts, "r="+v)
-	}
-	if v := annotationsFingerprint(platformAnnotationsForRole(h, RoleEtcd)); v != "" {
-		parts = append(parts, "e="+v)
 	}
 	return strings.Join(parts, ",")
 }

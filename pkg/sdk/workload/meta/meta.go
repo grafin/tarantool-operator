@@ -23,14 +23,11 @@ const (
 	AppNameVal  = "tarantooldb"
 	InstanceKey = "app.kubernetes.io/instance"
 
-	RoleStorage       = sdkmeta.RoleStorage
-	RoleRouter        = sdkmeta.RoleRouter
-	RoleEtcd          = sdkmeta.RoleEtcd
-	RoleConfigStorage = sdkmeta.RoleConfigStorage
+	RoleStorage = sdkmeta.RoleStorage
+	RoleRouter  = sdkmeta.RoleRouter
 
 	DefaultAppPort     = sdkmeta.DefaultAppPort
 	DefaultMetricsPort = sdkmeta.DefaultMetricsPort
-	DefaultEtcdPort    = sdkmeta.DefaultEtcdPort
 
 	TLSMountPath = sdkmeta.TLSMountPath
 

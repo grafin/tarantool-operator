@@ -16,17 +16,6 @@ func ObjectMeta(name, namespace string, labels map[string]string) metav1.ObjectM
 	}
 }
 
-// TCPProbe builds a TCP readiness/liveness probe.
-func TCPProbe(port, initialDelay, period int32) *corev1.Probe {
-	return &corev1.Probe{
-		ProbeHandler: corev1.ProbeHandler{
-			TCPSocket: &corev1.TCPSocketAction{Port: intstr.FromInt32(port)},
-		},
-		InitialDelaySeconds: initialDelay,
-		PeriodSeconds:       period,
-	}
-}
-
 // HTTPProbe builds an HTTP readiness/liveness probe (plain HTTP, not TLS).
 // Prefer this for Tarantool iproto when TLS is on: TCP to :3301 makes kubelet
 // dial without SSL and floods SSL_write errors in instance logs.

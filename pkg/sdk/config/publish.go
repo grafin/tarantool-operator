@@ -61,33 +61,29 @@ func createOrUpdateConfigMap(ctx context.Context, r *Reconciler, cm *corev1.Conf
 }
 
 // ReconcileConfigPublish publishes config via the file Secret.
-func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Handle, _ string) (bool, error) {
+func (r *Reconciler) ReconcileConfigPublish(ctx context.Context, h *cluster.Handle, _ string) error {
 	if err := ValidateConfigYAML(ctx, h); err != nil {
-		return false, err
+		return err
 	}
 	fp := ConfigPublishFingerprint(h)
 	if fp == "" {
-		return false, fmt.Errorf("config publish fingerprint: empty")
+		return fmt.Errorf("config publish fingerprint: empty")
 	}
 	anns := h.Object.GetAnnotations()
 	if anns != nil && anns[AnnotationConfigPublished] == fp {
-		return false, nil
+		return nil
 	}
 
 	yaml, err := MarshalGoconfYAML(ctx, h, h.Hooks)
 	if err != nil {
-		return false, err
+		return err
 	}
+	// publishConfigYAML rejects every mode except file.
 	if err := r.publishConfigYAML(ctx, h, []byte(yaml)); err != nil {
-		return false, err
+		return err
 	}
-	if publishMode(h) == PublishModeFile {
-		if err := reloadFileModeConfig(ctx, r.Client, h); err != nil {
-			return false, fmt.Errorf("config reload: %w", err)
-		}
+	if err := reloadFileModeConfig(ctx, r.Client, h); err != nil {
+		return fmt.Errorf("config reload: %w", err)
 	}
-	if err := annotateFingerprint(ctx, r.Client, h, AnnotationConfigPublished, fp); err != nil {
-		return false, err
-	}
-	return false, nil
+	return annotateFingerprint(ctx, r.Client, h, AnnotationConfigPublished, fp)
 }

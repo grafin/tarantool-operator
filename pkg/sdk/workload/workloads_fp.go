@@ -19,21 +19,16 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 	}
 	fp := TopologyFingerprint(h)
 	fp += ";img=" + resolveImage(h)
-	fp += ";etcdImg=" + resolveEtcdImage(h)
 	fp += ";wal=" + strconv.FormatBool(WalEnabled(h))
 	fp += ";data=" + storageVolumeSize(h) + "/" + storageStorageClass(h)
 	if WalEnabled(h) {
 		fp += ";walVol=" + walVolumeSize(h) + "/" + walStorageClass(h)
 	}
-	fp += ";etcdVol=" + etcdVolumeSize(h) + "/" + etcdStorageClass(h)
 	if v := resourcesFingerprint(storageResources(h)); v != "" {
 		fp += ";storRes=" + v
 	}
 	if v := resourcesFingerprint(routerResources(h)); v != "" {
 		fp += ";rtrRes=" + v
-	}
-	if v := resourcesFingerprint(etcdResources(h)); v != "" {
-		fp += ";etcdRes=" + v
 	}
 	if v := allPodExtrasFingerprint(h); v != "" {
 		fp += ";extras=" + v

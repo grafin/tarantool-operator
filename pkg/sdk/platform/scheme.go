@@ -51,7 +51,6 @@ const (
 	AnnPVCRetention            = Domain + "/pvc-retention"
 	AnnScaleDownPolicy         = Domain + "/scale-down-policy"
 	AnnPodRecovery             = Domain + "/pod-recovery"
-	AnnEtcdImage               = Domain + "/etcd-image"
 	AnnWorkloadsApplied        = Domain + "/workloads-fingerprint"
 	AnnJob                     = Domain + "/job"
 )

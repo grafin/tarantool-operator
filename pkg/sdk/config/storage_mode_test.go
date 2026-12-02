@@ -9,7 +9,7 @@ import (
 func TestValidateImmutableConfigDelivery(t *testing.T) {
 	t.Parallel()
 	old := commonv1.ConfigDeliverySpec{Type: "file"}
-	cur := commonv1.ConfigDeliverySpec{Type: "etcd"}
+	cur := commonv1.ConfigDeliverySpec{Type: "tarantool"}
 	if err := ValidateImmutableConfigDelivery(old, old); err != nil {
 		t.Fatalf("same mode: %v", err)
 	}

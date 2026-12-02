@@ -118,30 +118,6 @@ router:
   # volumeMounts: []
   # env: []
 
-etcd:
-  replicaCount: 1
-  image:
-    repository: etcd
-    tag: "3.5.15"
-    pullPolicy: IfNotPresent
-  # bitnami/etcd runs as uid 1001; required on local CSI (lvm-localpv) without root-owned volumes.
-  podSecurityContext:
-    fsGroup: 1001
-  resources: {}
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-  podLabels: {}
-  podAnnotations: {}
-  # initContainers: []
-  # containers: []
-  # volumes: []
-  # volumeMounts: []      # mounted into etcd container
-  # env: []
-  persistence:
-    storageClassName: ""      # empty = cluster default; shared with storage when set
-    size: 1Gi
-
 # --- Tarantool 3 config (go-config tier 2/3) -----------------------------------
 # Application knobs + topology (groups.replicasets/instances) live here.
 config:

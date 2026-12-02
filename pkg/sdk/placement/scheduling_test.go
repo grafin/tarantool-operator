@@ -78,7 +78,7 @@ func TestForRole_nilTarantool(t *testing.T) {
 	}
 }
 
-func TestForRole_RouterEtcd(t *testing.T) {
+func TestForRole_RouterAndStorage(t *testing.T) {
 	t.Parallel()
 	aff := &corev1.Affinity{}
 	plat := sdktypes.PlatformSpec{
@@ -86,7 +86,7 @@ func TestForRole_RouterEtcd(t *testing.T) {
 		Router: sdktypes.RolePodSpec{
 			Placement: sdktypes.PlacementSpec{NodeSelector: map[string]string{"role": "router"}},
 		},
-		Etcd: sdktypes.EtcdRuntime{
+		Storage: sdktypes.RolePodSpec{
 			Placement: sdktypes.PlacementSpec{Affinity: aff},
 		},
 	}
@@ -94,9 +94,9 @@ func TestForRole_RouterEtcd(t *testing.T) {
 	if ns["role"] != "router" {
 		t.Fatalf("router: %v", ns)
 	}
-	_, _, gotAff := placement.ForRole(plat, placement.RoleEtcd)
+	_, _, gotAff := placement.ForRole(plat, placement.RoleStorage)
 	if gotAff != aff {
-		t.Fatalf("etcd affinity mismatch")
+		t.Fatalf("storage affinity mismatch")
 	}
 	// no role placement → global
 	plat.Router.Placement.NodeSelector = nil
@@ -144,7 +144,7 @@ func TestApply_normalizesTolerationOperator(t *testing.T) {
 				},
 			}
 			var spec corev1.PodSpec
-			placement.Apply(&spec, plat, placement.RoleEtcd)
+			placement.Apply(&spec, plat, placement.RoleStorage)
 			if len(spec.Tolerations) != 1 || spec.Tolerations[0].Operator != tc.want {
 				t.Fatalf("in=%q got %+v want %q", tc.in, spec.Tolerations, tc.want)
 			}

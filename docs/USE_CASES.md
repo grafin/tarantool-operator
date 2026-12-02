@@ -29,14 +29,14 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 | Боль клиента / платформы | Use case | Как решает оператор |
 |--------------------------|----------|---------------------|
-| Ручная сборка router/storage/etcd | [1. Создание кластера](#1-создание-кластера) | Pods + PVC + Services + credentials из Spec |
+| Ручная сборка router/storage | [1. Создание кластера](#1-создание-кластера) | Pods + PVC + Services + credentials из Spec |
 | Конфиг руками / рассинхрон инстансов | [2. Конфигурация](#2-конфигурация-и-publish) | `config.yml` → ConfigMap и Secret (file delivery) |
 | Кластер поднялся, vshard не bootstrap | [3. Bootstrap](#3-bootstrap-vshard) | Job после Ready pods |
 | Смена topology ломает buckets | [4. Scale / rebalance](#4-масштабирование-и-rebalance) | Forbid по умолчанию; Force + rebalance Job |
 | Rolling image upgrade убивает primary | [5. Upgrade](#5-rolling-upgrade) | replicas first; optional switchover wait |
 | Нет бэкапов / restore скриптами | [6. Backup / restore](#6-backup--restore) | CronJob + one-shot Job, fingerprint |
 | Неверный Spec доходит до прода | [7. Admission](#7-admission-webhooks) | validating + mutating webhooks |
-| Секреты в Spec / etcd audit | [8. Credentials](#8-credentials) | только `passwordSecretRef` |
+| Секреты в Spec / audit | [8. Credentials](#8-credentials) | только `passwordSecretRef` |
 | Непонятно что сломалось | [9. Status / failure](#9-status-и-понятность-поломки) | Phase, Ready, `status.failure` + fix |
 | Spaces / внешняя репликация | [10–11](#10-spaces) | частичная поддержка (см. ниже) |
 | Аварийные работы | [12. Break-glass](#12-break-glass-и-pause) | pause reconcile |
@@ -47,13 +47,13 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 **Проблема:** без оператора нужно вручную собрать topology, volumes, DNS, users, порядок старта.
 
-**Use case:** описать CR (routers / storage shards×RF / etcd / image / placement) → получить рабочий кластер.
+**Use case:** описать CR (routers / storage shards×RF / image / placement) → получить рабочий кластер.
 
 **Как:**
 1. Валидация Spec (webhook + reconcile).
 2. Owned credentials Secret из `passwordSecretRef`.
-3. etcd pods → ConfigMap `config.yml` (placeholders only) → router/storage pods + PVC + headless Services + PDB.
-4. Ready = role-based: storage + router + etcd Ready.
+3. ConfigMap `config.yml` (placeholders only) → router/storage pods + PVC + headless Services + PDB.
+4. Ready = role-based: storage + router Ready.
 
 **Не делает:** GitOps сам по себе — только reconcile того, что уже в API.
 
@@ -95,10 +95,6 @@ storage:
   persistence:
     storageClassName: standard
     dataSize: 10Gi
-etcd:
-  replicaCount: 3
-  persistence:
-    size: 2Gi
 ```
 
 `charts/tarantool-sample` — то же + plain roles в `config.groups`:
@@ -307,7 +303,7 @@ Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 
 ## 7. Admission webhooks
 
-**Проблема:** некорректная topology / RF / etcd even / plaintext password попадает в кластер.
+**Проблема:** некорректная topology / RF / plaintext password попадает в кластер.
 
 **Use case:** отклонить или дополнить CR на create/update.
 
@@ -328,7 +324,7 @@ hostNetwork: false
 
 ## 8. Credentials
 
-**Проблема:** пароль в Spec → утечка в etcd/audit; Jobs без единого Secret.
+**Проблема:** пароль в Spec → утечка в audit; Jobs без единого Secret.
 
 **Use case:** platform Secret → owned `{instance}-tdb-credentials` для TT Jobs / router.
 
@@ -449,7 +445,7 @@ pvcRetention: retain    # retain | delete
 
 **Проблема:** Jobs бэкапа на нодах без PVC; разные NG для router/storage.
 
-**Use case:** per-role `nodeSelector` / tolerations / affinity на router, storage, etcd; ops Jobs → storage placement. Для etcd — `podSecurityContext` из Spec (chart defaults под uid образа).
+**Use case:** per-role `nodeSelector` / tolerations / affinity на router и storage; ops Jobs → storage placement.
 
 **Values**
 
@@ -507,13 +503,12 @@ managedServices:
 
 **Проблема:** нужен cntdb-платформенный кластер без ролей TarantoolDB (CRUD/dictionary/vshard bootstrapper).
 
-**Use case:** тот же `TdbCluster` Kind и `tdb-operator`, chart с пустыми application roles и etcd prefix `/tnt`.
+**Use case:** тот же `TdbCluster` Kind и `tdb-operator`, chart с пустыми application roles.
 
 | | TDB | Plain Tarantool |
 |--|-----|-----------------|
 | Chart | `tarantooldb` | `tarantool-sample` |
 | Roles в config | `roles.crud-*`, dictionary, `app.vshard_bootstrapper` | `config.groups.*.roles: []`, `app.module: ""` |
-| etcd prefix | product default | `/tnt` (`ttConfigEtcdPrefix`) |
 | App image | тот же `tarantooldb` image | тот же |
 
 **Как:** общий SDK pipeline (workloads → publish → bootstrap → upgrade → backup). Product addons TDB (spaces, extrepl) не применяются — в chart они выключены.

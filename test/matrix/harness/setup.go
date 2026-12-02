@@ -74,7 +74,7 @@ func pullPlatform() string {
 	if v := os.Getenv("MATRIX_PULL_PLATFORM"); v != "" {
 		return v
 	}
-	// Corp images (jobs, etcd, app) are amd64; Docker Desktop runs them via emulation.
+	// Corp images (jobs, app) are amd64; Docker Desktop runs them via emulation.
 	if matrixGOARCH() == "arm64" {
 		return "linux/amd64"
 	}
@@ -177,7 +177,7 @@ func pullImages(p Product) error {
 	if err := ensureAppImage(p); err != nil {
 		return err
 	}
-	refs := []string{p.JobsImage, etcdImage}
+	refs := []string{p.JobsImage}
 	if matrixGOARCH() == "arm64" && os.Getenv("USE_LOCAL_OPERATOR") != "0" {
 		refs = append([]string{busyboxBase}, refs...)
 	} else {

@@ -12,13 +12,9 @@ import (
 const (
 	RoleStorage = "storage"
 	RoleRouter  = "router"
-	RoleEtcd    = "etcd"
-	// RoleConfigStorage is the Tarantool config.storage central store (EE).
-	RoleConfigStorage = "config-storage"
 
 	DefaultAppPort     = int32(3301)
 	DefaultMetricsPort = int32(8082) // roles.metrics-export HTTP
-	DefaultEtcdPort    = int32(2379)
 
 	TLSMountPath = "/etc/tarantool/tls"
 )

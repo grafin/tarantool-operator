@@ -57,9 +57,9 @@ func TestPVC_requiresStorageClass(t *testing.T) {
 func TestPod_rejectsEmptyImageAndBadToleration(t *testing.T) {
 	t.Parallel()
 	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: "etcd-0", Namespace: "ns"},
+		ObjectMeta: metav1.ObjectMeta{Name: "app-0", Namespace: "ns"},
 		Spec: corev1.PodSpec{
-			Containers:  []corev1.Container{{Name: "etcd", Image: ""}},
+			Containers:  []corev1.Container{{Name: "app", Image: ""}},
 			Tolerations: []corev1.Toleration{{Operator: "equal"}},
 		},
 	}
@@ -67,7 +67,7 @@ func TestPod_rejectsEmptyImageAndBadToleration(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	pod.Spec.Containers[0].Image = "reg/etcd:1"
+	pod.Spec.Containers[0].Image = "reg/app:1"
 	err = k8scheck.Pod(pod)
 	if err == nil || !strings.Contains(err.Error(), "equal") {
 		t.Fatalf("want toleration error, got %v", err)

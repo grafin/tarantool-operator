@@ -121,14 +121,12 @@ func renderClusterValues(t *testing.T, p Product) string {
 		t.Fatal(err)
 	}
 	s := string(b)
-	// App image.repository is a fully qualified ref (GitLab). Etcd/jobs use corp registry prefix.
+	// App image.repository is a fully qualified ref (GitLab). Jobs use the corp registry prefix.
 	// global.imageRegistry must stay empty — a single prefix cannot cover both registries.
 	repl := map[string]string{
 		"__JOBS_IMAGE__":           p.JobsImage,
 		"__APP_IMAGE_REPOSITORY__": p.AppImageRepo,
 		"__APP_TAG__":              p.AppTag,
-		"__ETCD_REPO__":            registry + "/" + p.EtcdRepo,
-		"__ETCD_TAG__":             p.EtcdTag,
 	}
 	for k, v := range repl {
 		s = strings.ReplaceAll(s, k, v)
