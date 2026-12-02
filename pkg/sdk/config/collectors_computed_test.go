@@ -61,15 +61,4 @@ func TestCollectTopology_skipsUserDeclaredReplicasets(t *testing.T) {
 	}
 }
 
-func TestBootstrapLeaderInstance(t *testing.T) {
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	if got := bootstrapLeaderInstance(h); got != "storages-001-0" {
-		t.Fatalf("got %q", got)
-	}
-	h.Config.BootstrapEnabled = false
-	if bootstrapLeaderInstance(h) != "" {
-		t.Fatal("expected empty when bootstrap disabled")
-	}
-}
-
 var _ sdktypes.ProductHooks = testHooks{}

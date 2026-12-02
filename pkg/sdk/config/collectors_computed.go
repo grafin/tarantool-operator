@@ -82,31 +82,12 @@ func CollectIprotoInstances(h *cluster.Handle, _ sdktypes.ProductHooks) map[stri
 	return map[string]any{yamlKeyGroups: groups}
 }
 
-// CollectComputed merges operator computed collectors into one document.
-func CollectComputed(h *cluster.Handle, hooks sdktypes.ProductHooks) map[string]any {
-	doc := deepMergeMaps(nil, CollectReplicationSettings(h))
-	doc = deepMergeMaps(doc, CollectConfigContext(h))
-	doc = deepMergeMaps(doc, CollectCredentials(h))
-	doc = deepMergeMaps(doc, CollectGlobalIproto(h))
-	doc = deepMergeMaps(doc, CollectTopology(h, hooks))
-	doc = deepMergeMaps(doc, CollectIprotoInstances(h, hooks))
-	return doc
-}
-
 func ttClientUser(h *cluster.Handle) string {
 	creds := sdktypes.CredentialsRuntime{}
 	if h != nil {
 		creds = h.Plat.Credentials
 	}
 	return tt.ClientUserName(creds)
-}
-
-func bootstrapLeaderInstance(h *cluster.Handle) string {
-	if h == nil || !h.Config.BootstrapEnabled {
-		return ""
-	}
-	rs := sdknaming.ReplicasetName("storages", 1)
-	return sdknaming.InstanceName(rs, 0)
 }
 
 func buildTopologyGroupMap(

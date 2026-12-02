@@ -27,7 +27,4 @@ func TestExportWrappers(t *testing.T) {
 	if ServiceFQDN("svc", "ns") != "svc.ns.svc.cluster.local." {
 		t.Fatal("service fqdn")
 	}
-	if PodServiceFQDN("pod", "headless", "ns") != "pod.headless.ns.svc.cluster.local." {
-		t.Fatal("pod service fqdn")
-	}
 }

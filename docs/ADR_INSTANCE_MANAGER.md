@@ -14,11 +14,11 @@ Storage and router pods run under **Instance Manager** (`tdb-im`) as PID 1 — t
 
 1. Supervise Tarantool (`/app/tarantooldb/tarantool`) with **local restart** on crash (exponential backoff) — avoid Pod recreate for transient exits.
 2. HTTP probes for kubelet (`:8083`; readiness requires child alive + dial `POD_IP:3301`).
-3. **Role/health:** poll `box.info.ro` via **go-tarantool iproto** (TLS-aware); expose `GET /role` and richer `GET /status` (child pid/restarts/alive). Operator `SyncObservedRoles` copies that into annotation `observed-role` and label `vshard-role` (election truth for upgrade/switchover) **once per reconcile**, with bounded parallel probes.
-4. **Discover Job** is fallback only: if every Running storage pod already has `observed-role` from IM, stamp discover-generation and **skip** the Job.
+3. **Role/health:** poll `box.info.ro` via **go-tarantool iproto** (TLS-aware); expose `GET /role` and richer `GET /status` (child pid/restarts/alive). The operator discovers primaries through the discover step and label `vshard-role`.
+4. **Discover** probes `box.info.ro` over iproto and patches `vshard-role` labels, at most once per generation.
 5. **Not** responsible for: config publish, vshard bootstrap, backup/restore Jobs.
 
-Operator keeps: Pod/PVC/Service/Job ensure, config publish, rebalance/upgrade, workloads fingerprint skip, **budgeted recreate** (1 delete/pass), **per-shard parallel ensure** (`--shard-parallelism` / chart `shardParallelism`, default `DefaultShardParallelism`). Multi-cluster throughput is leader-election + `max-concurrent-reconciles` (CNPG-style; one active manager). Operator replicas are HA only. No operator hard-cap on cluster/shard/RF counts.
+Operator keeps: Pod/PVC/Service/Job ensure, config publish, rebalance/upgrade, per-pod workloads fingerprint compare, **budgeted recreate** (1 delete/pass). Pods are ensured per replicaset by the TtReplicaset controller. Multi-cluster throughput is leader-election + `max-concurrent-reconciles` (CNPG-style; one active manager). Operator replicas are HA only. No operator hard-cap on cluster/shard/RF counts.
 
 ## Wiring
 

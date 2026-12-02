@@ -57,7 +57,3 @@ func routerDesired(h *cluster.Handle) (int, int, bool) {
 func storageDesired(h *cluster.Handle) (int, int) {
 	return topology.StorageShardsRF(h.Plat.Topology)
 }
-
-func ResolveImage(h *cluster.Handle) string {
-	return resolveImage(h)
-}

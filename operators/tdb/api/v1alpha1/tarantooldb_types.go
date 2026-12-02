@@ -73,9 +73,6 @@ const (
 	VShardRolePrimary = "primary"
 	VShardRoleReplica = "replica"
 
-	// AnnotationObservedRole is the election role from tdb-im (/role → box.info.ro).
-	AnnotationObservedRole = "tarantool.example.org/observed-role"
-
 	// AnnotationReconciliationLoop: value "disabled" skips reconcile.
 	AnnotationReconciliationLoop = "tarantool.example.org/reconciliationLoop"
 	ReconciliationDisabled       = "disabled"
@@ -153,21 +150,6 @@ const (
 
 	PodRecoveryModeOnFailure = "OnFailure"
 )
-
-// ManagedServiceEnabled reports whether a ManagedServiceSpec is on (defaultEnabled when Enabled is nil).
-func ManagedServiceEnabled(spec *ManagedServiceSpec, defaultEnabled bool) bool {
-	return commonv1.ManagedServiceEnabled(spec, defaultEnabled)
-}
-
-// ManagedToggleEnabled reports whether a toggle is on (default true when nil).
-func ManagedToggleEnabled(spec *ManagedServiceToggleSpec, defaultEnabled bool) bool {
-	return commonv1.ManagedToggleEnabled(spec, defaultEnabled)
-}
-
-// ManagedServiceType returns Type or ClusterIP.
-func ManagedServiceType(spec *ManagedServiceSpec) string {
-	return commonv1.ManagedServiceType(spec)
-}
 
 // SpaceSpec is a declarative space definition applied by the operator Job.
 type SpaceSpec struct {

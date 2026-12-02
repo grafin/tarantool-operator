@@ -43,7 +43,7 @@ load CR → pause annotation?
   → patch status + Ready invariants
 ```
 
-Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → storage → router → PDBs. When Ready and workloads fingerprint unchanged → skip ReconcileAll (30m resync).
+Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → storage → router → PDBs. `ReconcileCluster` (credentials, config, managed services, PDBs) runs on every reconcile. The workloads fingerprint is stamped on each pod and compared per pod to decide a recreate.
 
 **Rules:**
 
@@ -103,7 +103,7 @@ Machine-readable:
 
 - `status.phase`, `status.conditions` (`Ready`, `Progressing`, `Degraded`, …)
 - `status.failure` `{reason, message, fix, objectKind, objectName}` — see `fixCatalog` / [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
-- Fingerprints: topology, workloads applied, restore/extrepl done annotations
+- Fingerprints: topology, restore/extrepl done annotations
 
 ## 8. Decision log
 

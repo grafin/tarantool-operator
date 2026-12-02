@@ -3,7 +3,6 @@ package instance
 
 import (
 	"context"
-	"fmt"
 	"sort"
 
 	corev1 "k8s.io/api/core/v1"
@@ -31,7 +30,7 @@ type Member struct {
 }
 
 // Discover lists owned pods and classifies primaries.
-// Order of truth: observed-role annotation (from tdb-im) → LabelVShardRole → replica index 0.
+// Order of truth: LabelVShardRole, then replica index 0.
 func Discover(ctx context.Context, c client.Client, h *cluster.Handle) (Snapshot, error) {
 	instance := h.Instance()
 	match := map[string]string{}
@@ -82,14 +81,6 @@ func isPrimary(p *corev1.Pod, role string, replicaIdx int) bool {
 	if role != RoleStorage {
 		return false
 	}
-	if p.Annotations != nil {
-		switch p.Annotations[AnnotationObservedRole] {
-		case VShardRolePrimary:
-			return true
-		case VShardRoleReplica:
-			return false
-		}
-	}
 	switch p.Labels[LabelVShardRole] {
 	case VShardRolePrimary:
 		return true
@@ -103,8 +94,4 @@ func isPrimary(p *corev1.Pod, role string, replicaIdx int) bool {
 func (s Snapshot) IsPrimary(name string) bool {
 	m, ok := s.ByName[name]
 	return ok && m.Primary
-}
-
-func (s Snapshot) Describe() string {
-	return fmt.Sprintf("primaries=%v replicas=%d", s.Primaries, len(s.Replicas))
 }

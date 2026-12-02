@@ -30,7 +30,7 @@ func TestMetricsExportRolesCfg(t *testing.T) {
 func TestBuildDocumentMap_UsesHooksSharding(t *testing.T) {
 	t.Parallel()
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
-	doc, err := BuildDocumentMap(h, testHooks{})
+	doc, err := buildDocumentMap(h, testHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}

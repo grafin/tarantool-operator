@@ -21,11 +21,6 @@ func ResolveClientPassword(ctx context.Context, c client.Client, h *cluster.Hand
 	return resolveSecretKey(ctx, c, h.Namespace(), ref)
 }
 
-// ResolveSecretKey loads a key from a Kubernetes Secret.
-func ResolveSecretKey(ctx context.Context, c client.Client, namespace string, ref *corev1.SecretKeySelector) (string, error) {
-	return resolveSecretKey(ctx, c, namespace, ref)
-}
-
 func resolveSecretKey(ctx context.Context, c client.Client, namespace string, ref *corev1.SecretKeySelector) (string, error) {
 	key := ref.Key
 	if key == "" {

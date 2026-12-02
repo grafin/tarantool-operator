@@ -17,10 +17,6 @@ func TestManagedServiceHelpers(t *testing.T) {
 	if commonv1.ManagedServiceEnabled(&commonv1.ManagedServiceSpec{Enabled: &off}, true) {
 		t.Fatal("explicit false")
 	}
-	on := true
-	if !commonv1.ManagedToggleEnabled(&commonv1.ManagedServiceToggleSpec{Enabled: &on}, false) {
-		t.Fatal("explicit true")
-	}
 	if commonv1.ManagedServiceType(nil) != string(corev1.ServiceTypeClusterIP) {
 		t.Fatal("default type")
 	}

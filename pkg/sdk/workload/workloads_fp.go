@@ -4,11 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"tarantool-operator/pkg/sdk/cluster"
-	"tarantool-operator/pkg/sdk/platform"
 )
-
-// AnnotationWorkloadsApplied records the last successfully applied workloads fingerprint.
-const AnnotationWorkloadsApplied = platform.AnnWorkloadsApplied
 
 // WorkloadsFingerprint digests Spec fields that change Pod/PVC/Service desired state.
 // Observed readiness is intentionally excluded.
@@ -47,23 +43,6 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 		fp += ";im=" + img
 	}
 	return fp
-}
-
-// WorkloadsApplied returns the annotation value from a successful ReconcileAll.
-func WorkloadsApplied(h *cluster.Handle) string {
-	if h == nil || h.Object.GetAnnotations() == nil {
-		return ""
-	}
-	return h.Object.GetAnnotations()[AnnotationWorkloadsApplied]
-}
-
-// WorkloadsUnchanged reports desired workloads FP already applied on the CR.
-func WorkloadsUnchanged(h *cluster.Handle, imDefault string) bool {
-	want := WorkloadsFingerprint(h, imDefault)
-	if want == "" {
-		return false
-	}
-	return WorkloadsApplied(h) == want
 }
 
 func passwordSecretName(h *cluster.Handle) string {

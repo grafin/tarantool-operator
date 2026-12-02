@@ -172,7 +172,7 @@ func TestBuildDocumentMap_matchesCollectorMerge(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
 	h.Augmenter = augmentExternalGroup{}
 	hooks := tdbLikeHooks{}
-	doc, err := BuildDocumentMap(h, hooks)
+	doc, err := buildDocumentMap(h, hooks)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestBuildDocumentMap_matchesCollectorMerge(t *testing.T) {
 	}
 	groups, _ := doc["groups"].(map[string]any)
 	if groups["external"] == nil {
-		t.Fatal("extrepl group missing from BuildDocumentMap")
+		t.Fatal("extrepl group missing from buildDocumentMap")
 	}
 }
 

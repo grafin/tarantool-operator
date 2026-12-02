@@ -130,17 +130,6 @@ func TestWorkloadsFingerprint_FullDigest(t *testing.T) {
 	if fp == "" || !containsAll(fp, "img=", "wal=", "data=", "walVol=", "storRes=", "rtrRes=", "tls=", "pwd=custom-pwd", "im=im:default") {
 		t.Fatalf("fp=%q", fp)
 	}
-	h.Object.SetAnnotations(map[string]string{AnnotationWorkloadsApplied: fp})
-	if !WorkloadsUnchanged(h, "im:default") || WorkloadsApplied(h) != fp {
-		t.Fatal("applied fp")
-	}
-	if WorkloadsApplied(nil) != "" {
-		t.Fatal("nil handle applied")
-	}
-	emptyObj := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "x", Namespace: "ns"}}
-	if WorkloadsApplied(&cluster.Handle{Object: emptyObj}) != "" {
-		t.Fatal("no annotations")
-	}
 	h.Plat.Credentials.ClientSecretName = ""
 	if fp := WorkloadsFingerprint(h, ""); !contains(fp, "pwd=demo-tdb-credentials") {
 		t.Fatalf("default pwd secret: %q", fp)
@@ -215,16 +204,16 @@ func indexSub(s, sub string) bool {
 
 func TestResolveImage(t *testing.T) {
 	t.Parallel()
-	if got := ResolveImage(testHandle()); got == "" {
+	if got := resolveImage(testHandle()); got == "" {
 		t.Fatal("default image empty")
 	}
 	h := testHandle()
 	h.Plat.Images.App = "registry.example/tdb:1.0"
-	if got := ResolveImage(h); got != "registry.example/tdb:1.0" {
+	if got := resolveImage(h); got != "registry.example/tdb:1.0" {
 		t.Fatalf("got=%s", got)
 	}
 	h.Plat.Images.App = "quay.io/org/tdb:1.0"
-	if got := ResolveImage(h); got != "quay.io/org/tdb:1.0" {
+	if got := resolveImage(h); got != "quay.io/org/tdb:1.0" {
 		t.Fatalf("full repo got=%s", got)
 	}
 }

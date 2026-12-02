@@ -120,14 +120,6 @@ func TestEmbeddedPodScripts(t *testing.T) {
 	if !strings.Contains(pre, "box.ctl.demote()") || !strings.HasPrefix(pre, "#!") {
 		t.Fatalf("election preStop: %q", pre)
 	}
-	probe := GRPCHealthProbeScript(8080, "/readyz", `"started": "OK"`)
-	if !strings.Contains(probe, "8080") || !strings.Contains(probe, `/readyz`) || !strings.Contains(probe, `"started": "OK"`) {
-		t.Fatalf("grpc probe: %q", probe)
-	}
-	wait := WaitIprotoPortScript("demo-router", 3301)
-	if !strings.Contains(wait, "demo-router") || !strings.Contains(wait, "3301") {
-		t.Fatalf("wait iproto: %q", wait)
-	}
 }
 
 func TestShellCommandHelpers(t *testing.T) {

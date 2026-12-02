@@ -2,7 +2,6 @@ package v1alpha1
 
 import (
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // ImageSpec is a container image repository + tag.
@@ -173,31 +172,6 @@ type CredentialPrivilege struct {
 	Permissions []string `json:"permissions,omitempty"`
 	Universe    *bool    `json:"universe,omitempty"`
 	Spaces      []string `json:"spaces,omitempty"`
-}
-
-// ConfigHierarchySpec is tier-2/3 go-config overlay (global → groups → replicasets → instances).
-type ConfigHierarchySpec struct {
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Global *runtime.RawExtension `json:"global,omitempty"`
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Groups *runtime.RawExtension `json:"groups,omitempty"`
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Replicasets *runtime.RawExtension `json:"replicasets,omitempty"`
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Instances *runtime.RawExtension `json:"instances,omitempty"`
-	// Document is tier-3 expert fragment.
-	// +optional
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Document *runtime.RawExtension `json:"document,omitempty"`
 }
 
 // PlacementSpec is shared node placement (nodeSelector / tolerations / affinity).

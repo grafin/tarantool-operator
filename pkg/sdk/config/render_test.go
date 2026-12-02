@@ -161,7 +161,7 @@ func TestExtraUserHelpers(t *testing.T) {
 	if len(names) != 5 || names[0] != "" || names[1] != "admin" {
 		t.Fatalf("sorted=%v", names)
 	}
-	doc, err := BuildDocumentMap(h, testHooks{bootstrap: true})
+	doc, err := buildDocumentMap(h, testHooks{bootstrap: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,10 +177,6 @@ func TestExtraUserHelpers(t *testing.T) {
 	readerRoles, ok := reader["roles"].([]any)
 	if !ok || readerRoles[0] != "read" {
 		t.Fatal(reader)
-	}
-	bindings := ExtraUserCredBindings(h)
-	if len(bindings) != 2 || bindings[0][0] != "reader" {
-		t.Fatalf("bindings=%v", bindings)
 	}
 }
 
@@ -220,7 +216,7 @@ func TestBuildDocumentMap_RenderPaths(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 2, 1, 1)
 	h.Config.Failover = sdktypes.FailoverSupervised
 	h.Config.BootstrapStrategy = "legacy"
-	doc, err := BuildDocumentMap(h, testHooks{bootstrap: true})
+	doc, err := buildDocumentMap(h, testHooks{bootstrap: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +240,7 @@ func TestBuildDocumentMap_RenderPaths(t *testing.T) {
 		t.Fatal("tls off")
 	}
 	h.Plat.TLS.Enabled = true
-	doc, err = BuildDocumentMap(h, testHooks{})
+	doc, err = buildDocumentMap(h, testHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,25 +251,25 @@ func TestBuildDocumentMap_RenderPaths(t *testing.T) {
 	h.Config.Hierarchy.Groups = map[string]any{
 		"storages": map[string]any{"roles": []any{"roles.crud-storage"}},
 	}
-	yaml := RenderConfigYAMLWithHooks(context.Background(), h, testHooks{})
+	yaml := renderConfigYAMLWithHooks(context.Background(), h, testHooks{})
 	if !strings.Contains(yaml, "roles.crud-storage") {
 		t.Fatalf("%s", yaml)
 	}
 	h.Config.Hierarchy.Global = map[string]any{"log": map[string]any{"level": "error"}}
-	yaml = RenderConfigYAML(h)
+	yaml = renderConfigYAML(h)
 	if !strings.Contains(yaml, "level: error") {
 		t.Fatalf("%s", yaml)
 	}
 }
 
-func TestParseConfigYAML(t *testing.T) {
+func TestParseYAMLMap(t *testing.T) {
 	t.Parallel()
-	if _, err := ParseConfigYAML([]byte(":\n\tbad")); err == nil {
+	if _, err := parseYAMLMap([]byte(":\n\tbad")); err == nil {
 		t.Fatal("invalid yaml")
 	}
 	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	raw := RenderConfigYAML(h)
-	doc, err := ParseConfigYAML([]byte(raw))
+	raw := renderConfigYAML(h)
+	doc, err := parseYAMLMap([]byte(raw))
 	if err != nil {
 		t.Fatalf("err=%v", err)
 	}
@@ -319,7 +315,7 @@ func TestCredentialEnv_SecretKeyDefaultAndExtraPrivileges(t *testing.T) {
 	if !PodHasCredentialEnv(pod, &cluster.Handle{}) {
 		t.Fatal("empty want")
 	}
-	doc, err := BuildDocumentMap(h, testHooks{bootstrap: true})
+	doc, err := buildDocumentMap(h, testHooks{bootstrap: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,10 +331,6 @@ func TestCredentialEnv_SecretKeyDefaultAndExtraPrivileges(t *testing.T) {
 	if !ok || perms[0] != "read" {
 		t.Fatal(reader)
 	}
-	bindings := ExtraUserCredBindings(h)
-	if len(bindings) != 1 || bindings[0][0] != "reader" {
-		t.Fatalf("bindings=%v", bindings)
-	}
 }
 
 func TestRenderConfigYAMLWithHooks_OverlayMerge(t *testing.T) {
@@ -348,7 +340,7 @@ func TestRenderConfigYAMLWithHooks_OverlayMerge(t *testing.T) {
 		"storages": map[string]any{"roles": []any{"roles.crud-storage"}},
 		"routers":  map[string]any{"roles": []any{"roles.router"}},
 	}
-	raw := RenderConfigYAMLWithHooks(context.Background(), h, testHooks{})
+	raw := renderConfigYAMLWithHooks(context.Background(), h, testHooks{})
 	if !strings.Contains(raw, "roles.crud-storage") {
 		t.Fatalf("%s", raw)
 	}
@@ -358,7 +350,7 @@ func TestBuildDocumentMap_AugmenterError(t *testing.T) {
 	t.Parallel()
 	h := fixtureHandle("demo", false, 1, 1, 0, 0)
 	h.Augmenter = augmentErrImpl{}
-	_, err := BuildDocumentMap(h, testHooks{})
+	_, err := buildDocumentMap(h, testHooks{})
 	if err == nil {
 		t.Fatal("expected augment error")
 	}

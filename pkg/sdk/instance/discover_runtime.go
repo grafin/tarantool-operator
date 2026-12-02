@@ -39,18 +39,6 @@ func (m *DiscoverManager) reconcileRuntimeDiscover(ctx context.Context, h *clust
 		return res, nil
 	}
 
-	names := make([]string, len(storage))
-	for i := range storage {
-		names[i] = storage[i].Name
-	}
-	if storageIMRolesComplete(snap, names) {
-		if err := patchAnnotation(ctx, m.Client, h.Object, AnnotationDiscoverGen, gen); err != nil {
-			return res, err
-		}
-		res.Message = msgDiscoverSkippedIMObservedRole
-		return res, nil
-	}
-
 	tlsCfg, err := iproto.LoadTLS(ctx, m.Client, h)
 	if err != nil {
 		return res, fmt.Errorf("discover tls: %w", err)

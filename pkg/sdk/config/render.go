@@ -11,7 +11,6 @@ import (
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
 	"tarantool-operator/pkg/sdk/tt"
-	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload/meta"
 )
 
@@ -133,20 +132,6 @@ func AppPodNeedsCentralConfigRecreate(pod *corev1.Pod, h *cluster.Handle) bool {
 	return len(CredentialEnv(h)) > 0 && !PodHasCredentialEnv(pod, h)
 }
 
-// RenderConfigYAML builds config.yml via go-config (single builder path).
-func RenderConfigYAML(h *cluster.Handle) string {
-	return RenderConfigYAMLWithHooks(context.Background(), h, h.Hooks)
-}
-
-// RenderConfigYAMLWithHooks renders config.yml for the given ProductHooks.
-func RenderConfigYAMLWithHooks(ctx context.Context, h *cluster.Handle, hooks sdktypes.ProductHooks) string {
-	out, err := MarshalGoconfYAML(ctx, h, hooks)
-	if err != nil {
-		panic("config yaml: " + err.Error())
-	}
-	return out
-}
-
 // ValidateConfigYAML validates the assembled config against Tarantool JSON Schema.
 func ValidateConfigYAML(ctx context.Context, h *cluster.Handle) error {
 	return ValidateGoconfYAML(ctx, h, h.Hooks)
@@ -178,22 +163,6 @@ func extraUserCredEnv(username string) string {
 		}
 	}, username)
 	return "TT_EXTRA_USER_" + strings.ToUpper(safe) + "_CRED"
-}
-
-// ExtraUserCredBindings returns credentials.users → pod env names (excludes clientUser / admin).
-func ExtraUserCredBindings(h *cluster.Handle) [][2]string {
-	clientUser := tt.ClientUserName(h.Plat.Credentials)
-	out := make([][2]string, 0, len(h.Plat.Credentials.ExtraUsers))
-	for _, u := range h.Plat.Credentials.ExtraUsers {
-		if skipExtraCredUser(u.Name, clientUser) {
-			continue
-		}
-		if u.PasswordSecretName == "" {
-			continue
-		}
-		out = append(out, [2]string{u.Name, extraUserCredEnv(u.Name)})
-	}
-	return out
 }
 
 func skipExtraCredUser(name, clientUser string) bool {

@@ -133,7 +133,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Workloads** | PDBs | — | [`workload/pdb.go`](workload/pdb.go) |
 | **Workloads** | Workload labels / fingerprint | [`workload/meta`](workload/meta/meta.go) | [`workload/workloads_fp.go`](workload/workloads_fp.go), [`workload/observe.go`](workload/observe.go) |
 | **Workloads** | Instance Manager sidecar | — | [`workload/instance_manager.go`](workload/instance_manager.go) |
-| **Config** | Render config.yml | [`config.Reconciler`](config/reconciler.go) | [`config/render.go`](config/render.go) `RenderConfigYAML`, [`config/goconf.go`](config/goconf.go) |
+| **Config** | Render config.yml | [`config.Reconciler`](config/reconciler.go) | [`config/render.go`](config/render.go), [`config/goconf.go`](config/goconf.go) `MarshalGoconfYAML` |
 | **Config** | Publish to storage | `types.PublishTarget` | [`config/publish.go`](config/publish.go) `ReconcileConfigPublish`, [`config/publish_storage.go`](config/publish_storage.go) |
 | **Config** | Bootstrap (vshard) | — | [`config/bootstrap.go`](config/bootstrap.go) `ReconcileBootstrap` |
 | **Config** | Restart after publish | — | [`config/restart.go`](config/restart.go), [`config/restart/reload.go`](config/restart/reload.go) |
@@ -150,7 +150,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Lifecycle** | Switchover | — | [`lifecycle/switchover.go`](lifecycle/switchover.go) |
 | **Lifecycle** | Rebalance | — | [`lifecycle/rebalance.go`](lifecycle/rebalance.go) |
 | **Lifecycle** | Schema upgrade | — | [`lifecycle/schema_upgrade.go`](lifecycle/schema_upgrade.go) |
-| **Discover** | Instance topology | [`instance.Snapshot`](instance/discover.go) | [`instance/discover.go`](instance/discover.go), [`instance/discover_job.go`](instance/discover_job.go), [`instance/observed_role.go`](instance/observed_role.go) |
+| **Discover** | Instance topology | [`instance.Snapshot`](instance/discover.go) | [`instance/discover.go`](instance/discover.go), [`instance/discover_job.go`](instance/discover_job.go) |
 | **Jobs** | Shared Job builder | [`jobs.Job`](jobs/job.go) | [`jobs/job.go`](jobs/job.go), [`jobs/observe.go`](jobs/observe.go) |
 | **Jobs** | tt CLI scripts | — | [`tt/scripts.go`](tt/scripts.go), [`tt/scripts/`](tt/scripts/) |
 | **Validation** | File-only delivery | — | [`config/validate_ce.go`](config/validate_ce.go) |
@@ -188,7 +188,7 @@ Use these instead of adding product `if` branches inside SDK packages.
 | --- | --- | --- |
 | Config roles / defaults | `types.ProductHooks` | `operators/*/hooks/` |
 | Config overlay | `types.ConfigAugmenter` | e.g. [`operators/tdb/hooks/extrepl_aug.go`](../../operators/tdb/hooks/extrepl_aug.go) |
-| Pod patches | `types.PodMutator` | `pkg/sdk/adapt/mutator.go` (`AppCommandMutator`) or product-specific in `operators/*/adapt/` |
+| Pod patches | `types.PodMutator` | `types.NopMutator` by default or product-specific in `operators/*/adapt/` |
 | Pipeline step 5 | `types.Addons` | `operators/*/addons/` |
 | Private product state | `Handle.Product` | e.g. [`operators/tdb/product/`](../../operators/tdb/product/) |
 

@@ -141,8 +141,3 @@ func manualLeader(h *cluster.Handle, group, replicaset string) string {
 	key := group + "/" + replicaset
 	return strings.TrimSpace(h.Config.ManualLeaders[key])
 }
-
-// ParseConfigYAML unmarshals config.yml into a generic document map.
-func ParseConfigYAML(data []byte) (map[string]any, error) {
-	return parseYAMLMap(data)
-}

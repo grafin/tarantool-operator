@@ -121,23 +121,6 @@ func ElectionPreStopScript() string {
 	return mustScript("election_pre_stop.sh")
 }
 
-// GRPCHealthProbeScript curls a local monitoring endpoint and greps for fixed needles.
-func GRPCHealthProbeScript(port int32, path string, needles ...string) string {
-	return renderScript("grpc_health_probe.sh", map[string]string{
-		"__PROBE_PORT__":        fmt.Sprintf("%d", port),
-		"__PROBE_PATH__":        path,
-		"__PROBE_NEEDLE_LINES__": strings.Join(needles, "\n"),
-	})
-}
-
-// WaitIprotoPortScript blocks until host:port accepts TCP (init container helper).
-func WaitIprotoPortScript(host string, port int32) string {
-	return renderScript("wait_iproto_port.sh", map[string]string{
-		"__WAIT_HOST__": host,
-		"__WAIT_PORT__": fmt.Sprintf("%d", port),
-	})
-}
-
 // MatrixAdminEvalScript connects tt with admin creds for matrix e2e stdin Lua eval.
 func MatrixAdminEvalScript(ttPath, host, sslArgs string) string {
 	if strings.TrimSpace(sslArgs) != "" {

@@ -41,16 +41,6 @@ var rebalanceRouter = func(ctx context.Context, h *cluster.Handle, c client.Clie
 	return vshard.Rebalance(ctx, cli)
 }
 
-// RebalanceRouterHook returns the test hook for rebalanceRouter.
-func RebalanceRouterHook() func(context.Context, *cluster.Handle, client.Client) error {
-	return rebalanceRouter
-}
-
-// SetRebalanceRouterHook replaces rebalanceRouter in tests.
-func SetRebalanceRouterHook(fn func(context.Context, *cluster.Handle, client.Client) error) {
-	rebalanceRouter = fn
-}
-
 // Reconcile runs when bootstrap/vshard is enabled and topology fingerprint changes.
 func (m *RebalanceManager) Reconcile(ctx context.Context, h *cluster.Handle, _ string, ready bool) (RebalanceResult, error) {
 	res := RebalanceResult{}

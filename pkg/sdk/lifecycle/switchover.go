@@ -20,9 +20,6 @@ const replicationUpstreamEval = `local me = box.info.replication[box.info.id]
 if me == nil or me.upstream == nil then return false end
 return me.upstream.status == 'follow'`
 
-// ReplicationUpstreamEval returns the Lua probe used for switchover replication gates.
-func ReplicationUpstreamEval() string { return replicationUpstreamEval }
-
 // HasWritablePeerInShard reports another ready storage peer in the shard with upstream.status == follow.
 func HasWritablePeerInShard(
 	ctx context.Context,

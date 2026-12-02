@@ -190,7 +190,7 @@ credentials → ConfigMap (config.yml placeholders)
 | storage/router | pods + PVC (data/wal), Instance Manager PID 1 |
 | Services/PDB | headless DNS, access/metrics, disruption budget |
 
-**Оптимизация:** если topology/images/volumes/TLS/modules/password secret не изменились (workloads fingerprint) и кластер Ready — `ReconcileAll` может быть пропущен до resync (~30m).
+**Fingerprint:** `ReconcileCluster` (credentials, config, managed services, PDB) выполняется на каждом reconcile. Workloads fingerprint ставится на каждый pod и сравнивается по pod, чтобы решить, нужен ли recreate.
 
 **Budget:** max **1** Spec-driven pod recreate за reconcile (scale-up creates не лимитируются). Если лимит — `WorkloadsIncomplete` + requeue.
 

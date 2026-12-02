@@ -10,43 +10,16 @@ import (
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 )
 
-func TestValidateConfigHierarchySpec_AllowsGroupTopology(t *testing.T) {
-	cfg := &commonv1.ConfigHierarchySpec{
-		Groups: &runtime.RawExtension{Raw: []byte(`{"storages":{"replicasets":{"replicaset-storage-0":{"instances":{"x-0":{}}}}}}`)},
-	}
-	if err := ValidateConfigHierarchySpec(cfg); err != nil {
-		t.Fatalf("err=%v", err)
-	}
-}
-
-func TestValidateConfigHierarchySpec_AllowedGlobal(t *testing.T) {
-	cfg := &commonv1.ConfigHierarchySpec{
-		Global: &runtime.RawExtension{Raw: []byte(`{"log":{"level":"verbose"}}`)},
-	}
-	if err := ValidateConfigHierarchySpec(cfg); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestValidateConfigHierarchySchema_InvalidType(t *testing.T) {
-	cfg := &commonv1.ConfigHierarchySpec{
-		Global: &runtime.RawExtension{Raw: []byte(`{"log":{"level":42}}`)},
-	}
-	err := ValidateConfigHierarchySchema(context.Background(), cfg, "3.3.3")
+func TestValidateProductNativeConfig_InvalidType(t *testing.T) {
+	native := &commonv1.NativeConfig{RawExtension: runtime.RawExtension{
+		Raw: []byte(`{"global":{"log":{"level":42}}}`),
+	}}
+	err := ValidateProductNativeConfig(context.Background(), native, "3.3.3")
 	if err == nil {
 		t.Fatal("expected schema validation error")
 	}
-	if !IsInvalidConfig(WrapValidationError(err)) && !IsInvalidConfig(err) {
+	if !IsInvalidConfig(err) {
 		t.Fatalf("expected InvalidConfig, got %T: %v", err, err)
-	}
-}
-
-func TestValidateConfigHierarchySchema_AllowedGlobal(t *testing.T) {
-	cfg := &commonv1.ConfigHierarchySpec{
-		Global: &runtime.RawExtension{Raw: []byte(`{"log":{"level":"verbose"}}`)},
-	}
-	if err := ValidateConfigHierarchy(context.Background(), cfg, "3.3.3"); err != nil {
-		t.Fatal(err)
 	}
 }
 

@@ -4,7 +4,7 @@ import "testing"
 
 func TestBuildDocument_topologyFromPlatformSpec(t *testing.T) {
 	h := fixtureHandle("app", true, 2, 2, 1, 1)
-	doc, err := BuildDocumentMap(h, h.Hooks)
+	doc, err := buildDocumentMap(h, h.Hooks)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,10 +96,3 @@ func appPodNeedsCentralConfigRecreate(pod *corev1.Pod, h *cluster.Handle) bool {
 }
 
 func ServiceFQDN(name, namespace string) string { return meta.ServiceFQDN(name, namespace) }
-func PodServiceFQDN(podName, headlessSvc, namespace string) string {
-	return meta.PodServiceFQDN(podName, headlessSvc, namespace)
-}
-
-func tlsEnabled(h *cluster.Handle) bool {
-	return config.TLSEnabled(h)
-}

@@ -10,9 +10,9 @@ Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)
 
 Сегодня `config.yml` собирается через **go-config** (`pkg/sdk/config/goconf`):
 
-- `BuildDocumentMap` — operator-owned document (topology, hooks, augmenter);
+- collectors: operator-owned document (topology, hooks, augmenter);
 - collectors: product defaults (`ProductConfigDefaults`), tier-2 `Hierarchy`, tier-3 `document`;
-- `RenderConfigYAML` → `MarshalGoconfYAML` + embedded Tarantool JSON Schema;
+- `MarshalGoconfYAML` + embedded Tarantool JSON Schema;
 - pre-publish `ValidateConfigYAML` перед записью конфига;
 - legacy `ConfigDoc` / `deepMergeOverlay` удалены.
 - product defaults в chart `config.groups` / `ProductConfigDefaults` (hooks только для продуктовых ролей);
@@ -116,7 +116,7 @@ CR + Helm values
 |---|--------|----------|
 | 1.1 | Пакет `pkg/sdk/config/goconf` (builder facade) | unit tests |
 | 1.2 | Collectors: defaults, topology instances, tier1 knobs | — |
-| 1.3 | Golden test: TNT 1×1 `Effective(instance)` == текущий `RenderConfigYAML` | parity |
+| 1.3 | Golden test: TNT 1×1 `Effective(instance)` == прежний рендер config.yml | parity |
 | 1.4 | `cfg.Validate()` на golden | 0 errors |
 | 1.5 | **Не** переключать production path | render.go жив |
 
@@ -129,7 +129,7 @@ CR + Helm values
 | 2.1 | Перенести hooks `RolesCfg`, augmenter (ext repl) | golden per product |
 | 2.2 | Tier 2 overlay в CR + helm templates (все charts) | helm template smoke |
 | 2.3 | Webhook: deny secrets in overlay, deny instance topology keys | validate tests | **done** |
-| 2.4 | Переключить `RenderConfigYAML` → thin wrapper над `goconf` | `make test` | **done** |
+| 2.4 | Переключить рендер config.yml на `goconf` (`MarshalGoconfYAML`) | `make test` | **done** |
 | 2.5 | Matrix `Test_1x1` зелёный per product | e2e-matrix | manual / CI |
 
 ### Фаза 3 — Pipeline и observe (1 неделя)

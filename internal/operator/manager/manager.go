@@ -49,7 +49,7 @@ type Config struct{}
 type managerFlags struct {
 	metricsAddr, probeAddr, mode, jobsImage, imImage, secretNamespaces string
 	secureMetrics, enableHTTP2, enableLeaderElection, enableWebhook    bool
-	maxConcurrent, shardParallelism                                    int
+	maxConcurrent                                                      int
 	zapOpts                                                            zap.Options
 }
 
@@ -88,7 +88,6 @@ func Run(cfg Config) {
 
 	setupLog.Info("starting manager", "mode", reconcileMode, "webhook", f.enableWebhook,
 		"metricsSecure", f.secureMetrics, "maxConcurrentReconciles", f.maxConcurrent,
-		"shardParallelism", f.shardParallelism,
 		"instanceManagerImage", f.imImage != "")
 	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "problem running manager")
@@ -114,8 +113,6 @@ func parseManagerFlags() managerFlags {
 		"Comma-separated namespaces for Secret informers (must match namespaced Secrets Roles). Empty = all namespaces (requires cluster-wide Secret RBAC).")
 	flag.IntVar(&f.maxConcurrent, "max-concurrent-reconciles", 10,
 		"Max concurrent TtCluster reconciles (raise for many CRs).")
-	flag.IntVar(&f.shardParallelism, "shard-parallelism", 4,
-		"Max concurrent storage-shard ensure workers per reconcile (chart values.shardParallelism).")
 	f.zapOpts = zap.Options{Development: false}
 	f.zapOpts.BindFlags(flag.CommandLine)
 	flag.Parse()

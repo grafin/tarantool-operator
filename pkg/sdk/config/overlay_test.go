@@ -105,7 +105,7 @@ func TestRenderConfigYAML_HierarchyGlobalMergesLog(t *testing.T) {
 	h.Config.Hierarchy.Global = map[string]any{
 		"log": map[string]any{"level": "verbose"},
 	}
-	out := RenderConfigYAML(h)
+	out := renderConfigYAML(h)
 	if !strings.Contains(out, "level: verbose") {
 		t.Fatalf("%s", out)
 	}
@@ -122,7 +122,7 @@ func TestRenderConfigYAML_PlainTNTRolesViaConfigGroups(t *testing.T) {
 			"roles": []any{},
 		},
 	}
-	out := RenderConfigYAML(h)
+	out := renderConfigYAML(h)
 	if strings.Contains(out, "crud-router") || strings.Contains(out, "crud-storage") || strings.Contains(out, "vshard_bootstrapper") {
 		t.Fatalf("plain TNT roles via config.groups:\n%s", out)
 	}
@@ -134,7 +134,7 @@ func TestBuildDocumentMap_ManualFailoverLeader(t *testing.T) {
 	h.Config.ManualLeaders = map[string]string{
 		"storages/replicaset-storage-0": "demo-storage-0-0",
 	}
-	doc, err := BuildDocumentMap(h, testHooks{bootstrap: true})
+	doc, err := buildDocumentMap(h, testHooks{bootstrap: true})
 	if err != nil {
 		t.Fatal(err)
 	}

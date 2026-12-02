@@ -61,7 +61,6 @@ spec:
             {{- if include "tarantool-base-operator.instanceManagerImage" . }}
             - --instance-manager-image={{ include "tarantool-base-operator.instanceManagerImage" . }}
             {{- end }}
-            - --shard-parallelism={{ .Values.shardParallelism | default 4 }}
             {{- if .Values.webhook.enabled }}
             - --webhook-enabled=true
             {{- end }}

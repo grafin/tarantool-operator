@@ -35,26 +35,3 @@ func discoverPreamble(h *cluster.Handle, ready bool) (string, DiscoverResult, bo
 	}
 	return gen, DiscoverResult{}, false
 }
-
-func storageIMRolesComplete(snap Snapshot, storage []string) bool {
-	if len(storage) == 0 {
-		return false
-	}
-	for _, name := range storage {
-		mem, ok := snap.ByName[name]
-		if !ok {
-			return false
-		}
-		ann := ""
-		if mem.Pod.Annotations != nil {
-			ann = mem.Pod.Annotations[AnnotationObservedRole]
-		}
-		switch ann {
-		case VShardRolePrimary, VShardRoleReplica:
-			continue
-		default:
-			return false
-		}
-	}
-	return true
-}

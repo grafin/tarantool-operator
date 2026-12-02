@@ -39,7 +39,7 @@ func TestLoadTDBGraph_WithProduct(t *testing.T) {
 	product := &tdbv1alpha1.TdbCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "c1", Namespace: "ns1"},
 	}
-	// No TtReplicasets — ListClusterReplicasets uses field index unavailable in fake client;
+	// No TtReplicasets — the replicaset list uses a field index unavailable in fake client;
 	// empty replicasets is valid for product presence check.
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tt, product).Build()
 

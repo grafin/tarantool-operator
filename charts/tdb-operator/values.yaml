@@ -93,9 +93,6 @@ leaderElect: true
 # Parallel reconciles across TarantoolDB CRs (same object still serialized).
 maxConcurrentReconciles: 10
 
-# Concurrent storage-shard ensure workers inside one reconcile.
-shardParallelism: 4
-
 podDisruptionBudget:
   enabled: true
   maxUnavailable: 1

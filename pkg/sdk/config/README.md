@@ -6,7 +6,7 @@ Config render, publish, bootstrap, restart, and delivery for all products. Entry
 
 | Area | Files / packages | Entry points |
 | --- | --- | --- |
-| **Render** | `render.go`, `goconf/`, `goconf.go` | `RenderConfigYAML`, `MarshalGoconfYAML` |
+| **Render** | `render.go`, `goconf/`, `goconf.go` | `MarshalGoconfYAML` |
 | **Publish** | `publish.go`, `publish_storage.go` | `ReconcileConfigPublish` |
 | **Delivery** | `delivery/file/` | `delivery.Publisher` |
 | **Bootstrap** | `bootstrap.go` | `ReconcileBootstrap` — vshard bootstrap Job |

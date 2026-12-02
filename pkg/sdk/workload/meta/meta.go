@@ -48,11 +48,6 @@ func ServiceFQDN(name, namespace string) string {
 	return sdkmeta.ServiceFQDN(name, namespace)
 }
 
-// PodServiceFQDN returns absolute pod DNS under a headless Service (trailing dot).
-func PodServiceFQDN(podName, headlessSvc, namespace string) string {
-	return sdkmeta.PodServiceFQDN(podName, headlessSvc, namespace)
-}
-
 // BaseLabels returns app/instance/role labels for owned objects using DefaultLabelScheme.
 func BaseLabels(instance, role string) map[string]string {
 	return sdkmeta.BaseLabels(DefaultLabelScheme(), instance, role)

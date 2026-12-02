@@ -24,11 +24,6 @@ func ServiceFQDN(name, namespace string) string {
 	return fmt.Sprintf("%s.%s.svc.cluster.local.", name, namespace)
 }
 
-// PodServiceFQDN returns absolute pod DNS under a headless Service (trailing dot).
-func PodServiceFQDN(podName, headlessSvc, namespace string) string {
-	return fmt.Sprintf("%s.%s.%s.svc.cluster.local.", podName, headlessSvc, namespace)
-}
-
 // BaseLabels returns app/instance/role labels using the product LabelScheme.
 func BaseLabels(scheme sdktypes.LabelScheme, instance, role string) map[string]string {
 	out := map[string]string{}

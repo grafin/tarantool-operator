@@ -20,7 +20,6 @@ type DiscoverResult struct {
 }
 
 // Reconcile ensures primary discovery after cluster is Ready (at most once per generation).
-// Skips when every Running storage pod already has observed-role from tdb-im.
 func (m *DiscoverManager) Reconcile(ctx context.Context, h *cluster.Handle, _ string, ready bool) (DiscoverResult, error) {
 	return m.reconcileRuntimeDiscover(ctx, h, ready)
 }

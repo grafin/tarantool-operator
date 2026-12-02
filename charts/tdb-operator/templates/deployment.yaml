@@ -59,7 +59,6 @@ spec:
             - --jobs-image={{ include "tdb-operator.jobsImage" . }}
             - --instance-manager-image={{ include "tdb-operator.instanceManagerImage" . }}
             - --max-concurrent-reconciles={{ .Values.maxConcurrentReconciles | default 10 }}
-            - --shard-parallelism={{ .Values.shardParallelism | default 4 }}
             {{- $secretNS := include "tdb-operator.secretNamespaces" . }}
             {{- if $secretNS }}
             - --secret-namespaces={{ $secretNS }}

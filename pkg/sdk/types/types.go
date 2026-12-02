@@ -264,7 +264,7 @@ type ProductHooks interface {
 	ExtraUsers() []CredentialUser
 	ShardingRoles(group string) []string
 	BootstrapEnabled() bool
-	// ProductConfigDefaults returns operator-owned product knobs merged after BuildDocumentMap.
+	// ProductConfigDefaults returns operator-owned product knobs merged after the computed collectors.
 	ProductConfigDefaults() map[string]any
 	ConfigFingerprintExtra() string
 }

@@ -18,20 +18,17 @@ Target architecture mirrors CloudNativePG:
 
 | Layer | Role |
 |-------|------|
-| Operator | Orchestrates Pod/PVC/Service/Job; skips full `ReconcileAll` when workloads fingerprint matches |
+| Operator | Orchestrates Pod/PVC/Service/Job. `ReconcileCluster` runs on every reconcile |
 | Instance Manager | PID 1 in storage/router — probes (`:8083`), supervise Tarantool ([ADR](ADR_INSTANCE_MANAGER.md)) |
 
 **Operator hygiene (shipped):**
 
-- Annotation `tarantool.example.org/workloads-fingerprint` — last applied workloads digest (topology, images, volumes, TLS, password secret name, IM image).
-- When Ready and fingerprint matches → skip `ReconcileAll` (metric `tarantooldb_reconcile_skip_total{reason="workloads_unchanged"}`); Ready requeues every **30m** for drift catch.
-- On Spec change: pods stamped with `instance-workloads-fp`; already-current pods are skipped. Spec-driven **recreates are budgeted (1 delete per reconcile**, replicas before primaries); CR fingerprint is stamped only when the roll finishes (`workloads_budget` skip + `RollingWorkloads`).
+- On Spec change: pods stamped with `instance-workloads-fp`; already-current pods are skipped. Spec-driven **recreates are budgeted (1 delete per reconcile**, replicas before primaries). The fingerprint is compared per pod. No CR-level annotation exists.
 - Pod watches enqueue only on phase / deletion / key label changes (not every container-ready RV).
 - `mapPod` uses a field index on `TdbCluster` instance (fallback full NS list if index unavailable).
 - `--max-concurrent-reconciles` (chart `maxConcurrentReconciles`, default **10** — same idea as CNPG). Throughput for many CRs; raise with lifecycle CPU/RAM.
-- `--shard-parallelism` (chart `shardParallelism`, default **4**) — concurrent storage-shard ensure workers inside one reconcile.
 - Lifecycle `replicaCount` ≥2 = **HA only** (leader election); not horizontal reconcile scale.
-- Instance Manager (`tdb-im`): local child restart, kubelet probes, `GET /role` + `/status`; operator syncs `observed-role` / `vshard-role` **once per reconcile** (parallel probes). Discover Job is skipped when IM already covers storage.
+- Instance Manager (`tdb-im`): local child restart, kubelet probes, `GET /role` + `/status`. Primaries come from the discover step and the `vshard-role` label.
 - Spec recreates stay budgeted (1 delete/pass). No operator hard-cap on clusters/shards/RF.
 
 ## Reconcile mode

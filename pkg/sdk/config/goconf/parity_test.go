@@ -58,13 +58,14 @@ func TestParity_TNT1x1_EffectiveStorageInstance(t *testing.T) {
 	legacyInst := instanceSubtree(t, got,
 		"groups", "storages", "replicasets", "replicaset-storage-0", "instances", "storages-001-0")
 
-	doc, err := sdkconfig.BuildDocumentMap(h, hooks)
-	if err != nil {
-		t.Fatalf("BuildDocumentMap: %v", err)
-	}
 	cfg, err := sdkgoconf.BuildFromMaps(ctx, []sdkgoconf.NamedMap{
 		{Name: "defaults", Data: sdkconfig.DefaultGlobalKnobs()},
-		{Name: "operator", Data: doc},
+		{Name: "replication", Data: sdkconfig.CollectReplicationSettings(h)},
+		{Name: "context", Data: sdkconfig.CollectConfigContext(h)},
+		{Name: "credentials", Data: sdkconfig.CollectCredentials(h)},
+		{Name: "iproto-global", Data: sdkconfig.CollectGlobalIproto(h)},
+		{Name: "topology", Data: sdkconfig.CollectTopology(h, hooks)},
+		{Name: "iproto-instances", Data: sdkconfig.CollectIprotoInstances(h, hooks)},
 	}, false)
 	if err != nil {
 		t.Fatalf("BuildFromMap: %v", err)
