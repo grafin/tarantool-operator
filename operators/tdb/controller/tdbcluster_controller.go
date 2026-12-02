@@ -68,6 +68,14 @@ func (r *TdbClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, err
 	}
 
+	if tdbv1alpha1.IsReconciliationDisabled(&tdb) {
+		logger.Info("reconciliation paused by annotation", "annotation", platform.AnnReconciliationLoop)
+		return ctrl.Result{}, r.patchTdbClusterStatus(ctx, req, func(st *tdbv1alpha1.TdbClusterStatus) {
+			st.Phase = tdbv1alpha1.PhaseReconcilePaused
+			st.Ready = false
+		})
+	}
+
 	if err := tdbsync.ProductGroupsFromConfig(ctx, r.Client, &tdb); err != nil {
 		logger.Error(err, "sync topology from config")
 		return ctrl.Result{}, err
@@ -103,6 +111,12 @@ func (r *TdbClusterReconciler) ensureTtCluster(ctx context.Context, tdb *tdbv1al
 			tt.Annotations = map[string]string{}
 		}
 		tt.Annotations[tdbadapt.AnnotationProduct] = tdbadapt.ProductTDB
+		// The platform controllers see only the TtCluster, so the pause switch is mirrored onto it.
+		if platform.ReconciliationPaused(tdb.Annotations) {
+			tt.Annotations[platform.AnnReconciliationLoop] = platform.ReconciliationDisabled
+		} else {
+			delete(tt.Annotations, platform.AnnReconciliationLoop)
+		}
 		tt.Spec = wantSpec
 		return controllerutil.SetControllerReference(tdb, tt, r.Scheme)
 	})

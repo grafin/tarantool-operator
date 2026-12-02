@@ -110,7 +110,17 @@ metadata:
     tarantool.example.org/reconciliationLoop: disabled
 ```
 
-Controller sets phase `ReconcilePaused` and stops mutating the cluster.
+Annotate the cluster CR (`TdbCluster`). The operator copies the annotation to the platform `TtCluster`.
+
+While it is set:
+
+- `status.phase` is `ReconcilePaused` and `status.ready` is false.
+- The pipeline does not run: no config publish, bootstrap, rebalance, upgrade or backup steps.
+- Pods, PVCs and Services are not reconciled, so nothing is created, rolled or deleted.
+- Edits to `TdbStorage` and `TdbRouters` still sync into the platform CRs, but they take effect only after the pause ends.
+- Deleting the cluster still works, including the PVC retention step.
+
+Remove the annotation to resume. The replicasets are requeued at once.
 
 ## Metrics
 

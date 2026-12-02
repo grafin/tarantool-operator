@@ -6,6 +6,18 @@ package platform
 // Domain is the annotation/label prefix for all operator-managed platform metadata.
 const Domain = "tarantool.example.org"
 
+// AnnReconciliationLoop with the value ReconciliationDisabled pauses reconciliation of a cluster.
+// It is the break-glass switch for manual work. Deleting the cluster still works.
+const (
+	AnnReconciliationLoop  = Domain + "/reconciliationLoop"
+	ReconciliationDisabled = "disabled"
+)
+
+// ReconciliationPaused reports whether the annotations ask for a paused cluster.
+func ReconciliationPaused(annotations map[string]string) bool {
+	return annotations[AnnReconciliationLoop] == ReconciliationDisabled
+}
+
 // FinalizerDrainBuckets delays TtReplicaset deletion until vshard buckets are drained (RFC §4.2).
 const FinalizerDrainBuckets = "tarantool.io/drain-buckets"
 

@@ -19,6 +19,7 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
+	"tarantool-operator/pkg/sdk/platform"
 )
 
 const (
@@ -29,6 +30,7 @@ const (
 	ttPhaseRunning     = "Running"
 	ttPhaseFailed      = "Failed"
 	ttPhaseProgressing = "Progressing"
+	ttPhasePaused      = "ReconcilePaused"
 )
 
 // TtClusterReconciler runs the platform pipeline and mirrors aggregate status.
@@ -57,6 +59,12 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	}
 	if !clusterManagedBy(&cluster, r.ManagedProduct) {
 		return ctrl.Result{}, nil
+	}
+	if platform.ReconciliationPaused(cluster.Annotations) {
+		return ctrl.Result{}, r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
+			st.Phase = ttPhasePaused
+			st.Ready = false
+		})
 	}
 	pipe := r.Pipeline
 	if pipe.Client == nil {

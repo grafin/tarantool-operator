@@ -13,10 +13,13 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
@@ -58,6 +61,15 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 
 	if !rs.DeletionTimestamp.IsZero() {
 		return r.reconcileDelete(ctx, &rs)
+	}
+
+	paused, err := r.clusterPaused(ctx, &rs)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if paused {
+		logger.Info("cluster reconciliation paused, skipping workloads")
+		return ctrl.Result{}, nil
 	}
 
 	h, role, persist, err := r.buildWorkloadContext(ctx, &rs)
@@ -142,6 +154,19 @@ func (r *TtReplicasetReconciler) reconcileDelete(ctx context.Context, rs *ttv2al
 		return ctrl.Result{}, err
 	}
 	return ctrl.Result{}, nil
+}
+
+// clusterPaused reports whether the parent TtCluster carries the pause annotation.
+// A missing parent is not paused. buildWorkloadContext handles that case.
+func (r *TtReplicasetReconciler) clusterPaused(ctx context.Context, rs *ttv2alpha1.TtReplicaset) (bool, error) {
+	var clusterCR ttv2alpha1.TtCluster
+	if err := r.Get(ctx, types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.ClusterName}, &clusterCR); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return platform.ReconciliationPaused(clusterCR.Annotations), nil
 }
 
 func (r *TtReplicasetReconciler) buildWorkloadContext(
@@ -271,7 +296,43 @@ func (r *TtReplicasetReconciler) SetupWithManager(_ context.Context, mgr ctrl.Ma
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&ttv2alpha1.TtReplicaset{}).
 		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(r.mapPodToReplicaset)).
+		Watches(&ttv2alpha1.TtCluster{}, handler.EnqueueRequestsFromMapFunc(r.mapClusterToReplicasets),
+			builder.WithPredicates(pauseChanged())).
 		Complete(r)
+}
+
+// pauseChanged passes only TtCluster updates that flip the pause annotation, so
+// status churn on the cluster does not requeue every replicaset.
+func pauseChanged() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc:  func(event.CreateEvent) bool { return false },
+		DeleteFunc:  func(event.DeleteEvent) bool { return false },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			if e.ObjectOld == nil || e.ObjectNew == nil {
+				return false
+			}
+			return platform.ReconciliationPaused(e.ObjectOld.GetAnnotations()) !=
+				platform.ReconciliationPaused(e.ObjectNew.GetAnnotations())
+		},
+	}
+}
+
+// mapClusterToReplicasets requeues the replicasets of a cluster, so that they
+// resume when the pause annotation is removed.
+func (r *TtReplicasetReconciler) mapClusterToReplicasets(ctx context.Context, obj client.Object) []reconcile.Request {
+	var list ttv2alpha1.TtReplicasetList
+	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace()), client.MatchingFields{
+		ttClusterIndexName: obj.GetName(),
+	}); err != nil {
+		log.FromContext(ctx).Error(err, "list replicasets of cluster", "cluster", obj.GetName())
+		return nil
+	}
+	out := make([]reconcile.Request, 0, len(list.Items))
+	for i := range list.Items {
+		out = append(out, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&list.Items[i])})
+	}
+	return out
 }
 
 func (r *TtReplicasetReconciler) mapPodToReplicaset(_ context.Context, obj client.Object) []reconcile.Request {

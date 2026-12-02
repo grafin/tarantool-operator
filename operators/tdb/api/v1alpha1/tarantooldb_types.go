@@ -7,6 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
+	"tarantool-operator/pkg/sdk/platform"
 )
 
 // Shared nested CRD types (aliases → pkg/sdk/api/common/v1alpha1).
@@ -74,8 +75,8 @@ const (
 	VShardRoleReplica = "replica"
 
 	// AnnotationReconciliationLoop: value "disabled" skips reconcile.
-	AnnotationReconciliationLoop = "tarantool.example.org/reconciliationLoop"
-	ReconciliationDisabled       = "disabled"
+	AnnotationReconciliationLoop = platform.AnnReconciliationLoop
+	ReconciliationDisabled       = platform.ReconciliationDisabled
 
 	// AnnotationPVCUnusable marks a PVC that must not be attached/recreated blindly.
 	AnnotationPVCUnusable = "tarantool.example.org/pvc-unusable"
@@ -211,7 +212,7 @@ func IsReconciliationDisabled(obj metav1.Object) bool {
 	if obj == nil || obj.GetAnnotations() == nil {
 		return false
 	}
-	return obj.GetAnnotations()[AnnotationReconciliationLoop] == ReconciliationDisabled
+	return platform.ReconciliationPaused(obj.GetAnnotations())
 }
 
 // ExtReplStrategyResolved returns strategy or declareOnly default.
