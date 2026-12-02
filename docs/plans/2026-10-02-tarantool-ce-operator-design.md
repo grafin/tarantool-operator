@@ -33,6 +33,8 @@ It must not depend on any closed-source input: code, image, binary, registry or 
 - Spaces Job, external replication, outbound trust bundle.
 - Status phases, `status.failure` with fix hints, webhooks, the pause annotation.
 - A plain Tarantool cluster without vshard (empty router and storage roles).
+- iproto TLS with a managed or bring-your-own certificate Secret. The planned removal was cancelled
+  after a test on Tarantool CE 3.9.0 (see "Facts verified on CE 3.9.0").
 
 ## What goes
 
@@ -41,8 +43,6 @@ It must not depend on any closed-source input: code, image, binary, registry or 
 - Centralized config delivery: etcd and Tarantool `config.storage`, integrity signing.
   The `go-discovery` watch and drift code. The `go-storage` dependency. These need Tarantool EE.
 - TCM: pods, Secret, Service and the `tcm` values. It is a closed binary.
-- iproto TLS (`iproto.ssl`). Tarantool documents traffic encryption as Enterprise only.
-  A test against the CE image confirms this before the removal.
 - Corp pieces: RedOS Dockerfile and corp yum repo, `.gitlab-ci.yml`, the stand scripts,
   the `vk.team` domains and registry defaults, the Russian docs.
 
@@ -137,7 +137,7 @@ Each step ends with a green build and a commit.
    apply the pipeline fix and its regression test. This is the first commit.
 2. Remove TQE and TCS.
 3. Remove the edition layer, centralized delivery, `go-discovery` and TCM.
-4. Remove iproto TLS if the CE test confirms it is unsupported.
+4. Cancelled. The CE test showed iproto TLS works on CE 3.9.0, so the feature stays.
 5. Fold the library subcharts and replace the images with public ones.
 6. Add `verify-open`, the e2e target, GitHub Actions CI, the English docs
    and a quickstart based on the podman and k3s demo.
@@ -175,3 +175,20 @@ Found while running tdb-operator on k3s with podman:
   - The feature is opt-in through the annotation.
   - Fix idea: make the replicaset controller skip creating pods and PVCs for the named claim while the annotation is set.
   - It needs a matrix test before PVC replace is advertised.
+
+## Facts verified on CE 3.9.0
+
+Checked on 2026-12-02 with the `docker.io/tarantool/tarantool:3.9` image (`Tarantool 3.9.0`, Community build)
+run under podman, through `tarantool --config`.
+
+| Claim | Result |
+|-------|--------|
+| iproto TLS needs Enterprise | False. An instance with `iproto.listen[].params.transport: ssl` started and an `openssl s_client` handshake succeeded (TLSv1.2, peer certificate shown). TLS stays in the operator |
+| `config.etcd` needs Enterprise | True. The instance exits with `config.etcd: This configuration parameter is available only in Tarantool Enterprise Edition` |
+| `TT_CONFIG_ETCD_*` environment variables need Enterprise | True. The same error is reported for `config.etcd` |
+| `replication.failover: election` works | True. The instance started and kept running |
+| `box.backup.start` exists | True. `box.backup` is a table with a `start` function |
+| `replication.failover: supervised` needs Enterprise | Not confirmed. The config validator accepted it and the instance kept running. A failover coordinator is needed for it to do anything, and none was tested |
+
+Lesson: the plan removed features on documentation claims. Check each such claim against the CE image
+before removing code. The etcd and `config.storage` removals are confirmed. The TLS removal was not made.

@@ -435,46 +435,26 @@ Expected: build and tests pass, the grep list shrinks to zero for the removed co
 
 ---
 
-## Task 7: Verify and then remove iproto TLS
+## Task 7: Verify iproto TLS (result: TLS stays)
 
-**Step 1: Test that CE rejects iproto TLS**
+Done on 2026-12-02. No repository change.
 
-```bash
-mkdir -p /tmp/tlscheck && cd /tmp/tlscheck
-openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -subj '/CN=localhost' -days 1
-cat > config.yml <<'EOF'
-credentials:
-  users:
-    guest:
-      roles: [super]
-iproto:
-  listen:
-    - uri: 0.0.0.0:3301
-      params:
-        transport: ssl
-        ssl_cert_file: /certs/cert.pem
-        ssl_key_file: /certs/key.pem
-groups:
-  g:
-    replicasets:
-      r:
-        instances:
-          i: {}
-EOF
-podman run --rm -v "$PWD":/certs:Z -e TT_INSTANCE_NAME=i \
-  tarantool/tarantool:3 tarantool --config /certs/config.yml 2>&1 | head -15
-cd - >/dev/null
-```
+The experiment ran `docker.io/tarantool/tarantool:3.9` (`Tarantool 3.9.0`, Community build) with a config whose
+`iproto.listen` entry had `params: {transport: ssl, ssl_cert_file, ssl_key_file}` and a self-signed certificate.
+The instance started and kept running. `openssl s_client -connect` completed a handshake (TLSv1.2,
+`ECDHE-RSA-AES256-GCM-SHA384`, peer `CN=localhost`).
 
-Expected: the process exits with an error saying SSL or the `transport` parameter is not supported in this build. Pick the exact tag from the Docker Hub tags (`tarantool/tarantool:3.x`) and record it. If the instance starts and listens with TLS, stop: keep TLS in the operator and drop this task.
+So iproto TLS works on CE and the operator keeps the feature (`spec.tls`, the managed certificate Secret, `TLSEnabled`
+and friends). The plan said to stop here in that case.
 
-**Step 2: Remove the TLS feature (only if Step 1 confirms the error)**
+Related checks on the same image: `config.etcd` and the `TT_CONFIG_ETCD_*` variables are rejected as Enterprise only,
+`election` failover works, `box.backup.start` exists. See "Facts verified on CE 3.9.0" in the design doc.
 
-Find: `grep -rIln -E 'TLS|tls\.' --include=*.go pkg operators | grep -v _test`. Remove `spec.tls`, the managed certificate Secret code, `TLSEnabled`, `tlsCAPath` and friends. Keep `trustBundle`, which sets `SSL_CERT_FILE` for outbound TLS (S3 through rclone) and does not need Enterprise.
+Follow-ups created by this result:
 
-**Step 3: Gate and commit**
-
-`go build ./... && go test ./... -count=1`, then (user runs) `refactor: remove iproto TLS (Enterprise only)`.
+- Task 10: add a TLS case to the real-cluster e2e. Install a cluster with `tls.enabled: true` and a BYO certificate
+  Secret, then connect through the router with TLS.
+- Task 12: `docs/ADR_CE_ONLY.md` must not claim TLS is removed. It does not.
 
 ---
 
@@ -572,7 +552,7 @@ Expected: three versions.
 
 **Step 3: Reference operand image**
 
-`FROM tarantool/tarantool:<tag from Task 7>`, add `vshard`, `crud` and `metrics` rocks, and a minimal app that defines the router and storage roles the example values use. First find how rocks install in that image: `podman run --rm tarantool/tarantool:<tag> sh -c 'which tt tarantoolctl; ls /usr/local/bin'`, then use `tt rocks` or `tarantoolctl rocks install vshard`. Record the working command in the Dockerfile comment.
+`FROM tarantool/tarantool:3.9`, add `vshard`, `crud` and `metrics` rocks, and a minimal app that defines the router and storage roles the example values use. First find how rocks install in that image: `podman run --rm tarantool/tarantool:3.9 sh -c 'which tt tarantoolctl; ls /usr/local/bin'`, then use `tt rocks` or `tarantoolctl rocks install vshard`. Record the working command in the Dockerfile comment.
 
 Verify: start it with podman and call `require('vshard')`, `require('crud')`, `require('metrics')` through `tarantool -e`.
 

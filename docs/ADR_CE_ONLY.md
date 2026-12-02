@@ -7,14 +7,19 @@ Status: accepted
 - The operator targets Tarantool Community Edition only.
 - File config delivery is the only delivery mode.
 - `cmd/manager` is the only binary. It has no edition flag.
+- iproto TLS stays. A test on Tarantool CE 3.9.0 showed that it works.
 
 ## Removed
 
 - Centralized config delivery (etcd and Tarantool storage). It needs Tarantool Enterprise Edition.
 - Config drift watch, config integrity signing and etcd discovery. They depend on centralized storage.
 - Config delivery pod environment for etcd and `config.storage` (`TT_CONFIG_ETCD_*`, `TT_CONFIG_STORAGE_*`).
-- Supervised failover. It needs Enterprise Edition components.
 - TCM. It needs closed binaries.
+
+## Failover
+
+- `election` is the supported failover mode and works on CE.
+- The renderer can still emit `replication.failover: supervised`. Tarantool CE 3.9.0 accepted it in a quick test, but it needs a failover coordinator and nothing here tests it. Treat it as unsupported.
 
 ## Validation
 
