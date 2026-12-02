@@ -29,7 +29,7 @@
 | ADR: SDK multi-product | [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md) | design |
 | ADR: Central config (go-config) | [ADR_GO_CONFIG.md](ADR_GO_CONFIG.md) | accepted; delivery in multi-CR ADR |
 | ADR: Instance Manager | [ADR_INSTANCE_MANAGER.md](ADR_INSTANCE_MANAGER.md) | storage/router pods (TDB) |
-| ADR: CE / EE по слоям | [ADR_CE_EE_LAYERS.md](ADR_CE_EE_LAYERS.md) | delivery, observe, edition wiring |
+| ADR: только CE | [ADR_CE_ONLY.md](ADR_CE_ONLY.md) | CE-only оператор, file delivery |
 | Release gate | [RELEASE_GATE.md](RELEASE_GATE.md) | `make release-gate` |
 
 Charts reference: [../charts/README.md](../charts/README.md). Matrix e2e: [../test/matrix/README.md](../test/matrix/README.md).

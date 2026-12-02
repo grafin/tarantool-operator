@@ -1,7 +1,7 @@
 # ADR: Central config на go-config
 
 Status: **accepted** (go-config builder shipped)  
-Supersedes: ad-hoc `ConfigDoc` / overlay render — **multi-CR delivery** in [ADR_TDB_MULTI_CR_MIGRATION.md](ADR_TDB_MULTI_CR_MIGRATION.md) + [ADR_CE_EE_LAYERS.md](ADR_CE_EE_LAYERS.md) (`pkg/sdk/config/delivery/*`).  
+Supersedes: ad-hoc `ConfigDoc` / overlay render — **multi-CR delivery** in [ADR_TDB_MULTI_CR_MIGRATION.md](ADR_TDB_MULTI_CR_MIGRATION.md) + [ADR_CE_ONLY.md](ADR_CE_ONLY.md) (`pkg/sdk/config/delivery/*`).  
 Date: 2026-08-28  
 Implemented: 2026-08-28  
 Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)

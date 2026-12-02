@@ -143,8 +143,6 @@ vulncheck:
 # Go has no GCC-style -werror: vet + full rebuild (-a) is the strict build gate.
 build-strict: vet
 	CGO_ENABLED=0 go build -trimpath -a -o bin/manager ./cmd/manager
-	CGO_ENABLED=0 go build -trimpath -a -o bin/manager-ce ./cmd/manager-ce
-	CGO_ENABLED=0 go build -trimpath -a -o bin/manager-ee ./cmd/manager-ee
 	CGO_ENABLED=0 go build -trimpath -a -o bin/tdb-im ./cmd/instance-manager
 
 # Domain coverage bar: ./operators/tdb/... ./pkg/sdk/... ≥95% (see QUALITY.md).
@@ -206,5 +204,3 @@ glint-readability:
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/manager ./cmd/manager
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/manager-ce ./cmd/manager-ce
-	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/manager-ee ./cmd/manager-ee

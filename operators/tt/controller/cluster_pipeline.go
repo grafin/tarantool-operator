@@ -12,7 +12,6 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
-	"tarantool-operator/pkg/sdk/edition"
 	"tarantool-operator/pkg/sdk/pipeline"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
@@ -22,7 +21,7 @@ import (
 type ClusterPipelineRunner struct {
 	Client                      client.Client
 	Scheme                      *runtime.Scheme
-	Edition                     edition.Registry
+	Caps                        pipeline.Capabilities
 	Wiring                      ClusterWiring
 	DefaultJobsImage            string
 	DefaultInstanceManagerImage string
@@ -49,9 +48,6 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 	}
 	if err := r.patchConfigOverrideCondition(ctx, req, h); err != nil {
 		return ctrl.Result{}, err
-	}
-	if r.Edition.EE != nil {
-		r.Edition.EE.EnsureWatches(cluster, h)
 	}
 
 	jobsImage := workload.ResolveJobsImage(h, r.DefaultJobsImage)
@@ -82,7 +78,7 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 			pipeOpts.Addons = addons
 		}
 	}
-	pipe := &pipeline.Reconciler{Options: pipeOpts, Caps: r.Edition.Caps}
+	pipe := &pipeline.Reconciler{Options: pipeOpts, Caps: r.Caps}
 	res, err := pipe.Reconcile(ctx, h)
 	if err != nil {
 		return res, err
@@ -92,15 +88,6 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 	}
 	if err := r.syncPublishFingerprint(ctx, req, cluster); err != nil {
 		return ctrl.Result{}, err
-	}
-	if r.Edition.EE != nil {
-		if err := r.Edition.EE.ReconcileDrift(ctx, h, func(drifted bool, msg string) {
-			_ = r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
-				patchDriftCondition(st, drifted, msg)
-			})
-		}); err != nil {
-			return ctrl.Result{}, err
-		}
 	}
 	return res, nil
 }

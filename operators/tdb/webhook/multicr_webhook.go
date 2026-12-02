@@ -10,16 +10,14 @@ import (
 
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	"tarantool-operator/operators/tdb/validate"
-	"tarantool-operator/pkg/sdk/edition"
 )
 
 type TdbClusterValidator struct {
 	decoder admission.Decoder
-	edition edition.Edition
 }
 
-func NewTdbClusterValidator(decoder admission.Decoder, ed edition.Edition) *TdbClusterValidator {
-	return &TdbClusterValidator{decoder: decoder, edition: ed}
+func NewTdbClusterValidator(decoder admission.Decoder) *TdbClusterValidator {
+	return &TdbClusterValidator{decoder: decoder}
 }
 
 var _ admission.Handler = &TdbClusterValidator{}
@@ -30,7 +28,7 @@ func (v *TdbClusterValidator) Handle(ctx context.Context, req admission.Request)
 		return admission.Errored(http.StatusBadRequest, err)
 	}
 	tag := strings.TrimSpace(obj.Spec.Image.Tag)
-	if err := validate.ValidateTdbClusterSpec(ctx, v.edition, obj.Spec, tag); err != nil {
+	if err := validate.ValidateTdbClusterSpec(ctx, obj.Spec, tag); err != nil {
 		return admission.Denied(err.Error())
 	}
 	if req.Operation == admissionv1.Update {

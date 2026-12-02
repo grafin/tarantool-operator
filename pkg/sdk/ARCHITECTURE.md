@@ -154,7 +154,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Discover** | Instance topology | [`instance.Snapshot`](instance/discover.go) | [`instance/discover.go`](instance/discover.go), [`instance/discover_job.go`](instance/discover_job.go), [`instance/observed_role.go`](instance/observed_role.go) |
 | **Jobs** | Shared Job builder | [`jobs.Job`](jobs/job.go) | [`jobs/job.go`](jobs/job.go), [`jobs/observe.go`](jobs/observe.go) |
 | **Jobs** | tt CLI scripts | — | [`tt/scripts.go`](tt/scripts.go), [`tt/scripts/`](tt/scripts/) |
-| **Edition** | CE / EE capabilities | [`edition.Capabilities`](edition/api.go) | [`edition/register.go`](edition/register.go), [`edition/admission.go`](edition/admission.go) |
+| **Pipeline** | Capabilities (static observer) | [`pipeline.Capabilities`](pipeline/pipeline.go) | [`config/validate_ce.go`](config/validate_ce.go) |
 | **Iproto** | Tarantool binary protocol | — | [`iproto/client.go`](iproto/client.go), [`iproto/cluster.go`](iproto/cluster.go), [`iproto/tls.go`](iproto/tls.go) |
 | **Infra** | Naming / labels | [`platform.Scheme`](platform/scheme.go), [`naming`](naming/naming.go) | [`naming/naming.go`](naming/naming.go), [`naming/multicr.go`](naming/multicr.go) |
 | **Infra** | K8s object builders | — | [`k8sbuild/builders.go`](k8sbuild/builders.go) |
@@ -238,4 +238,4 @@ SDK **internal** layers (pipeline → workload/config) are documented here and i
 | [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) | Repo-wide contract, status rules, multi-CR model |
 | [`docs/ADR_OPERATOR_SDK.md`](../../docs/ADR_OPERATOR_SDK.md) | ADR: placement rule, layer diagram |
 | [`docs/ADR_GO_CONFIG.md`](../../docs/ADR_GO_CONFIG.md) | go-config render path |
-| [`docs/ADR_CE_EE_LAYERS.md`](../../docs/ADR_CE_EE_LAYERS.md) | Config delivery CE vs EE |
+| [`docs/ADR_CE_ONLY.md`](../../docs/ADR_CE_ONLY.md) | CE-only scope, file delivery |

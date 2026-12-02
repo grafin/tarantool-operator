@@ -48,11 +48,6 @@ type Product struct {
 	EtcdTag                string
 }
 
-// OperatorEdition returns matrix operator edition (ce|ee); default ce.
-func OperatorEdition() string {
-	return envOr("MATRIX_OPERATOR_EDITION", "ce")
-}
-
 func envOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v

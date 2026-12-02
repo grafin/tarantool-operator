@@ -87,7 +87,6 @@ instanceManager:
 replicaCount: 1
 
 reconcileMode: cntdb
-edition: ce
 
 leaderElect: true
 

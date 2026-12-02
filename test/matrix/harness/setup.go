@@ -338,7 +338,6 @@ func rebuildAndInstallOperator(p Product) error {
 	}
 
 	whPort := envOr("WEBHOOK_PORT", "9443")
-	opEdition := OperatorEdition()
 	// In stand runs CRDs are pre-applied once for all products; chart CRD install
 	// then races on ownership metadata (especially for tdb-op on repeated runs).
 	skipChartCRDs = platformCRDsInstalled()
@@ -374,7 +373,6 @@ jobsImage:
   full: %s
   pullPolicy: IfNotPresent
 reconcileMode: cntdb
-edition: %s
 leaderElect: true
 rbac:
   secretNamespaces: []
@@ -391,7 +389,7 @@ resources:
 webhook:
   enabled: %t
   port: %s
-%s`, tag, pullPolicy, p.JobsImage, opEdition, p.WebhookEnabled, whPort, opTol)
+%s`, tag, pullPolicy, p.JobsImage, p.WebhookEnabled, whPort, opTol)
 		if skipChartCRDs {
 			values += "crds:\n  install: false\n"
 		}
@@ -403,7 +401,6 @@ image:
 jobsImage:
   full: %s
   pullPolicy: IfNotPresent
-edition: %s
 leaderElect: true
 resources:
   limits:
@@ -415,7 +412,7 @@ resources:
 webhook:
   enabled: %t
   port: %s
-%s`, tag, pullPolicy, p.JobsImage, opEdition, p.WebhookEnabled, whPort, opTol)
+%s`, tag, pullPolicy, p.JobsImage, p.WebhookEnabled, whPort, opTol)
 		if skipChartCRDs {
 			values += "crds:\n  install: false\n"
 		}

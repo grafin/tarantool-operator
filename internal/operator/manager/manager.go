@@ -30,7 +30,8 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	ttcontroller "tarantool-operator/operators/tt/controller"
 	ttwebhook "tarantool-operator/operators/tt/webhook"
-	"tarantool-operator/pkg/sdk/edition"
+	pipelinesdk "tarantool-operator/pkg/sdk/pipeline"
+	"tarantool-operator/pkg/sdk/runtime/observe/static"
 )
 
 var (
@@ -44,16 +45,14 @@ func init() {
 	utilruntime.Must(ttv2alpha1.AddToScheme(scheme))
 }
 
-// Config optionally locks operator edition (manager-ce / manager-ee entrypoints).
-type Config struct {
-	ForceEdition edition.Edition
-}
+// Config holds optional manager settings. The zero value is valid.
+type Config struct{}
 
 type managerFlags struct {
-	metricsAddr, probeAddr, mode, edition, jobsImage, imImage, secretNamespaces string
-	secureMetrics, enableHTTP2, enableLeaderElection, enableWebhook             bool
-	maxConcurrent, shardParallelism                                             int
-	zapOpts                                                                     zap.Options
+	metricsAddr, probeAddr, mode, jobsImage, imImage, secretNamespaces string
+	secureMetrics, enableHTTP2, enableLeaderElection, enableWebhook    bool
+	maxConcurrent, shardParallelism                                    int
+	zapOpts                                                            zap.Options
 }
 
 // Run starts the lifecycle operator manager process.
@@ -66,7 +65,6 @@ func Run(cfg Config) {
 		setupLog.Error(err, "invalid reconcile mode")
 		os.Exit(1)
 	}
-	opEdition := resolveEdition(f.edition, os.Getenv("TDB_EDITION"), cfg.ForceEdition)
 
 	mgr, err := newManager(f)
 	if err != nil {
@@ -74,12 +72,12 @@ func Run(cfg Config) {
 		os.Exit(1)
 	}
 	ctx := ctrl.SetupSignalHandler()
-	if err := setupReconciler(ctx, mgr, reconcileMode, opEdition, f); err != nil {
+	if err := setupReconciler(ctx, mgr, reconcileMode, f); err != nil {
 		setupLog.Error(err, "unable to create controllers")
 		os.Exit(1)
 	}
 	if f.enableWebhook {
-		registerWebhooks(mgr, opEdition)
+		registerWebhooks(mgr)
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
@@ -90,7 +88,7 @@ func Run(cfg Config) {
 		os.Exit(1)
 	}
 
-	setupLog.Info("starting manager", "mode", reconcileMode, "edition", opEdition, "webhook", f.enableWebhook,
+	setupLog.Info("starting manager", "mode", reconcileMode, "webhook", f.enableWebhook,
 		"metricsSecure", f.secureMetrics, "maxConcurrentReconciles", f.maxConcurrent,
 		"shardParallelism", f.shardParallelism,
 		"instanceManagerImage", f.imImage != "")
@@ -111,7 +109,6 @@ func parseManagerFlags() managerFlags {
 	flag.BoolVar(&f.enableLeaderElection, "leader-elect", true, "Enable leader election for controller manager")
 	flag.BoolVar(&f.enableWebhook, "webhook-enabled", false, "Enable validating+mutating admission webhook server")
 	flag.StringVar(&f.mode, "reconcile-mode", "", "Reconcile mode: cntdb (default cntdb; env TDB_RECONCILE_MODE overrides if flag empty)")
-	flag.StringVar(&f.edition, "edition", "", "Operator edition: ce|ee (default ce; env TDB_EDITION overrides if flag empty)")
 	flag.StringVar(&f.jobsImage, "jobs-image", "", "Default image for tt Jobs (env TDB_JOBS_IMAGE if flag empty)")
 	flag.StringVar(&f.imImage, "instance-manager-image", "",
 		"Image containing /tdb-im for storage/router pods (env TDB_INSTANCE_MANAGER_IMAGE; chart defaults to operator image).")
@@ -131,13 +128,6 @@ func parseManagerFlags() managerFlags {
 		f.imImage = strings.TrimSpace(os.Getenv("TDB_INSTANCE_MANAGER_IMAGE"))
 	}
 	return f
-}
-
-func resolveEdition(flagValue, envValue string, forced edition.Edition) edition.Edition {
-	if forced != "" {
-		return forced
-	}
-	return edition.ParseEdition(firstNonEmpty(flagValue, envValue))
 }
 
 func newManager(f managerFlags) (ctrl.Manager, error) {
@@ -180,8 +170,8 @@ func newManager(f managerFlags) (ctrl.Manager, error) {
 
 const reconcileModeCNTDB = "cntdb"
 
-func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, opEdition edition.Edition, f managerFlags) error {
-	reg := edition.NewRegistry(opEdition, mgr.GetClient())
+func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerFlags) error {
+	caps := pipelinesdk.Capabilities{Observer: &static.Observer{Client: mgr.GetClient()}}
 	if err := ttcontroller.EnsureTtReplicasetClusterIndex(ctx, mgr); err != nil {
 		return fmt.Errorf("TtReplicaset index: %w", err)
 	}
@@ -192,7 +182,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, opEdition 
 	pipeline := ttcontroller.ClusterPipelineRunner{
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
-		Edition:                     reg,
+		Caps:                        caps,
 		Wiring:                      wiring,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
@@ -229,7 +219,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, opEdition 
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
 		MaxConcurrentReconciles:     f.maxConcurrent,
-		Edition:                     reg,
+		Caps:                        caps,
 		Pipeline:                    pipeline,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
@@ -249,11 +239,11 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, opEdition 
 	return nil
 }
 
-func registerWebhooks(mgr ctrl.Manager, opEdition edition.Edition) {
+func registerWebhooks(mgr ctrl.Manager) {
 	dec := admission.NewDecoder(mgr.GetScheme())
 	cli := mgr.GetClient()
 	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tdbcluster", &admission.Webhook{
-		Handler: tdbwebhook.NewTdbClusterValidator(dec, opEdition),
+		Handler: tdbwebhook.NewTdbClusterValidator(dec),
 	})
 	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tdbstorage", &admission.Webhook{
 		Handler: tdbwebhook.NewTdbStorageValidator(cli, dec),
@@ -262,12 +252,12 @@ func registerWebhooks(mgr ctrl.Manager, opEdition edition.Edition) {
 		Handler: tdbwebhook.NewTdbRoutersValidator(cli, dec),
 	})
 	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v2alpha1-ttcluster", &admission.Webhook{
-		Handler: ttwebhook.NewTtClusterValidator(dec, opEdition),
+		Handler: ttwebhook.NewTtClusterValidator(dec),
 	})
 	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v2alpha1-ttreplicaset", &admission.Webhook{
 		Handler: ttwebhook.NewTtReplicasetValidator(cli, dec),
 	})
-	setupLog.Info("validating webhooks registered", "edition", opEdition)
+	setupLog.Info("validating webhooks registered")
 }
 
 // ResolveMode normalizes reconcile mode from flag/env (default cntdb).
@@ -306,13 +296,4 @@ func SecretNamespaceCache(csv string) map[string]cache.Config {
 		return nil
 	}
 	return out
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }

@@ -60,22 +60,7 @@ kubectl -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=20m
 - рендерится `TdbCluster` + group CRs;
 - `configDelivery.type: file`.
 
-Operator CE: `charts/tdb-operator` `edition: ce` → `cmd/manager-ce`; webhook отклоняет `configDelivery: etcd|tarantool` на `TdbCluster` / `TtCluster`.
-
----
-
-## EE smoke (ручной)
-
-```bash
-# chart edition: ee, configDelivery.type: etcd (или tarantool)
-helm upgrade --install demo ./charts/tarantooldb -n tdb-demo \
-  --create-namespace -f charts/tarantooldb/examples/ee.yaml   # when added
-kubectl -n tdb-demo get tdbcluster,ttcluster,pods
-```
-
-Сценарий: managed etcd pods → publish в storage → drift watch → optional integrity (`configStorage.integrity`).
-
-См. [ADR_CE_EE_LAYERS.md](ADR_CE_EE_LAYERS.md) § Release gate.
+Оператор: `charts/tdb-operator` → `cmd/manager`; webhook отклоняет `configDelivery: etcd|tarantool` на `TdbCluster` / `TtCluster`.
 
 ---
 
@@ -83,5 +68,5 @@ kubectl -n tdb-demo get tdbcluster,ttcluster,pods
 
 | Документ | Роль |
 |----------|------|
-| [ADR_CE_EE_LAYERS.md](ADR_CE_EE_LAYERS.md) | CE/EE gates |
+| [ADR_CE_ONLY.md](ADR_CE_ONLY.md) | CE-only scope |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | multi-CR layers L0–L13 |

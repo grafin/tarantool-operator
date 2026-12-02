@@ -63,7 +63,7 @@ flowchart TB
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager |
 |---------|---------|----------------|---------------|---------|
-| **TarantoolDB** | `TdbCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` / `manager-ce` / `manager-ee` |
+| **TarantoolDB** | `TdbCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` |
 | **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
 
 TDB и plain — **один operator**, разные chart defaults.

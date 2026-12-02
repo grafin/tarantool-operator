@@ -147,12 +147,11 @@ Helm cluster chart
 |-------|----------------|------|
 | **L0** Helm | `charts/tarantool-*` | values → product + group manifests |
 | **L1** API | `operators/{tdb,tt}/api` | product + platform Kind'ы |
-| **L2** Admission | webhooks + `edition/admission` | CE/EE delivery modes, config schema |
+| **L2** Admission | webhooks + `pkg/sdk/config/validate_ce.go` | file-only delivery, config schema |
 | **L3** Product ctrl | `TdbClusterReconciler`, … | product → `TtCluster` + **pipeline** |
 | **L4** Platform | `TtClusterReconciler` (status mirror), `TtReplicasetReconciler` | aggregate status; Pods/PVC/Svc via replicaset |
 | **L5–L7** Config | `pkg/sdk/config/goconf`, `delivery/*` | build, publish, drift |
 | **L8** Runtime | `iproto`, `discovery`, `observe/*` | reload, watch, enqueue |
 | **L9–L10** Ops | `TdbBackup*`, `pkg/sdk/backup` | backup/restore Jobs |
-| **Edition** | `pkg/sdk/edition/{ce,ee}` | CE file-only delivery; EE centralized |
 
 **Release:** [RELEASE_GATE.md](RELEASE_GATE.md).

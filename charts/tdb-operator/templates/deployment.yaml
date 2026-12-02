@@ -56,7 +56,6 @@ spec:
             - --leader-elect=false
             {{- end }}
             - --reconcile-mode={{ .Values.reconcileMode }}
-            - --edition={{ .Values.edition | default "ce" }}
             - --jobs-image={{ include "tdb-operator.jobsImage" . }}
             - --instance-manager-image={{ include "tdb-operator.instanceManagerImage" . }}
             - --max-concurrent-reconciles={{ .Values.maxConcurrentReconciles | default 10 }}

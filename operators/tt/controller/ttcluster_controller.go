@@ -15,12 +15,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
-	"sigs.k8s.io/controller-runtime/pkg/source"
 
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
-	"tarantool-operator/pkg/sdk/edition"
+	"tarantool-operator/pkg/sdk/pipeline"
+	"tarantool-operator/pkg/sdk/runtime/observe/static"
 )
 
 const (
@@ -38,7 +38,7 @@ type TtClusterReconciler struct {
 	client.Client
 	Scheme                      *runtime.Scheme
 	MaxConcurrentReconciles     int
-	Edition                     edition.Registry
+	Caps                        pipeline.Capabilities
 	Pipeline                    ClusterPipelineRunner
 	DefaultJobsImage            string
 	DefaultInstanceManagerImage string
@@ -54,9 +54,6 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	var cluster ttv2alpha1.TtCluster
 	if err := r.Get(ctx, req.NamespacedName, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
-			if r.Edition.EE != nil {
-				r.Edition.EE.StopCluster(req.Namespace, req.Name)
-			}
 			return ctrl.Result{}, nil
 		}
 		return ctrl.Result{}, err
@@ -69,7 +66,7 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		pipe = ClusterPipelineRunner{
 			Client:                      r.Client,
 			Scheme:                      r.Scheme,
-			Edition:                     r.Edition,
+			Caps:                        r.Caps,
 			Wiring:                      r.Pipeline.Wiring,
 			DefaultJobsImage:            r.DefaultJobsImage,
 			DefaultInstanceManagerImage: r.DefaultInstanceManagerImage,
@@ -159,14 +156,11 @@ func (r *TtClusterReconciler) patchTtClusterStatus(ctx context.Context, req ctrl
 }
 
 func (r *TtClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
-	if r.Edition.Edition == "" {
-		r.Edition = edition.NewRegistry(edition.CE, r.Client)
+	if r.Caps.Observer == nil {
+		r.Caps = pipeline.Capabilities{Observer: &static.Observer{Client: r.Client}}
 	}
 	if r.Scheme == nil {
 		r.Scheme = mgr.GetScheme()
-	}
-	if r.Pipeline.Edition.EE != nil {
-		r.Pipeline.Edition.EE.InitWatchContext(ctx)
 	}
 	maxConc := r.MaxConcurrentReconciles
 	if maxConc < 1 {
@@ -178,11 +172,6 @@ func (r *TtClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Man
 		Watches(&ttv2alpha1.TtReplicaset{}, handler.EnqueueRequestsFromMapFunc(r.mapReplicasetToCluster))
 	for _, w := range r.Pipeline.Wiring.ExtraWatches {
 		builder = builder.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc))
-	}
-	if r.Edition.EE != nil {
-		if ch := r.Edition.EE.StorageEvents(); ch != nil {
-			builder = builder.WatchesRawSource(source.Channel(ch, &handler.EnqueueRequestForObject{}))
-		}
 	}
 	return builder.Complete(r)
 }
@@ -196,17 +185,6 @@ func (r *TtClusterReconciler) mapReplicasetToCluster(_ context.Context, obj clie
 		Namespace: rs.Namespace,
 		Name:      rs.Spec.ClusterName,
 	}}}
-}
-
-func patchDriftCondition(st *ttv2alpha1.TtClusterStatus, drifted bool, msg string) {
-	if st == nil {
-		return
-	}
-	if drifted {
-		setTtCondition(st, sdkconfig.ConditionConfigDrift, metav1.ConditionTrue, "StorageChanged", msg, 0)
-		return
-	}
-	setTtCondition(st, sdkconfig.ConditionConfigDrift, metav1.ConditionFalse, "InSync", "configuration matches desired state", 0)
 }
 
 func setTtCondition(st *ttv2alpha1.TtClusterStatus, typ string, status metav1.ConditionStatus, reason, msg string, observedGen int64) {

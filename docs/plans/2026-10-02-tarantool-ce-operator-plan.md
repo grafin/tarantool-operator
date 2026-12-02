@@ -680,3 +680,11 @@ Collected from the reviews of Tasks 1 to 5. Each item names the task that should
 - Task 11: reword the leftover TQE and TCS flavored examples in `README.md:48`, `pkg/sdk/ARCHITECTURE.md:33`, `pkg/sdk/pipeline/pipeline.go:29` and `pkg/sdk/pipeline/README.md:13` ("gRPC, scheduler"). Also fix the references to files that do not exist: `docs/STAND.md`, `docs/SDK_SPEC.md`, `docs/TROUBLESHOOTING.md`.
 - Task 11: `mutatePath` equals `validatePath` in `charts/tdb-operator/values.yaml`. This is inherited. Add a note if a mutating webhook is ever registered.
 - Task 12: the `verify-open` patterns are case-sensitive and `\b` does not split at underscores. Add `-i` and tighten the word boundaries after TCM is removed.
+
+### Added after Task 6 group B
+
+- Task 6 group C: delete `pkg/sdk/config/drift.go` (`ConditionConfigDrift`, `CheckConfigDrift`). Nothing calls them since the EE hooks went away.
+- Task 6 group C: fix or drop the stale comment about `manager-ce` and `manager-ee` at the top of `pkg/sdk/config/delivery/centralized/client.go`. The package itself is deleted in this group.
+- Task 6 group C: `pipeline.Capabilities.Observer` is read nowhere, and it was not read before the edition layer was removed. The static observer is wired but inert. Decide whether to remove `Capabilities`, the `Caps` fields on `ClusterPipelineRunner` and `TtClusterReconciler`, and the `pkg/sdk/runtime/observe` packages if nothing else uses them. Check `git grep -n 'runtime/observe'` first.
+- Cleanup: `TtClusterReconciler.SetupWithManager(ctx, ...)` no longer uses `ctx`. Rename it to `_` if the signature is not shared.
+- Optional: add webhook tests for the tarantool and integrity rejections. The rule-level tests already cover them.

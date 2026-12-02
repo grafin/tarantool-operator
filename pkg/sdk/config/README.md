@@ -26,4 +26,4 @@ Config render, publish, bootstrap, restart, and delivery for all products. Entry
 
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — full feature table
 - [`../../docs/ADR_GO_CONFIG.md`](../../docs/ADR_GO_CONFIG.md) — go-config path
-- [`../../docs/ADR_CE_EE_LAYERS.md`](../../docs/ADR_CE_EE_LAYERS.md) — delivery modes
+- [`../../docs/ADR_CE_ONLY.md`](../../docs/ADR_CE_ONLY.md) — CE-only scope

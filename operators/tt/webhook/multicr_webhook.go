@@ -9,16 +9,14 @@ import (
 
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	ttvalidate "tarantool-operator/operators/tt/validate"
-	"tarantool-operator/pkg/sdk/edition"
 )
 
 type TtClusterValidator struct {
 	decoder admission.Decoder
-	edition edition.Edition
 }
 
-func NewTtClusterValidator(decoder admission.Decoder, ed edition.Edition) *TtClusterValidator {
-	return &TtClusterValidator{decoder: decoder, edition: ed}
+func NewTtClusterValidator(decoder admission.Decoder) *TtClusterValidator {
+	return &TtClusterValidator{decoder: decoder}
 }
 
 var _ admission.Handler = &TtClusterValidator{}
@@ -28,7 +26,7 @@ func (v *TtClusterValidator) Handle(_ context.Context, req admission.Request) ad
 	if err := v.decoder.Decode(req, obj); err != nil {
 		return admission.Errored(http.StatusBadRequest, err)
 	}
-	if err := ttvalidate.ValidateTtClusterSpec(v.edition, obj.Spec); err != nil {
+	if err := ttvalidate.ValidateTtClusterSpec(obj.Spec); err != nil {
 		return admission.Denied(err.Error())
 	}
 	if req.Operation == admissionv1.Update {
