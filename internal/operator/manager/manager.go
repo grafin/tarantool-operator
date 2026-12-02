@@ -23,12 +23,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	tcsv1 "tarantool-operator/operators/tcs/api/v1alpha1"
 	tdbadapt "tarantool-operator/operators/tdb/adapt"
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	"tarantool-operator/operators/tdb/controller"
 	tdbwebhook "tarantool-operator/operators/tdb/webhook"
-	tqev1 "tarantool-operator/operators/tqe/api/v1alpha1"
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	ttcontroller "tarantool-operator/operators/tt/controller"
 	ttwebhook "tarantool-operator/operators/tt/webhook"
@@ -44,8 +42,6 @@ func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(tdbv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(ttv2alpha1.AddToScheme(scheme))
-	utilruntime.Must(tqev1.AddToScheme(scheme))
-	utilruntime.Must(tcsv1.AddToScheme(scheme))
 }
 
 // Config optionally locks operator edition (manager-ce / manager-ee entrypoints).

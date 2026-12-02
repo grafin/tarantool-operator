@@ -22,9 +22,7 @@ make release-gate-ce-smoke # только Helm CE overlay
 | `make test` | unit + integration в репозитории |
 | `make glint` | readability / style gate |
 | `make archlint` | repo layer boundaries (`operators/*` → `pkg/sdk`; bridge islands) |
-| `make verify-product-imports` | TDB/TQE/TCS do not import each other's packages |
 | `make verify-crd` | CRD bundle ↔ `config/crd/bases` |
-| `make verify-platform-labels` | platform label contract |
 
 **Локально перед тегом:** `make charts-lint` (Helm lint + CE overlay template gate).
 
@@ -40,10 +38,10 @@ E2E **не в CI** — [`test/matrix/README.md`](../test/matrix/README.md).
 
 ```bash
 export KUBE_CONTEXT=… USE_LOCAL_OPERATOR=1
-make e2e-matrix   # tdb + tnt + tqe + tcs
+make e2e-matrix   # tdb + tnt
 ```
 
-Matrix waits on product cluster CR kinds: `TdbCluster`, `TqeCluster`, `TcsCluster`.
+Matrix waits on product cluster CR kinds: `TdbCluster`.
 
 ---
 

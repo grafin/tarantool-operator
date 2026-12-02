@@ -96,7 +96,7 @@ type StorageRouterReplicasetHooks[P any, S any, R any] struct {
 	Aggregate       func(clusterCR *ttv2alpha1.TtCluster, product *P, storages []*S, routers []*R, rs *ttv2alpha1.TtReplicaset) *sdkcluster.Handle
 }
 
-// BuildStorageRouterReplicaset returns ReplicasetWiring for TDB/TQE-style groups.
+// BuildStorageRouterReplicaset returns ReplicasetWiring for storage and router groups.
 func BuildStorageRouterReplicaset[P any, S any, R any](hooks StorageRouterReplicasetHooks[P, S, R]) ReplicasetWiring {
 	return ReplicasetWiring{
 		Build: func(

@@ -7,9 +7,9 @@
 >
 > Repo-wide contract: [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md). SDK decisions: [`docs/ADR_OPERATOR_SDK.md`](../../docs/ADR_OPERATOR_SDK.md).
 
-This document describes the **platform SDK** (`pkg/sdk`): how multi-product operators (TDB / TQE / TCS) share one
+This document describes the **platform SDK** (`pkg/sdk`): how multi-product operators (TDB today) share one
 control loop without importing each other's Kind. Product-specific CRDs, webhooks, and addons live under
-`operators/{tdb,tqe,tcs}`.
+`operators/tdb`.
 
 ## Design Philosophy
 
@@ -28,7 +28,7 @@ Use this before browsing all of `pkg/sdk/`:
 | Change Pod / PVC / Service / labels | [`workload/`](workload/README.md) |
 | Change config.yml / publish / bootstrap / restart | [`config/`](config/README.md) |
 | Change reconcile **order** or status phases | [`pipeline/`](pipeline/README.md) |
-| Map product CR → runtime state | `operators/{tdb,tqe,tcs}/adapt` + [`adapt/`](adapt/multicr_common.go) |
+| Map product CR → runtime state | `operators/tdb/adapt` + [`adapt/`](adapt/multicr_common.go) |
 | Sync TtCluster ↔ group CRs | [`operators/tt/multicr/`](../../operators/tt/multicr/) |
 | Product-only behavior (spaces, gRPC, scheduler) | `operators/*/addons`, `hooks`, `Handle.Product` |
 | Shared CRD field shapes | [`api/common/v1alpha1/`](api/common/v1alpha1/types.go) |
@@ -40,9 +40,9 @@ Use this before browsing all of `pkg/sdk/`:
 
 ```mermaid
 graph TD
-    subgraph Product["Product layer (operators/tdb|tqe|tcs)"]
-        PC[Product CRs<br/>TdbCluster / TqeCluster / TcsCluster]
-        PG[Group CRs<br/>Storage / Routers / Aggregator]
+    subgraph Product["Product layer (operators/tdb)"]
+        PC[Product CRs<br/>TdbCluster]
+        PG[Group CRs<br/>Storage / Routers]
         ADAPT[adapt.AggregateMultiCR]
     end
 
@@ -90,7 +90,7 @@ operators/*/adapt.AggregateMultiCR  →  cluster.Handle
       2. workload.ReconcileAll            (+ recovery gates: PVC replace, pod bounce)
       3. config publish → restore-creds → bootstrap
       4. post: restart → upgrade → rebalance → discover → backup
-      5. product addons                   (TDB spaces+extrepl; TQE gRPC; TCS scheduler)
+      5. product addons                   (TDB spaces+extrepl)
 ```
 
 Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → tcm → PDBs.
@@ -174,8 +174,6 @@ Product code owns Kind, admission, adapt, hooks, and addons. It **must not** imp
 | Category | Product | Product CRDs (types) | Controller / adapt | Addons |
 | --- | --- | --- | --- | --- |
 | **Core** | TDB | [`TdbCluster`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbStorage`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbRouters`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tdb/adapt/multi_cr.go), [`controller/tdbcluster_controller.go`](../../operators/tdb/controller/tdbcluster_controller.go) | [`addons/`](../../operators/tdb/addons/), [`spaces/`](../../operators/tdb/spaces/), [`extrepl/`](../../operators/tdb/extrepl/) |
-| **Core** | TQE | [`TqeCluster`](../../operators/tqe/api/v1alpha1/tqe_multi_cr_types.go), [`TqeStorage`](../../operators/tqe/api/v1alpha1/tqe_multi_cr_types.go), [`TqeRouters`](../../operators/tqe/api/v1alpha1/tqe_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tqe/adapt/multi_cr.go), [`controller/tqecluster_controller.go`](../../operators/tqe/controller/tqecluster_controller.go) | [`addons/grpc.go`](../../operators/tqe/addons/grpc.go) |
-| **Core** | TCS | [`TcsCluster`](../../operators/tcs/api/v1alpha1/tcs_multi_cr_types.go), [`TcsAggregator`](../../operators/tcs/api/v1alpha1/tcs_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tcs/adapt/multi_cr.go), [`controller/tcscluster_controller.go`](../../operators/tcs/controller/tcscluster_controller.go) | [`addons/scheduler.go`](../../operators/tcs/addons/scheduler.go) |
 | **Platform** | TT | [`TtCluster`](../../operators/tt/api/v2alpha1/ttcluster_types.go), [`TtReplicaset`](../../operators/tt/api/v2alpha1/ttreplicaset_types.go) | [`controller/ttcluster_controller.go`](../../operators/tt/controller/ttcluster_controller.go), [`multicr/`](../../operators/tt/multicr/) | — |
 | **Backup** | TDB | [`TdbCluster.spec.backup`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbBackup`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbRestore`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go) | [`controller/tdbbackup_controller.go`](../../operators/tdb/controller/tdbbackup_controller.go), [`tdbrestore_controller.go`](../../operators/tdb/controller/tdbrestore_controller.go), pipeline post-step | SDK: [`backup/`](backup/) |
 
@@ -227,7 +225,7 @@ See [`pipeline/README.md`](pipeline/README.md) for phase map and `PipelineOption
 Layer boundaries are checked by [`make archlint`](../../Makefile) ([`.go-arch-lint.yml`](../../.go-arch-lint.yml)):
 
 ```text
-product (tdb/tqe/tcs)  →  sdk + tt + bridge packages
+product (tdb)          →  sdk + tt + bridge packages
 sdk (kind-free)        ↛  product Kind
 sdk-adapt, tt-multicr, tt-ctrl  — generic bridge islands (anyProjectDeps)
 ```

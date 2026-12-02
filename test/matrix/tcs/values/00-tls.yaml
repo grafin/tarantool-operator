@@ -1,5 +1,0 @@
-# Keep TLS on for every helm upgrade in TLS matrix cases.
-tls:
-  enabled: true
-  existingSecret: demo-tls-certificate
-  mountPath: /etc/tarantool/tls

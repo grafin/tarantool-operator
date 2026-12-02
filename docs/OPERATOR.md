@@ -2,7 +2,7 @@
 
 Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only — no invented promote/fence/drain Jobs.
 
-> **Охват:** этот runbook — **TarantoolDB** (`TdbCluster` + group CRs). TQE/TCS: отдельные manager и CR (`operators/tqe`, `operators/tcs`); установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Охват:** этот runbook — **TarantoolDB** (`TdbCluster` + group CRs). Установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Product CR graph:** `TdbCluster` + `TdbStorage` + `TdbRouters` (+ ops CRs `TdbBackup`, `TdbRestore`; full backup on `TdbCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantooldb/examples/ce.yaml) (`configDelivery.type: file`).
 

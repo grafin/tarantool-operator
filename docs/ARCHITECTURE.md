@@ -28,7 +28,7 @@ Aligned with platform review (secrets / network / security boundaries):
 
 ## 3. Reconcile pipeline
 
-Shared `pkg/sdk/pipeline` (TDB / TQE / TCS). Product controller builds `cluster.Handle` and calls `pipeline.Reconciler.Reconcile`.
+Shared `pkg/sdk/pipeline` (TDB). Product controller builds `cluster.Handle` and calls `pipeline.Reconciler.Reconcile`.
 
 ```text
 load CR → pause annotation?
@@ -39,7 +39,7 @@ load CR → pause annotation?
   → 2. workloads ReconcileAll + recovery gates (PVC replace, pod bounce)
   → 3. config publish → restore-creds → bootstrap
   → 4. post: config restart → upgrade → rebalance → discover → backup (full-only)
-  → 5. product addons (TDB: spaces+extrepl; TQE: gRPC; TCS: scheduler)
+  → 5. product addons (TDB: spaces+extrepl)
   → patch status + Ready invariants
 ```
 
@@ -74,7 +74,6 @@ Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secr
 | `pkg/sdk/{backup,instance}` | Full-only backup/restore + discover |
 | `pkg/sdk/types` / `cluster` | Core `PlatformSpec` + `ConfigDesire` + `OpsDesire`; Handle |
 | `pkg/sdk/api/common/v1alpha1` | Shared nested CRD types (Image, Persistence, ManagedServices, …) |
-| `operators/tqe` / `operators/tcs` | hooks + adapt + controllers + addons + charts |
 | `pkg/sdk/metrics` | Operator Prometheus metrics |
 
 **SDK feature map (CNPG-style):** [`pkg/sdk/ARCHITECTURE.md`](../pkg/sdk/ARCHITECTURE.md) — CR / pipeline phase → package → entry points.
@@ -123,7 +122,7 @@ managed Services (`spec.managedServices`: router access / headless / metrics / a
 **Shipped:**
 
 - Single lifecycle mode (`cntdb`).
-- Multi-product SDK (`pkg/sdk`) + `operators/{tdb,tqe,tcs}`; TDB/TQE/TCS call `pkg/sdk/pipeline`.
+- Multi-product SDK (`pkg/sdk`) + `operators/tdb`; TDB calls `pkg/sdk/pipeline`.
 - Full-only scheduled backup (`boxBackup`); legacy hot-memtx / replica-cold / walContinuous modes removed from reconcile.
 
 **Still thick (intentional product surface):**
@@ -139,7 +138,7 @@ Product clusters are a **CR graph** synced into platform `TtCluster` + `TtReplic
 
 ```text
 Helm cluster chart
-  → Product CRs     TdbCluster / TqeCluster / TcsCluster  (+ group CRs)
+  → Product CRs     TdbCluster  (+ group CRs)
   → Platform CRs    TtCluster + TtReplicaset (same name / group)
   → pkg/sdk/pipeline on aggregated cluster.Handle
 ```
@@ -147,7 +146,7 @@ Helm cluster chart
 | Layer | Package / CR | Role |
 |-------|----------------|------|
 | **L0** Helm | `charts/tarantool-*` | values → product + group manifests |
-| **L1** API | `operators/{tdb,tqe,tcs,tt}/api` | product + platform Kind'ы |
+| **L1** API | `operators/{tdb,tt}/api` | product + platform Kind'ы |
 | **L2** Admission | webhooks + `edition/admission` | CE/EE delivery modes, config schema |
 | **L3** Product ctrl | `TdbClusterReconciler`, … | product → `TtCluster` + **pipeline** |
 | **L4** Platform | `TtClusterReconciler` (status mirror), `TtReplicasetReconciler` | aggregate status; Pods/PVC/Svc via replicaset |

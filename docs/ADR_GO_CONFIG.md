@@ -15,7 +15,7 @@ Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)
 - `RenderConfigYAML` → `MarshalGoconfYAML` + embedded Tarantool JSON Schema;
 - pre-publish `ValidateConfigYAML` перед `tt cluster publish`;
 - legacy `ConfigDoc` / `deepMergeOverlay` удалены.
-- product defaults в chart `config.groups` / `ProductConfigDefaults` (hooks только для TQE/TCS warehouse users);
+- product defaults в chart `config.groups` / `ProductConfigDefaults` (hooks только для продуктовых ролей);
 - topology (`groups.*.replicasets/instances`) — в `spec.config` (tier 2); оператор дополняет `iproto` и считает shard×RF для workload;
 - publish в etcd — Job `tt cluster publish`;
 - валидации по JSON Schema tt почти нет → ошибки в pod (CrashLoop).
@@ -37,12 +37,11 @@ Depends on: [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md)
 
 Безопасные поля в Helm values / CR (failover, TLS, credentials, product knobs):
 
-| Область | Примеры | Все 4 продукта |
+| Область | Примеры | Все продукты |
 |---------|---------|----------------|
 | Replication | `config.global.replication.failover`, bootstrapStrategy, manualLeaders | да |
 | Topology | `config.groups.*.replicasets/instances` | да |
 | Roles / app | `config.groups.*.roles`, `config.groups.*.app.module` | все продукты (roles в chart; hooks — только `roles_cfg`) |
-| Product | queues (TQE), aggregatorSchema (TCS) | per product |
 | Credentials | `credentialsSecret`, `credentials.users` (+ Secret refs) | да |
 
 Tarantool global knobs (`log`, `memtx`, `wal`, `sharding`, …) — **только** `config.global` (defaults в chart + `DefaultGlobalKnobs` collector).
@@ -124,12 +123,12 @@ CR + Helm values
 
 ### Фаза 2 — Продукты (2–3 недели)
 
-Порядок: **TNT → TDB → TQE → TCS** (нарастающая сложность).
+Порядок: **TNT → TDB**.
 
 | # | Задача | Критерий |
 |---|--------|----------|
-| 2.1 | Перенести hooks `RolesCfg`, augmenter (ext repl), TQE queues, TCS aggregator | golden per product |
-| 2.2 | Tier 2 overlay в CR + helm templates (все 4 charts) | helm template smoke |
+| 2.1 | Перенести hooks `RolesCfg`, augmenter (ext repl) | golden per product |
+| 2.2 | Tier 2 overlay в CR + helm templates (все charts) | helm template smoke |
 | 2.3 | Webhook: deny secrets in overlay, deny instance topology keys | validate tests | **done** |
 | 2.4 | Переключить `RenderConfigYAML` → thin wrapper над `goconf` | `make test` | **done** |
 | 2.5 | Matrix `Test_1x1` зелёный per product | e2e-matrix | manual / CI |
@@ -158,8 +157,8 @@ CR + Helm values
 | Unit | golden YAML per product/topology; `Effective()` per instance; Validate errors |
 | Parity | таблица из `render_test.go`, `adapt_test.go` (TDB peer-in-shard, side group) |
 | Integration | после publish: etcd → `Effective()` совпадает с desire |
-| Matrix | `Test_1x1`, `Test_FullLifecycle`, TLS, TQE gRPC, TCS без scheduler |
-| Stand | `stand-test-all.sh`; TQE fsGroup + config validate до CrashLoop |
+| Matrix | `Test_1x1`, `Test_FullLifecycle`, TLS |
+| Stand | `stand-test-all.sh`; config validate до CrashLoop |
 
 ## Риски и митигация
 
@@ -169,7 +168,6 @@ CR + Helm values
 | Merge semantics ≠ tt | golden + `tt cluster show` на stand |
 | Fingerprint drift → лишние publish | canonical marshal / explicit digest API |
 | Сломать TDB ext repl / augmenter | отдельные golden + matrix Test_ExtRepl |
-| TCS schema / aggregator_role | product schema validator + правильный образ в CI |
 | Scope creep «всё в values» | tier model в ADR + webhook guards |
 
 ## Non-goals (v1)
@@ -185,7 +183,7 @@ CR + Helm values
 
 ## Consequences
 
-- Единый config layer для 4 продуктов; TQE/TCS перестают жить только на Go defaults.
+- Единый config layer для всех продуктов.
 - Пользователь получает **значительно более широкий** config через tier 2, не ломая оператор.
 - «Полный» config.yml — через tier 2–3 + schema, не через бесконечный список values keys.
 - Команда tt/go-config — естественный партнёр по schema и inheritance bugs.

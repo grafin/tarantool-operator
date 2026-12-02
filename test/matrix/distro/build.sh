@@ -9,16 +9,16 @@ BASE_IMAGE="${BASE_IMAGE:-}"
 
 usage() {
   cat <<'EOF'
-Usage: build.sh <tdb|tqe|tcs> <path-to.tar.gz|path-to.rpm> [image-tag-version]
+Usage: build.sh <tdb> <path-to.tar.gz|path-to.rpm> [image-tag-version]
 
 Examples:
-  ./test/matrix/distro/build.sh tcs ./tarantool_column_store-1.3.1.x86_64.tar.gz 1.3.1
+  ./test/matrix/distro/build.sh tdb ./tarantooldb-3.2.0.linux.x86_64.tar.gz 3.2.0
   BASE_IMAGE=registry.red-soft.ru/ubi8/ubi-minimal:8.0.3-260804 \
     ./test/matrix/distro/build.sh tdb ./tarantooldb-3.2.0.linux.x86_64.tar.gz
 
 Env:
   BASE_IMAGE   override Dockerfile base
-  TAG_FULL=1   also tag gitlab-style repository path (TDB/TCS/TQE)
+  TAG_FULL=1   also tag gitlab-style repository path (TDB)
 EOF
   exit 2
 }
@@ -66,20 +66,6 @@ case "$SRC" in
         [[ -n "$d" ]] || { echo "tarantooldb/ not in rpm" >&2; exit 1; }
         (cd "$(dirname "$d")" && tar -czf "$WORKDIR/pkg.tar.gz" "$(basename "$d")")
         ;;
-      tqe)
-        d="$(find "$WORKDIR/root" -type d -name message-queue-ee | head -1)"
-        [[ -n "$d" ]] || d="$(find "$WORKDIR/root" -type d -name tarantool-message-queue | head -1)"
-        [[ -n "$d" ]] || { echo "message-queue-ee/ not in rpm" >&2; exit 1; }
-        # Dockerfile expects /message-queue-ee
-        mkdir -p "$WORKDIR/stage"
-        cp -a "$d" "$WORKDIR/stage/message-queue-ee"
-        (cd "$WORKDIR/stage" && tar -czf "$WORKDIR/pkg.tar.gz" message-queue-ee)
-        ;;
-      tcs)
-        d="$(find "$WORKDIR/root" -type d \( -name tarantool_column_store -o -name tarantool-columnstore \) | head -1)"
-        [[ -n "$d" ]] || { echo "tarantool_column_store/ not in rpm" >&2; exit 1; }
-        (cd "$(dirname "$d")" && tar -czf "$WORKDIR/pkg.tar.gz" "$(basename "$d")")
-        ;;
     esac
     PKG="$WORKDIR/pkg.tar.gz"
     ;;
@@ -96,38 +82,6 @@ case "$PRODUCT" in
     cp "$DISTRO_DIR/Dockerfile.tdb" "$WORKDIR/Dockerfile"
     tag_local="tarantooldb:${VERSION}"
     tag_full="registry-gitlab.corp.mail.ru/tarantool/tdb/tarantooldb/tarantooldb:${VERSION}"
-    echo "==> docker build $tag_local (platform=$PLATFORM)"
-    docker build --platform "$PLATFORM" \
-      "${build_args[@]}" \
-      --build-arg FOR_DEPLOY_FILENAME=for_deploy.tar.gz \
-      -t "$tag_local" \
-      -f "$WORKDIR/Dockerfile" \
-      "$WORKDIR"
-    ;;
-  tqe)
-    # ADD needs archive named as build-arg path relative to context
-    cp "$PKG" "$WORKDIR/dist.tar.gz"
-    cp "$DISTRO_DIR/Dockerfile.tqe" "$WORKDIR/Dockerfile"
-    tag_local="tarantool-queue:${VERSION}"
-    tag_full="registry-gitlab.corp.mail.ru/tarantool/cdc/v9/tarantool-cdc/message-queue-ee:v${VERSION}"
-    # if version already has v prefix strip for local, keep full as-is when starts with v
-    if [[ "$VERSION" == v* ]]; then
-      tag_local="tarantool-queue:${VERSION}"
-      tag_full="registry-gitlab.corp.mail.ru/tarantool/cdc/v9/tarantool-cdc/message-queue-ee:${VERSION}"
-    fi
-    echo "==> docker build $tag_local (platform=$PLATFORM)"
-    docker build --platform "$PLATFORM" \
-      "${build_args[@]}" \
-      --build-arg DIST=dist.tar.gz \
-      -t "$tag_local" \
-      -f "$WORKDIR/Dockerfile" \
-      "$WORKDIR"
-    ;;
-  tcs)
-    cp "$PKG" "$WORKDIR/for_deploy.tar.gz"
-    cp "$DISTRO_DIR/Dockerfile.tcs" "$WORKDIR/Dockerfile"
-    tag_local="tarantool-columnstore:${VERSION}"
-    tag_full="registry-gitlab.corp.mail.ru/tarantool/tcs/tcs/tarantool_column_store:release-${VERSION}"
     echo "==> docker build $tag_local (platform=$PLATFORM)"
     docker build --platform "$PLATFORM" \
       "${build_args[@]}" \

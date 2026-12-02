@@ -7,8 +7,6 @@ Real kube + Helm. Multi-product layout:
 | `harness/` | Shared `Product` + helpers (`//go:build matrix`) |
 | `tdb/` | TDB multi-CR matrix (`TdbCluster`) + `values/` |
 | `tnt/` | Plain Tarantool (`tarantool-sample`, `TdbCluster`) + `values/` |
-| `tqe/` | TQE multi-CR (`TqeCluster`) + `values/` |
-| `tcs/` | TCS multi-CR (`TcsCluster`) + `values/` |
 | `charts/` | MinIO + fixtures (shared) |
 
 Live stdout:
@@ -23,11 +21,8 @@ export KUBE_CONTEXT=docker-desktop USE_LOCAL_OPERATOR=1
 make e2e-matrix-one PKG=tdb RUN=Test_1x1
 make e2e-matrix-one PKG=tnt RUN=Test_1x1
 make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
-make e2e-matrix                                    # tdb + tnt + tqe + tcs
-make e2e-matrix-one PKG=tqe RUN=Test_1x1
+make e2e-matrix                                    # tdb + tnt
 make e2e-matrix-one PKG=tdb RUN=Test_TLS_3x1
-make e2e-matrix-one PKG=tqe RUN=Test_TLS_3x1
-make e2e-matrix-one PKG=tcs RUN=Test_FullLifecycle
 ```
 
 Shared once **per product** (`sync.Once` map): kube context → pull images → rebuild operator + webhook.  
@@ -68,40 +63,7 @@ Plain Tarantool via `charts/tarantool-sample` (same Kind + `tdb-operator` as TDB
 
 App image defaults same as TDB (`APP_*` / `TNT_APP_*` overrides).
 
-## TQE tests (`test/matrix/tqe`)
-
-| Test | Scope |
-|------|-------|
-| `Test_1x1` | fresh 1×1 seed + assert |
-| `Test_1x3` | 1×3 topology seed + assert |
-| `Test_Scale` | 1×1 → 2×2 |
-| `Test_Backup` | box backup 1×1 only |
-| `Test_Restore` | seed → backup → restore NS |
-| `Test_TLS` | TLS-born 1×1 |
-| `Test_TLS_3x1` | TLS-born 1×3 |
-| `Test_PVCReplace` | 1×3 + pvc-replace |
-| `Test_PodRecovery` | 1×3 + chaos RO/RW |
-| `Test_FullLifecycle` | 1×1 → scale 2×2 → gRPC producer/consumer |
-
-Webhook disabled in harness (no cert setup). App image defaults: `registry-gitlab…/message-queue-ee:v3.6.0`.
-
-## TCS tests (`test/matrix/tcs`)
-
-| Test | Scope |
-|------|-------|
-| `Test_1x1` | fresh 1×1 seed + assert |
-| `Test_1x3` | 1×3 topology seed + assert |
-| `Test_Scale` | 1×1 → 2×2 |
-| `Test_Backup` | box backup 1×1 only |
-| `Test_Restore` | seed → backup → restore NS |
-| `Test_TLS` | TLS-born 1×1 |
-| `Test_PVCReplace` | 1×3 + pvc-replace |
-| `Test_PodRecovery` | 1×3 + chaos RO only (manual failover product) |
-| `Test_FullLifecycle` | 1×1 → scale 2×2 → scheduler manualLeaders |
-
-Webhook disabled in harness. App image defaults: `registry-gitlab…/tarantool_column_store:release-1.3.1`.
-
-Matrix waits on product cluster CR kinds: `tdbcluster`, `tqecluster`, `tcscluster`.
+Matrix waits on product cluster CR kind: `tdbcluster`.
 
 ## App images (GitLab Container Registry)
 
@@ -115,9 +77,7 @@ export APP_REGISTRY_PASSWORD="$GITLAB_TOKEN"   # matrix harness also logs in
 | Product | Repository | Latest used |
 |---------|------------|-------------|
 | TDB / TNT | `…/tarantool/tdb/tarantooldb/tarantooldb` | `3.2.0` |
-| TQE | `…/tarantool/cdc/v9/tarantool-cdc/message-queue-ee` | `v3.6.0` |
-| TCS | `…/tarantool/tcs/tcs/tarantool_column_store` | `release-1.3.1` |
 
 Build from Customer Zone `tar.gz`/`rpm`: see [`distro/`](distro/).
 
-Overrides: `APP_*`, `TQE_APP_*`, `TCS_APP_*`, `TNT_APP_*`.
+Overrides: `APP_*`, `TNT_APP_*`.

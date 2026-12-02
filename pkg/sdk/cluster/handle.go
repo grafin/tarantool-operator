@@ -27,7 +27,7 @@ type Handle struct {
 	Labels    sdktypes.LabelScheme
 	Mutator   sdktypes.PodMutator
 	Augmenter sdktypes.ConfigAugmenter
-	// Product is product-private state (TQE queues metadata, TCS command, …).
+	// Product is product-private state (for example per-product queue or command metadata).
 	// Only the owning operator may type-assert it.
 	Product any
 }

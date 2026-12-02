@@ -22,11 +22,6 @@ func DefaultTopologyHA() sdktypes.TopologySpec {
 	}
 }
 
-// DefaultTopologyStorageOnly is the TCS-style fallback (no routers).
-func DefaultTopologyStorageOnly() sdktypes.TopologySpec {
-	return sdktypes.TopologySpec{StorageReplicas: 1}
-}
-
 // TopologyFromNativeConfig parses product spec.config groups into TopologySpec.
 func TopologyFromNativeConfig(native *commonv1.NativeConfig, defaultTopo sdktypes.TopologySpec) sdktypes.TopologySpec {
 	if native == nil {

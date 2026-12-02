@@ -4,7 +4,7 @@
 # Repo topology:
 #   cmd/internal/test — wiring and e2e
 #   tt                — platform CR/controllers (TtCluster, TtReplicaset)
-#   tdb/tqe/tcs       — product operators; no cross-product imports
+#   tdb               — product operator
 #
 # SDK (pkg/sdk, ADR_OPERATOR_SDK.md):
 #   sdk        — platform engine (pipeline, workload, config, …); import anywhere
@@ -38,10 +38,6 @@ components:
     in: operators/tt/controller/**
   tdb:
     in: operators/tdb/**
-  tqe:
-    in: operators/tqe/**
-  tcs:
-    in: operators/tcs/**
   test:
     in: test/**
   sdk:
@@ -76,28 +72,10 @@ deps:
       - tt-ctrl
       - sdk-adapt
 
-  tqe:
-    mayDependOn:
-      - tqe
-      - tt
-      - tt-multicr
-      - tt-ctrl
-      - sdk-adapt
-
-  tcs:
-    mayDependOn:
-      - tcs
-      - tt
-      - tt-multicr
-      - tt-ctrl
-      - sdk-adapt
-
   cmd:
     mayDependOn:
       - internal
       - tdb
-      - tqe
-      - tcs
       - tt
       - sdk-adapt
 
@@ -105,8 +83,6 @@ deps:
     mayDependOn:
       - internal
       - tdb
-      - tqe
-      - tcs
       - tt
       - sdk-adapt
 
@@ -115,8 +91,6 @@ deps:
       - cmd
       - internal
       - tdb
-      - tqe
-      - tcs
       - tt
       - sdk-adapt
       - test

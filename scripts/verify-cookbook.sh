@@ -22,8 +22,6 @@ for f in \
   charts/tarantooldb/examples/ce.yaml \
   charts/tarantooldb/examples/backup-box-only.yaml \
   charts/tarantooldb/examples/full-features.yaml \
-  charts/tarantool-queue/examples/grpc.yaml \
-  charts/tarantool-columnstore/examples/scheduler.yaml \
   scripts/charts-kind-install.sh; do
   if [[ -f "$f" ]]; then ok "$f"; else bad "missing $f"; fi
 done
@@ -32,20 +30,12 @@ printf '==> operator Deployment names (must match COOKBOOK diagnostics)\n'
 tdb=$(deployment_name tdb-operator tdb-system)
 [[ "$tdb" == "tdb-operator-lifecycle" ]] && ok "tdb-operator → $tdb" || bad "tdb-operator: want tdb-operator-lifecycle, got ${tdb:-<none>}"
 
-tqe=$(deployment_name tqe-operator tqe-system)
-[[ "$tqe" == "tqe-operator" ]] && ok "tqe-operator → $tqe" || bad "tqe-operator: want tqe-operator, got ${tqe:-<none>}"
-
-tcs=$(deployment_name tcs-operator tcs-system)
-[[ "$tcs" == "tcs-operator" ]] && ok "tcs-operator → $tcs" || bad "tcs-operator: want tcs-operator, got ${tcs:-<none>}"
-
 printf '==> matrix image defaults (product.go)\n'
 rg -q 'tarantool/tdb/tarantooldb/tarantooldb' test/matrix/harness/product.go && ok 'TDB APP repo'
-rg -q 'message-queue-ee' test/matrix/harness/product.go && ok 'TQE APP repo'
-rg -q 'tarantool_column_store' test/matrix/harness/product.go && ok 'TCS APP repo'
 
 printf '==> kubectl CR resource names (optional; needs CRDs in cluster)\n'
 if kubectl api-resources -o name 2>/dev/null | rg -q 'tdbclusters.tarantooldb'; then
-  for r in tdbclusters tqeclusters tcsclusters ttclusters; do
+  for r in tdbclusters ttclusters; do
     kubectl api-resources -o name 2>/dev/null | rg -q "^${r}\." && ok "api-resources: $r" \
       || bad "missing api-resource $r"
   done

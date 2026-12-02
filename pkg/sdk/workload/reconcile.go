@@ -21,7 +21,7 @@ const (
 	DefaultEtcdImage = "bitnami/etcd:3.5.15"
 	// DefaultEtcdFSGroup matches bitnami/etcd (uid 1001); local CSI volumes need group write.
 	DefaultEtcdFSGroup int64 = 1001
-	// DefaultAppFSGroup matches non-root TQE/TCS app images (uid 1000) on local PVC.
+	// DefaultAppFSGroup matches non-root app images (uid 1000) on local PVC.
 	DefaultAppFSGroup int64 = 1000
 	// DefaultShardParallelism is how many storage shards may ensure concurrently.
 	DefaultShardParallelism = 4

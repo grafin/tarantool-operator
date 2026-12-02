@@ -23,14 +23,14 @@ func TestApplyInstanceManager_CustomAppBinary(t *testing.T) {
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{{
 				Name:    "tarantool",
-				Image:   "tcs:1.3.1",
-				Command: []string{"/tarantool_column_store/tarantool"},
+				Image:   "app:1.0.0",
+				Command: []string{"/opt/app/tarantool"},
 			}},
 		},
 	}
 	applyInstanceManager(pod, "op:dev")
 	child := pod.Spec.Containers[0].Command[len(pod.Spec.Containers[0].Command)-1]
-	if child != "/tarantool_column_store/tarantool" {
+	if child != "/opt/app/tarantool" {
 		t.Fatalf("child=%q", child)
 	}
 }

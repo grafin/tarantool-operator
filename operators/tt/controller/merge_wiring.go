@@ -15,8 +15,6 @@ import (
 
 const (
 	annProductTDB = "tarantool.example.org/product"
-	annProductTQE = "queue.dataplatform.vk.team/product"
-	annProductTCS = "columnstore.dataplatform.vk.team/product"
 )
 
 // ProductWiring is one product operator's cluster pipeline wiring.
@@ -72,8 +70,6 @@ func productID(cluster *ttv2alpha1.TtCluster) string {
 	a := cluster.Annotations
 	for _, pair := range []struct{ key, id string }{
 		{annProductTDB, "tdb"},
-		{annProductTQE, "tqe"},
-		{annProductTCS, "tcs"},
 	} {
 		if strings.TrimSpace(a[pair.key]) == pair.id {
 			return pair.id

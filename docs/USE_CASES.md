@@ -2,7 +2,7 @@
 
 Документ для продукта / on-call / ревью capabilities. Технические детали — в [OPERATOR.md](OPERATOR.md), [BACKUP_RESTORE.md](BACKUP_RESTORE.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-> **Охват:** §1–16 — **TarantoolDB**; §17–19 — plain Tarantool, TQE, TCS. Установка всех продуктов — [COOKBOOK.md](COOKBOOK.md). Навигация — [README.md](README.md).
+> **Охват:** §1–16 — **TarantoolDB** и plain Tarantool. Установка — [COOKBOOK.md](COOKBOOK.md). Навигация — [README.md](README.md).
 
 Оператор приводит **желаемое состояние** `TdbCluster` CR к фактическому в Kubernetes: создаёт и чинит кластер, а не только «ставит Helm chart».
 
@@ -22,8 +22,6 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 |---------|---------------|----------------|
 | TarantoolDB | `tarantooldb` | `tdb-operator` |
 | Plain Tarantool | `tarantool-sample` | `tdb-operator` |
-| TQE | `tarantool-queue` | `tqe-operator` |
-| TCS | `tarantool-columnstore` | `tcs-operator` |
 
 ---
 
@@ -127,49 +125,6 @@ config:
             demo-storage-0-0: {}
 ```
 
-`charts/tarantool-queue`:
-
-```yaml
-name: demo
-config:
-  groups:
-    routers:
-      replicasets:
-        replicaset-router-0:
-          instances:
-            demo-router-0-0: {}
-    storages:
-      replicasets:
-        replicaset-storage-0:
-          instances:
-            demo-storage-0-0: {}
-            demo-storage-0-1: {}
-queues:
-  - name: default
-```
-
-`charts/tarantool-columnstore` (без router):
-
-```yaml
-name: demo
-config:
-  groups:
-    storages:
-      replicasets:
-        replicaset-storage-0:
-          instances:
-            demo-storage-0-0: {}
-            demo-storage-0-1: {}
-        replicaset-storage-1:
-          instances:
-            demo-storage-1-0: {}
-            demo-storage-1-1: {}
-scheduler:
-  enabled: true
-  replicas: 1
-  port: 9999
-```
-
 ---
 
 ## 2. Конфигурация и publish
@@ -210,15 +165,6 @@ tls:
   existingSecret: demo-tls       # или пусто → operator создаст
 ```
 
-`charts/tarantool-queue` / `tarantool-columnstore`:
-
-```yaml
-tls:
-  enabled: true
-  existingSecret: demo-tls
-# TCS: command: ""  # override entrypoint образа при необходимости
-```
-
 ---
 
 ## 3. Bootstrap vshard
@@ -233,11 +179,10 @@ tls:
 
 | Продукт | Примечание |
 |---------|------------|
-| TDB / TNT / TQE | `config.groups.storages` с ≥1 replicaset + router group → bootstrap Job |
-| TCS | vshard bootstrap **нет** (storage-only) |
+| TDB / TNT | `config.groups.storages` с ≥1 replicaset + router group → bootstrap Job |
 
 ```yaml
-# TDB / TNT / TQE — минимум для bootstrap
+# TDB / TNT — минимум для bootstrap
 config:
   groups:
     routers:
@@ -299,8 +244,6 @@ scaleDownPolicy: Force
 | Продукт | Chart keys |
 |---------|------------|
 | TDB / TNT | `storage.*` / `router.*`, `scaleDownPolicy` |
-| TQE | то же |
-| TCS | `topology.shards/replicas`; rebalance Job **нет** |
 
 ---
 
@@ -328,7 +271,6 @@ primaryUpdateMethod: switchover   # TDB/TNT: restart|switchover
 | Продукт | Keys | Значения |
 |---------|------|----------|
 | TDB / TNT | `primaryUpdateMethod` | `restart` \| `switchover` |
-| TQE / TCS | `primaryUpdateMethod` | `recreate` (chart default) |
 
 ---
 
@@ -362,21 +304,6 @@ restore:
   includeWal: true
 ```
 
-`charts/tarantool-queue` / `tarantool-columnstore` (упрощённый backup в chart):
-
-```yaml
-backup:
-  enabled: true
-  schedule: "0 2 * * *"
-  destination: s3://my-bucket/tqe-demo
-  s3SecretRef: demo-tdb-s3
-  retention: 7
-restore:
-  enabled: true
-  destination: s3://my-bucket/tqe-demo
-  s3SecretRef: demo-tdb-s3
-```
-
 Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 
 ---
@@ -392,7 +319,7 @@ Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 **Values** — operator chart (не cluster):
 
 ```yaml
-# charts/tdb-operator | tqe-operator | tcs-operator
+# charts/tdb-operator
 webhook:
   enabled: true
   certManager: false          # true + Issuer в кластере
@@ -419,8 +346,6 @@ clientPasswordSecret:
   key: password
 # create: false + name: my-precreated-secret
 ```
-
-TQE gRPC users — pre-create Secrets; warehouse users остаются в product hooks (TQE producer/consumer).
 
 ---
 
@@ -466,8 +391,6 @@ spaces:
     engine: vinyl
 ```
 
-TQE/TCS: — (нет spaces Job).
-
 ---
 
 ## 11. External replication
@@ -489,8 +412,6 @@ externalReplication:
     - client@remote-host:3301
 ```
 
-TQE/TCS: —.
-
 ---
 
 ## 12. Break-glass и pause
@@ -507,9 +428,6 @@ TQE/TCS: —.
 # TDB / TNT
 annotations:
   tarantool.example.org/reconciliationLoop: disabled
-
-# TQE — domain queue.dataplatform.vk.team (см. CRD)
-# TCS — domain columnstore.dataplatform.vk.team
 ```
 
 ---
@@ -557,17 +475,6 @@ router:
     node-role: tdb-router
 ```
 
-TQE: per-role `placement` в chart пока нет — ops Jobs наследуют storage placement из operator; используйте `topology` + `persistence.storage.storageClassName`.
-
-TCS:
-
-```yaml
-persistence:
-  storage:
-    storageClassName: fast-ssd
-# scheduler наследует product placement из operator reconcile
-```
-
 ---
 
 ## 15. Observability (baseline)
@@ -586,11 +493,6 @@ metrics:
   service:
     enabled: true
     port: 8443
-
-# charts/tqe-operator | tcs-operator
-metrics:
-  secure: false
-  bindAddress: ":8080"
 ```
 
 TDB cluster — metrics endpoint для scrape:
@@ -649,139 +551,16 @@ Operator: тот же `tdb-operator` + `rbac.secretNamespaces[0]=tnt-demo`.
 
 ---
 
-## 17. Queue Enterprise (TQE)
-
-**Проблема:** вручную собирать очереди на Tarantool + опционально gRPC ingress/egress для клиентов.
-
-**Use case:** `TqeCluster` CR → storage/router/etcd + очереди в config + optional gRPC Producer/Consumer.
-
-| Возможность | Как |
-|-------------|-----|
-| Платформа (pods, publish, bootstrap, upgrade, rebalance) | SDK `pkg/sdk/pipeline` |
-| Очереди | `spec.queues[]` → `roles.tqe-storage.queues` в config (hooks) |
-| gRPC Producer/Consumer | `spec.grpc` → STS addon (`operators/tqe/addons`); overlay `charts/tarantool-queue/examples/grpc.yaml` |
-| Credentials producer/consumer | product hooks + `grpcUserSecrets` в chart |
-| Backup / restore | тот же SDK full-only backup (`spec.backup` / `spec.restore`) |
-| Manager | отдельный binary `tqe-manager`, chart `tqe-operator` |
-
-**Отличия от TDB:** свой CRD/API group (`queue.dataplatform.vk.team`), нет TCM/spaces/extrepl; rebalance vshard есть (router+storage topology).
-
-**Не делает:** pub/sub как отдельный chart-компонент вне Spec (в API зарезервировано); не управляет внешним load balancer для gRPC.
-
-Установка: [COOKBOOK.md § TQE](COOKBOOK.md#queue-enterprise-tqe). On-call: [TROUBLESHOOTING.md § TQE/TCS](TROUBLESHOOTING.md#tqe--tcs).
-
-**Values** (сводка по use cases):
-
-```yaml
-# charts/tarantool-queue
-name: demo
-config:
-  groups:
-    routers:
-      replicasets:
-        replicaset-router-0:
-          instances:
-            demo-router-0-0: {}
-    storages:
-      replicasets:
-        replicaset-storage-0:
-          instances:
-            demo-storage-0-0: {}
-            demo-storage-0-1: {}
-queues:
-  - name: orders
-    deduplicationMode: keep_latest
-grpc:
-  producerReplicas: 1
-  consumerReplicas: 1
-  consumerCapacity: 1000
-backup:
-  boxBackup:
-    enabled: true
-    schedule: "0 2 * * *"
-  destination: s3://bucket/tqe
-  s3SecretName: tqe-s3
-scaleDownPolicy: Forbid
-primaryUpdateMethod: recreate
-```
-
-Overlay gRPC: `charts/tarantool-queue/examples/grpc.yaml`.
-
----
-
-## 18. Column Store (TCS)
-
-**Проблема:** аналитическое column-oriented хранилище без router/vshard; нужен scheduler и manual failover.
-
-**Use case:** `TcsCluster` CR → storage shards + etcd + aggregator roles + scheduler Deployment.
-
-| Возможность | Как |
-|-------------|-----|
-| Платформа (storage, etcd, publish, bootstrap, upgrade) | SDK pipeline; **router выключен** |
-| Aggregator roles | hooks → `app/aggregator_role`, `roles.metrics-export`, `roles.etcd_stateboard` |
-| Scheduler | addon Deployment `:9999` + ConfigMap (`spec.scheduler`; в chart **enabled** по умолчанию) |
-| Failover | `manual` (не election); optional `spec.manualLeaders` |
-| Container command | product Mutator на `Handle` (образ TCS может требовать свой entrypoint) |
-| Backup / restore | SDK full-only; **нет** vshard rebalance Job |
-| Manager | `tcs-manager`, chart `tcs-operator` |
-
-**Отличия от TDB/TQE:** storage-only topology, нет router pods и rebalance; PodRecovery в matrix — RO-only (manual failover product).
-
-**Не делает:** router/TCM; не `box.ctl.promote` Jobs — лидерство через product manual failover semantics.
-
-Установка: [COOKBOOK.md § TCS](COOKBOOK.md#column-store-tcs). Scheduler overlay: `charts/tarantool-columnstore/examples/scheduler.yaml`.
-
-**Values** (сводка по use cases):
-
-```yaml
-# charts/tarantool-columnstore
-name: demo
-config:
-  groups:
-    storages:
-      replicasets:
-        replicaset-storage-0:
-          instances:
-            demo-storage-0-0: {}
-            demo-storage-0-1: {}
-        replicaset-storage-1:
-          instances:
-            demo-storage-1-0: {}
-            demo-storage-1-1: {}
-scheduler:
-  enabled: true
-  replicas: 1
-  port: 9999
-manualLeaders:
-  storage-0: storage-0-0
-backup:
-  boxBackup:
-    enabled: true
-    schedule: "0 3 * * *"
-  destination: s3://bucket/tcs
-  s3SecretName: tcs-s3
-scaleDownPolicy: Forbid
-primaryUpdateMethod: recreate
-persistence:
-  storage:
-    volumeSize: 32Gi
-    storageClassName: fast-ssd
-```
-
-Overlay scheduler: `charts/tarantool-columnstore/examples/scheduler.yaml`.
-
----
-
 ## SDK pipeline (порядок)
 
-Общий контур в `pkg/sdk/pipeline` (TDB / TQE / TCS). Продукт мапит CR → `cluster.Handle` (`Plat` + `Config` + `Ops` + hooks/addons).
+Общий контур в `pkg/sdk/pipeline` (TDB). Продукт мапит CR → `cluster.Handle` (`Plat` + `Config` + `Ops` + hooks/addons).
 
 ```text
 restore early (scaffold → member Jobs; блокирует остальное)
   → workloads ReconcileAll + recovery gates (PVC replace, pod bounce)
   → config publish → restore-creds → bootstrap
   → config restart → upgrade → rebalance → discover → backup
-  → product addons (TDB: spaces+extrepl; TQE: gRPC; TCS: scheduler)
+  → product addons (TDB: spaces+extrepl)
 ```
 
 Roles — в `config.groups.*.roles` (chart / `spec.config` overlay); `roles_cfg` — product hooks. Детали SDK: [SDK_SPEC.md](SDK_SPEC.md), [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md).
@@ -803,7 +582,7 @@ Roles — в `config.groups.*.roles` (chart / `spec.config` overlay); `roles_cfg
 
 - [COOKBOOK.md](COOKBOOK.md) — установка всех продуктов
 - [OPERATOR.md](OPERATOR.md) — TDB runbook
-- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — TDB + TQE/TCS диагностика
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — TDB диагностика
 - [ARCHITECTURE.md](ARCHITECTURE.md) — контракт, package ownership
 - [SDK_SPEC.md](SDK_SPEC.md) — Handle model, pipeline, multi-product layout
 - [BACKUP_RESTORE.md](BACKUP_RESTORE.md)

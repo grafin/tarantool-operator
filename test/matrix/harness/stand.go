@@ -55,36 +55,6 @@ func StandHelmExtraSet(p Product) []string {
 			"placement.tolerations[0].value="+val,
 			"placement.tolerations[0].effect=NoSchedule",
 		)
-	case "tqe":
-		out = append(out,
-			"persistence.storage.storageClassName="+sc,
-			"persistence.etcd.storageClass="+sc,
-			"storage.tolerations[0].key="+key,
-			"storage.tolerations[0].operator=Equal",
-			"storage.tolerations[0].value="+val,
-			"storage.tolerations[0].effect=NoSchedule",
-			"router.tolerations[0].key="+key,
-			"router.tolerations[0].operator=Equal",
-			"router.tolerations[0].value="+val,
-			"router.tolerations[0].effect=NoSchedule",
-			"etcd.tolerations[0].key="+key,
-			"etcd.tolerations[0].operator=Equal",
-			"etcd.tolerations[0].value="+val,
-			"etcd.tolerations[0].effect=NoSchedule",
-		)
-	case "tcs":
-		out = append(out,
-			"persistence.storage.storageClassName="+sc,
-			"persistence.etcd.storageClass="+sc,
-			"storage.tolerations[0].key="+key,
-			"storage.tolerations[0].operator=Equal",
-			"storage.tolerations[0].value="+val,
-			"storage.tolerations[0].effect=NoSchedule",
-			"etcd.tolerations[0].key="+key,
-			"etcd.tolerations[0].operator=Equal",
-			"etcd.tolerations[0].value="+val,
-			"etcd.tolerations[0].effect=NoSchedule",
-		)
 	}
 	if v := os.Getenv("MATRIX_HELM_EXTRA_SET"); v != "" {
 		for _, s := range strings.Split(v, ",") {

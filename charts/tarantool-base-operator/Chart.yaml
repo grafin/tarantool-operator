@@ -1,5 +1,5 @@
 apiVersion: v2
 name: tarantool-base-operator
-description: Shared Helm library templates for TDB/TQE/TCS lifecycle operators
+description: Shared Helm library templates for TDB lifecycle operators
 type: library
 version: 0.1.0

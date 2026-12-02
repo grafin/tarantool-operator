@@ -90,7 +90,7 @@ CE binary (`cmd/manager --edition=ce`) линкует только OSS subgraph.
 L0  Helm / values          — edition в values (ce | ee), без логики
 L1  CRD (Tt*, Tdb*)        — общие типы, ConfigDeliverySpec
 L2  Webhook                — CE: deny etcd|tarantool; EE: полный enum + integrity
-L3  operators/{tdb,tqe,tcs} — product → Handle (L5), без publish/discover
+L3  operators/tdb             — product → Handle (L5), без publish/discover
 L4  operators/tt           — aggregate + вызов L6, без impl delivery
 L5  adapt + cluster.Handle — граф CR → Handle
 L6  pipeline               — шаги по контрактам Capabilities
@@ -305,14 +305,14 @@ Webhook не дублирует goconf — только enum/deny.
 ### N.G — Platform/product split (`operators/tt`)
 
 - [x] **N.G.1** `ClusterWiring` / `ReplicasetWiring` в `operators/tt/controller`
-- [x] **N.G.2** Product graph/addons/watches в `operators/{tdb,tqe,tcs}/controller/tt_*_wiring.go`
-- [x] **N.G.3** `Load*Graph` в `operators/{tdb,tqe,tcs}/adapt/graph_load.go`
-- [x] **N.G.4** `operators/tt` не импортирует `operators/{tdb,tqe,tcs}` (archlint)
+- [x] **N.G.2** Product graph/addons/watches в `operators/tdb/controller/tt_*_wiring.go`
+- [x] **N.G.3** `Load*Graph` в `operators/tdb/adapt/graph_load.go`
+- [x] **N.G.4** `operators/tt` не импортирует `operators/tdb` (archlint)
 
 ### N.H — Pipeline на product CR (Phase 3)
 
 - [x] **N.H.1** `ClusterPipelineRunner` в `operators/tt/controller`
-- [x] **N.H.2** Pipeline + group watches на `TdbCluster` / `TqeCluster` / `TcsCluster`
+- [x] **N.H.2** Pipeline + group watches на `TdbCluster`
 - [x] **N.H.3** `TtClusterReconciler` — только aggregate status + fingerprint mirror
 
 ### Фаза D — L9 split ensure

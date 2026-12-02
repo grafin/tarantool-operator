@@ -1,6 +1,0 @@
-restore:
-  enabled: true
-  destination: s3://tarantooldb/tqe-demo-1x1
-  s3SecretName: demo-s3
-  kind: box
-  includeWal: true

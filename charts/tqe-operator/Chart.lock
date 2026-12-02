@@ -1,6 +1,0 @@
-dependencies:
-- name: tarantool-base-operator
-  repository: file://../tarantool-base-operator
-  version: 0.1.0
-digest: sha256:94a70e1ae84fbdcfa2c1f1a5c2ca61c60b1f5f9611392bf98d6b04d256750f94
-generated: "2026-08-26T07:01:42.574047+03:00"

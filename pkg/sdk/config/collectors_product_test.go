@@ -25,34 +25,34 @@ func (tdbLikeHooks) ShardingRoles(group string) []string {
 	}
 }
 
-type tqeLikeHooks struct {
+type appRolesHooks struct {
 	testHooks
 }
 
-func (tqeLikeHooks) RolesCfg() map[string]any {
+func (appRolesHooks) RolesCfg() map[string]any {
 	out := MetricsExportRolesCfg()
-	out["roles.tqe-storage"] = map[string]any{
+	out["roles.app-storage"] = map[string]any{
 		"queues": []map[string]any{{"name": "orders", "deduplication_mode": "keep_latest"}},
 	}
 	return out
 }
 
-func (tqeLikeHooks) ProductConfigDefaults() map[string]any {
+func (appRolesHooks) ProductConfigDefaults() map[string]any {
 	return map[string]any{
 		"credentials": map[string]any{
 			"roles": map[string]any{
-				"tqe_producer": map[string]any{},
-				"tqe_consumer": map[string]any{},
+				"app_producer": map[string]any{},
+				"app_consumer": map[string]any{},
 			},
 		},
 	}
 }
 
-type tcsLikeHooks struct {
+type storageOnlyHooks struct {
 	testHooks
 }
 
-func (tcsLikeHooks) RolesCfg() map[string]any {
+func (storageOnlyHooks) RolesCfg() map[string]any {
 	out := MetricsExportRolesCfg()
 	out["app/aggregator_role"] = map[string]any{
 		"default_column_values_limit": 20000,
@@ -63,9 +63,9 @@ func (tcsLikeHooks) RolesCfg() map[string]any {
 	return out
 }
 
-func (tcsLikeHooks) ShardingRoles(string) []string { return nil }
+func (storageOnlyHooks) ShardingRoles(string) []string { return nil }
 
-func (tcsLikeHooks) ProductConfigDefaults() map[string]any { return nil }
+func (storageOnlyHooks) ProductConfigDefaults() map[string]any { return nil }
 
 type augmentExternalGroup struct{}
 
@@ -89,12 +89,12 @@ func (augmentExternalGroup) AugmentConfig(doc map[string]any) error {
 
 func (augmentExternalGroup) FingerprintExtra() string { return "ext" }
 
-func TestCollectProductDefaults_tqeAndTcs(t *testing.T) {
-	if got := CollectProductDefaults(tqeLikeHooks{}); got["credentials"] == nil {
-		t.Fatal("tqe credentials roles")
+func TestCollectProductDefaults_appRolesAndStorageOnly(t *testing.T) {
+	if got := CollectProductDefaults(appRolesHooks{}); got["credentials"] == nil {
+		t.Fatal("app credentials roles")
 	}
-	if got := CollectProductDefaults(tcsLikeHooks{}); len(got) != 0 {
-		t.Fatalf("tcs defaults in chart: %+v", got)
+	if got := CollectProductDefaults(storageOnlyHooks{}); len(got) != 0 {
+		t.Fatalf("storage-only defaults in chart: %+v", got)
 	}
 }
 
@@ -108,23 +108,23 @@ func TestCollectTopology_productRolesCfg(t *testing.T) {
 		t.Fatalf("tdb topology: %+v", routers)
 	}
 
-	tqe := CollectTopology(h, tqeLikeHooks{})
-	tqeGroups, _ := tqe["groups"].(map[string]any)
-	storages, _ := tqeGroups["storages"].(map[string]any)
+	appH := CollectTopology(h, appRolesHooks{})
+	appGroups, _ := appH["groups"].(map[string]any)
+	storages, _ := appGroups["storages"].(map[string]any)
 	cfg, _ := storages["roles_cfg"].(map[string]any)
-	if cfg["roles.tqe-storage"] == nil {
-		t.Fatalf("tqe roles_cfg: %+v", cfg)
+	if cfg["roles.app-storage"] == nil {
+		t.Fatalf("app roles_cfg: %+v", cfg)
 	}
 
-	tcs := CollectTopology(h, tcsLikeHooks{})
-	tcsGroups, _ := tcs["groups"].(map[string]any)
-	tcsStorages, _ := tcsGroups["storages"].(map[string]any)
-	if tcsStorages["sharding"] != nil {
-		t.Fatalf("tcs sharding must be absent in topology collector: %+v", tcsStorages["sharding"])
+	soH := CollectTopology(h, storageOnlyHooks{})
+	soGroups, _ := soH["groups"].(map[string]any)
+	soStorages, _ := soGroups["storages"].(map[string]any)
+	if soStorages["sharding"] != nil {
+		t.Fatalf("storage-only sharding must be absent in topology collector: %+v", soStorages["sharding"])
 	}
-	tcsCfg, _ := tcsStorages["roles_cfg"].(map[string]any)
-	if tcsCfg["app/aggregator_role"] == nil {
-		t.Fatal("tcs aggregator schema missing")
+	soCfg, _ := soStorages["roles_cfg"].(map[string]any)
+	if soCfg["app/aggregator_role"] == nil {
+		t.Fatal("storage-only aggregator schema missing")
 	}
 }
 
@@ -144,7 +144,7 @@ func TestCollectProductAugment_externalGroup(t *testing.T) {
 func TestConfigCollectors_productLayers(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
 	h.Augmenter = augmentExternalGroup{}
-	src, err := configCollectors(h, tqeLikeHooks{})
+	src, err := configCollectors(h, appRolesHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestConfigCollectors_productLayers(t *testing.T) {
 	if !hasDefaults || !hasAugment {
 		t.Fatalf("collectors: defaults=%v augment=%v", hasDefaults, hasAugment)
 	}
-	if err := ValidateGoconfYAML(context.Background(), h, tqeLikeHooks{}); err != nil {
+	if err := ValidateGoconfYAML(context.Background(), h, appRolesHooks{}); err != nil {
 		t.Fatalf("validate: %v", err)
 	}
 }
@@ -192,8 +192,8 @@ func TestBuildDocumentMap_matchesCollectorMerge(t *testing.T) {
 
 func TestMergeCollectorSources_productDefaults(t *testing.T) {
 	src := []sdkgoconf.NamedMap{
-		{Name: "topology", Data: CollectTopology(fixtureHandle("x", true, 1, 1, 1, 1), tqeLikeHooks{})},
-		{Name: "product-defaults", Data: CollectProductDefaults(tqeLikeHooks{})},
+		{Name: "topology", Data: CollectTopology(fixtureHandle("x", true, 1, 1, 1, 1), appRolesHooks{})},
+		{Name: "product-defaults", Data: CollectProductDefaults(appRolesHooks{})},
 	}
 	merged := mergeCollectorSources(src)
 	if merged["credentials"] == nil {
@@ -205,17 +205,17 @@ func TestMergeCollectorSources_productDefaults(t *testing.T) {
 	}
 }
 
-func TestBuildDocumentMap_tqeGroupRolesFromHierarchy(t *testing.T) {
+func TestBuildDocumentMap_appGroupRolesFromHierarchy(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
 	h.Config.Hierarchy.Groups = map[string]any{
 		"routers": map[string]any{
-			"roles": []any{"roles.tqe-router", "roles.metrics-export"},
+			"roles": []any{"roles.app-router", "roles.metrics-export"},
 		},
 		"storages": map[string]any{
-			"roles": []any{"roles.tqe-storage", "roles.metrics-export"},
+			"roles": []any{"roles.app-storage", "roles.metrics-export"},
 		},
 	}
-	src, err := configCollectors(h, tqeLikeHooks{})
+	src, err := configCollectors(h, appRolesHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,16 +223,16 @@ func TestBuildDocumentMap_tqeGroupRolesFromHierarchy(t *testing.T) {
 	groups, _ := doc["groups"].(map[string]any)
 	routers, _ := groups["routers"].(map[string]any)
 	roles, _ := routers["roles"].([]any)
-	if len(roles) != 2 || roles[0] != "roles.tqe-router" {
+	if len(roles) != 2 || roles[0] != "roles.app-router" {
 		t.Fatalf("routers roles: %+v", routers["roles"])
 	}
 	storages, _ := groups["storages"].(map[string]any)
 	stRoles, _ := storages["roles"].([]any)
-	if len(stRoles) != 2 || stRoles[0] != "roles.tqe-storage" {
+	if len(stRoles) != 2 || stRoles[0] != "roles.app-storage" {
 		t.Fatalf("storages roles: %+v", storages["roles"])
 	}
 	cfg, _ := storages["roles_cfg"].(map[string]any)
-	if cfg["roles.tqe-storage"] == nil || cfg["roles.metrics-export"] == nil {
+	if cfg["roles.app-storage"] == nil || cfg["roles.metrics-export"] == nil {
 		t.Fatalf("roles_cfg: %+v", cfg)
 	}
 }

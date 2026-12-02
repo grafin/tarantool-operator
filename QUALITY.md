@@ -21,7 +21,7 @@ make e2e                # fake-client operator contracts
 | `glint` (high+) | Agent-typical + **duplicates** + long/complex funcs; **includes `*_test.go`** |
 | Unit tests | Domain invariants (Ready vs UnusablePVC/Rebalancing), topology, FSM |
 | `pkg/sdk/k8scheck` | Pre-Create checks for Pod/PVC/Service/Job (toleration `Equal`/`Exists`, PVC `storageClassName`, names) — fake client skips apiserver admission |
-| `make e2e` | Cross-package contracts: cutover, upgrade, Forbid, spaces, backup, restore, TQE/TCS pipeline addons |
+| `make e2e` | Cross-package contracts: cutover, upgrade, Forbid, spaces, backup, restore |
 | `make verify-crd` | Generated CRD committed; optional packaged CRD identity + status keys vs Go |
 
 ## Layout under test
@@ -31,9 +31,8 @@ After SDK split, domain code lives in:
 | Path | Role |
 |------|------|
 | `operators/tdb/` | TDB product: adapt, controller, addons (spaces/extrepl), webhook |
-| `operators/tqe/`, `operators/tcs/` | Thin products on shared pipeline (parity glint debt: cross-file duplicates) |
 | `pkg/sdk/` | Kind-free platform: workload, config, backup, lifecycle, pipeline, k8scheck, … |
-| `cmd/manager`, `cmd/tqe-manager`, `cmd/tcs-manager` | Process entrypoints (soft-excluded from cover bar) |
+| `cmd/manager` | Process entrypoints (soft-excluded from cover bar) |
 
 Legacy `internal/` is removed; do not reintroduce parallel copies.
 
@@ -143,7 +142,7 @@ Aim for **≥95%** statement coverage on `./operators/tdb/...` and `./pkg/sdk/..
 
 Honest exclusions that do not block the bar:
 
-- `cmd/manager` / `cmd/tqe-manager` / `cmd/tcs-manager` `main()` and other process entrypoints
+- `cmd/manager` `main()` and other process entrypoints
 - `zz_generated*.go` (controller-gen)
 - `SetupWithManager` and secondary-watch wiring in `tarantooldb_controller.go`
   (field indexers / mapFuncs / predicates; soft-excluded in `make cover` via awk
@@ -172,4 +171,4 @@ Rules were written against this codebase; the curve shows conformance to *our* b
 
 Manual cluster matrix (`make e2e-matrix`) is **out of CI / make check** — run before prod promotion.
 
-Layout: `test/matrix/{harness,tdb,tnt,tqe,tcs}` — **9 named cases** per product (`Test_1x1`, `Test_1x3`, `Test_Scale`, `Test_Backup`, `Test_Restore`, `Test_TLS`, `Test_PVCReplace`, `Test_PodRecovery`, `Test_FullLifecycle`). One case: `make e2e-matrix-one PKG=tdb|tnt|tqe|tcs RUN=Test_…`.
+Layout: `test/matrix/{harness,tdb,tnt}` — **9 named cases** per product (`Test_1x1`, `Test_1x3`, `Test_Scale`, `Test_Backup`, `Test_Restore`, `Test_TLS`, `Test_PVCReplace`, `Test_PodRecovery`, `Test_FullLifecycle`). One case: `make e2e-matrix-one PKG=tdb|tnt RUN=Test_…`.

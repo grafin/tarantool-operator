@@ -120,10 +120,6 @@ OP_NS=tdb-system APP_NS=tdb-demo ./scripts/charts-kind-install.sh \
 export KUBE_CONTEXT=stage-west
 kubectl config use-context "$KUBE_CONTEXT"
 helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operator -n tdb-system --create-namespace …
-
-# stage TQE (тот же кластер, другой NS)
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tqe-op ./charts/tqe-operator -n tqe-system --create-namespace
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-queue -n tqe-demo --create-namespace …
 ```
 
 Другой кластер — другой файл:
@@ -152,10 +148,6 @@ helm --kube-context "$KUBE_CONTEXT" uninstall "$OP_RELEASE" -n "$OP_NS"
 | [`charts/tdb-operator`](../charts/tdb-operator/) | CRD + lifecycle Deployment + RBAC (**TDB** и plain Tarantool) |
 | [`charts/tarantooldb`](../charts/tarantooldb/) | `TdbCluster` + group CRs (роли CRUD/dictionary) |
 | [`charts/tarantool-sample`](../charts/tarantool-sample/) | тот же Kind, defaults plain Tarantool (`/tnt`, пустые roles) |
-| [`charts/tqe-operator`](../charts/tqe-operator/) | CRD + TQE manager |
-| [`charts/tarantool-queue`](../charts/tarantool-queue/) | `TqeCluster` CR (+ optional gRPC) |
-| [`charts/tcs-operator`](../charts/tcs-operator/) | CRD + TCS manager |
-| [`charts/tarantool-columnstore`](../charts/tarantool-columnstore/) | `TcsCluster` CR (+ scheduler) |
 
 Библиотеки `tarantool-base-operator` / `tarantool-base-app` отдельно не ставятся — подтягиваются как Helm dependencies.
 
@@ -165,16 +157,14 @@ helm --kube-context "$KUBE_CONTEXT" uninstall "$OP_RELEASE" -n "$OP_NS"
 
 ## Все приложения
 
-В репозитории четыре продуктовых линейки. Все используют общий **SDK** (`pkg/sdk/pipeline`): workloads, config publish, backup, recovery. Продуктовая логика — в `operators/{tdb,tqe,tcs}` (hooks, addons, CRD).
+В репозитории одна продуктовая линейка (TDB и plain Tarantool). Она использует общий **SDK** (`pkg/sdk/pipeline`): workloads, config publish, backup, recovery. Продуктовая логика — в `operators/tdb` (hooks, addons, CRD).
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager binary |
 |---------|---------|----------------|---------------|----------------|
 | **TarantoolDB** | `TdbCluster` | `tdb-operator` | `tarantooldb` | `cmd/manager` (`tdb-operator`) |
 | **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
-| **Queue Enterprise (TQE)** | `TqeCluster` | `tqe-operator` | `tarantool-queue` | `cmd/tqe-manager` |
-| **Column Store (TCS)** | `TcsCluster` | `tcs-operator` | `tarantool-columnstore` | `cmd/tcs-manager` |
 
-TDB и plain Tarantool — **один operator**, различаются chart defaults (roles, etcd prefix). TQE и TCS — **отдельные manager** и CRD.
+TDB и plain Tarantool — **один operator**, различаются chart defaults (roles, etcd prefix).
 
 ### TarantoolDB
 
@@ -218,11 +208,11 @@ Runtime knobs (log/memtx/wal/…) — только `config.global` в values/CR;
 
 Тот же CR `TdbCluster` и тот же `tdb-operator`, но без продуктовых ролей TDB:
 
-| | TDB | plain TNT | TQE | TCS |
-|--|--|--|--|--|
-| Отличия от TDB | product roles в `config.groups` | пустые roles | queues + gRPC | storage-only, manual failover |
-| Topology SSOT | `config.groups.*.replicasets/instances` | то же | то же | storages only |
-| Group CR sync | `TdbCluster` → `TdbStorage`/`TdbRouters` | то же | `TqeCluster` → `TqeStorage`/`TqeRouters` | `TcsCluster` → `TcsAggregator` |
+| | TDB | plain TNT |
+|--|--|--|
+| Отличия от TDB | product roles в `config.groups` | пустые roles |
+| Topology SSOT | `config.groups.*.replicasets/instances` | то же |
+| Group CR sync | `TdbCluster` → `TdbStorage`/`TdbRouters` | то же |
 
 ```bash
 helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operator \
@@ -232,54 +222,6 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operat
 helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-sample -n tnt-demo --create-namespace
 
 kubectl --context "$KUBE_CONTEXT" -n tnt-demo wait --for=condition=Ready tdbcluster/demo --timeout=15m
-```
-
-### Queue Enterprise (TQE)
-
-Очереди на Tarantool + optional gRPC producer/consumer.
-
-| | |
-|--|--|
-| Topology SSOT | `config.groups` (storages + routers + etcd) |
-| Group CR sync | `TqeCluster` → `TqeStorage`/`TqeRouters` |
-| Product addons | gRPC Producer/Consumer (STS), очереди в `spec.queues` |
-| gRPC overlay | `charts/tarantool-queue/examples/grpc.yaml` |
-| App image | см. [§ Образы приложений](#образы-приложений) → TQE |
-
-```bash
-docker build --build-arg ENTRYPOINT=/tqe-manager -t tqe-operator:dev .
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tqe-op ./charts/tqe-operator -n tqe-system --create-namespace
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-queue -n tqe-demo --create-namespace
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-queue -n tqe-demo --create-namespace \
-  -f charts/tarantool-queue/examples/grpc.yaml
-
-kubectl --context "$KUBE_CONTEXT" -n tqe-demo wait --for=condition=Ready tqecluster/demo --timeout=15m
-```
-
-### Column Store (TCS)
-
-Аналитическое хранилище: storage-only (без router), manual failover, scheduler.
-
-| | |
-|--|--|
-| Topology | storage shards × RF + etcd; **router выключен** |
-| Failover | `manual` (не election) |
-| Product addons | scheduler Deployment `:9999` (в chart **включён** по умолчанию) |
-| Нет vshard rebalance | backup/restore есть, rebalance — нет |
-| App image | см. [§ Образы приложений](#образы-приложений) → TCS |
-
-```bash
-docker build --build-arg ENTRYPOINT=/tcs-manager -t tcs-operator:dev .
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tcs-op ./charts/tcs-operator -n tcs-system --create-namespace
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-columnstore -n tcs-demo --create-namespace
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-columnstore -n tcs-demo --create-namespace \
-  -f charts/tarantool-columnstore/examples/scheduler.yaml
-
-kubectl --context "$KUBE_CONTEXT" -n tcs-demo wait --for=condition=Ready tcscluster/demo --timeout=15m
 ```
 
 ### Общее для всех приложений
@@ -293,14 +235,11 @@ kubectl --context "$KUBE_CONTEXT" -n tcs-demo wait --for=condition=Ready tcsclus
 | Webhook | по умолчанию **выключен** (удобно для kind) |
 | Backup | full-only (`boxBackup` / `spec.backup`); см. [BACKUP_RESTORE.md](BACKUP_RESTORE.md) |
 
-Поставить **все четыре** в один kube (разные namespace) — можно параллельно; конфликтов CRD нет (разные API groups).
-
 ```bash
 export KUBECONFIG=~/.kube/config
 export KUBE_CONTEXT=my-cluster
 kubectl config use-context "$KUBE_CONTEXT"
 ./scripts/charts-kind-install.sh
-# TQE/TCS — helm-команды выше в своих NS
 ```
 
 ---
@@ -316,18 +255,14 @@ kubectl config use-context "$KUBE_CONTEXT"
 | Продукт | Локальная сборка | Бинарь в образе | Chart `image.repository:tag` |
 |---------|------------------|-----------------|------------------------------|
 | TDB / plain Tarantool | `docker build -t tdb-operator:dev .` | `/manager`, `/tdb-im` | `tdb-operator:dev` — [`charts/tdb-operator/values.yaml`](../charts/tdb-operator/values.yaml) |
-| TQE | `docker build --build-arg ENTRYPOINT=/tqe-manager -t tqe-operator:dev .` | `/tqe-manager` | `tqe-operator:dev` — [`charts/tqe-operator/values.yaml`](../charts/tqe-operator/values.yaml) |
-| TCS | `docker build --build-arg ENTRYPOINT=/tcs-manager -t tcs-operator:dev .` | `/tcs-manager` | `tcs-operator:dev` — [`charts/tcs-operator/values.yaml`](../charts/tcs-operator/values.yaml) |
 
 Matrix e2e (corp registry, если не `USE_LOCAL_OPERATOR=1`):
 
 ```text
 push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tarantooldb-operator-0.1.0-redos8:v0.1.0
-push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tqe-operator-0.1.0-redos8:v0.1.0
-push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tcs-operator-0.1.0-redos8:v0.1.0
 ```
 
-Источник env-defaults: [`test/matrix/harness/product.go`](../test/matrix/harness/product.go) (`OPERATOR_REPO`, `TQE_OPERATOR_REPO`, `TCS_OPERATOR_REPO`).
+Источник env-defaults: [`test/matrix/harness/product.go`](../test/matrix/harness/product.go) (`OPERATOR_REPO`).
 
 ### Platform images (jobs + etcd)
 
@@ -336,7 +271,7 @@ push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images
 | **Jobs** (`tt` + `rclone` + `kubectl`) | `jobsImage.repository: infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8`, `tag: v0.1.0` + опционально `imageRegistry` — [`charts/tdb-operator/values.yaml`](../charts/tdb-operator/values.yaml) | `push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8:v0.1.0` (`JOBS_IMAGE` в `product.go`) |
 | **etcd** | `etcd.image.repository` / `tag` в [`charts/tarantooldb/values.yaml`](../charts/tarantooldb/values.yaml) (и остальные cluster charts) | matrix подставляет `__ETCD_REPO__` / `__ETCD_TAG__` в `etcd.image` |
 
-Jobs image передаётся в operator Deployment как `--jobs-image` (chart `jobsImage`). TQE/TCS используют те же defaults в своих operator charts.
+Jobs image передаётся в operator Deployment как `--jobs-image` (chart `jobsImage`).
 
 ### Образы приложений
 
@@ -363,38 +298,6 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb 
   --set image.pullPolicy=Always
 ```
 
-#### TQE (Queue Enterprise)
-
-| Способ | Команда / путь | Итоговый тег |
-|--------|----------------|--------------|
-| **1. Chart default (kind)** | `tarantool-queue:dev` | [`charts/tarantool-queue/values.yaml`](../charts/tarantool-queue/values.yaml) |
-| **2. Pull из GitLab** | `docker pull registry-gitlab.corp.mail.ru/tarantool/cdc/v9/tarantool-cdc/message-queue-ee:v3.6.0` | `TQE_APP_IMAGE_REPOSITORY` в `product.go` — **не** `tarantool/tqe/message-queue` |
-| **3. Wrap upstream** | [`test/matrix/distro/Dockerfile.tqe-wrap`](../test/matrix/distro/Dockerfile.tqe-wrap) `FROM registry-gitlab.corp.mail.ru/.../message-queue-ee:v3.6.0` | Matrix тег `v3.6.0-matrix` |
-| **4. Сборка из Customer Zone** | `message-queue-ee-*.tar.gz` / `.rpm` → `build.sh tqe` | `tarantool-queue:<version>` |
-
-Customer Zone: `…/packages/message-queue-ee/release/linux/x86_64/`. Upstream Dockerfile: GitLab `tarantool/tqe/message-queue`.
-
-```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-queue -n tqe-demo --create-namespace \
-  --set image.repository=registry-gitlab.corp.mail.ru/tarantool/cdc/v9/tarantool-cdc/message-queue-ee \
-  --set image.tag=v3.6.0
-```
-
-#### TCS (Column Store)
-
-| Способ | Команда / путь | Итоговый тег |
-|--------|----------------|--------------|
-| **1. Chart default (kind)** | `tarantool-columnstore:dev` | [`charts/tarantool-columnstore/values.yaml`](../charts/tarantool-columnstore/values.yaml) |
-| **2. Pull из GitLab** | `docker pull registry-gitlab.corp.mail.ru/tarantool/tcs/tcs/tarantool_column_store:release-1.3.1` | `TCS_APP_IMAGE_REPOSITORY` + tag `release-1.3.1` в `product.go` |
-| **3. Wrap upstream** | [`test/matrix/distro/Dockerfile.tcs-wrap`](../test/matrix/distro/Dockerfile.tcs-wrap) `FROM …/tarantool_column_store:release-1.3.1` | Matrix тег `1.3.1-matrix` (для arm64 smoke — `0.32.0-matrix`, см. комментарий в wrap) |
-| **4. Сборка из Customer Zone** | `tarantool_column_store-*.tar.gz` → `build.sh tcs` | `tarantool-columnstore:<version>` |
-
-```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-columnstore -n tcs-demo --create-namespace \
-  --set image.repository=registry-gitlab.corp.mail.ru/tarantool/tcs/tcs/tarantool_column_store \
-  --set image.tag=release-1.3.1
-```
-
 ### kind / minikube (локальный kubeconfig)
 
 Если context указывает на kind — загрузите локальные теги **до** helm:
@@ -405,8 +308,6 @@ kubectl config use-context "$KUBE_CONTEXT"
 
 kind load docker-image \
   tdb-operator:dev tarantooldb:dev etcd:3.5.15 \
-  tqe-operator:dev tarantool-queue:dev \
-  tcs-operator:dev tarantool-columnstore:dev \
   --name tdb
 ```
 
@@ -474,7 +375,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb 
 
 ### TLS (iproto)
 
-Values во **всех** cluster charts (`tarantooldb`, `tarantool-sample`, `tarantool-queue`, `tarantool-columnstore`):
+Values во **всех** cluster charts (`tarantooldb`, `tarantool-sample`):
 
 | Key | Default | Назначение |
 |-----|---------|------------|
@@ -542,7 +443,6 @@ Operator charts используют library [`tarantool-base-operator`](../char
 | Chart | Дополнительно |
 |-------|---------------|
 | `tdb-operator` | namespaced Secret Roles в `rbac.secretNamespaces` (см. выше); флаг `--secret-namespaces` в Deployment |
-| `tqe-operator`, `tcs-operator` | только ClusterRole; поле `secretNamespaces` в values зарезервировано (не используется) |
 
 Cluster charts используют [`tarantool-base-app`](../charts/tarantool-base-app/): platform-аннотации на CR/Pods (`tarantool.example.org/*`) — lifecycle, metrics, jobs ServiceAccount.
 
@@ -564,7 +464,7 @@ Adopt со старых релизов и out-of-band apply — [charts/README.m
 
 ## Диагностика
 
-Подставьте свой продукт (`tdb-demo` / `tqe-demo` / `tcs-demo`) и CR kind:
+Подставьте свой продукт (`tdb-demo`) и CR kind:
 
 ```bash
 export KUBE_CONTEXT=…   # ваш context
@@ -596,8 +496,6 @@ curl -sk -H "Authorization: Bearer $TOKEN" https://127.0.0.1:8443/metrics | head
 
 Или включите Service в operator chart (`metrics.service.enabled: true`) и бейте в `https://tdb-operator-metrics.tdb-system.svc:8443/metrics`.
 
-TQE/TCS operators по умолчанию `:8080` без auth (`metrics.secure: false` в их values).
-
 ---
 
 ## Автоматизированная matrix
@@ -609,41 +507,37 @@ export KUBECONFIG=~/.kube/config
 export KUBE_CONTEXT=docker-desktop    # или kind-tdb, team-stage-01, …
 export USE_LOCAL_OPERATOR=1           # опционально: собрать operator локально
 
-make e2e-matrix                                    # tdb + tnt + tqe + tcs
+make e2e-matrix                                    # tdb + tnt
 make e2e-matrix-one PKG=tdb RUN=Test_1x1
 make e2e-matrix-one PKG=tnt RUN=Test_1x1
 make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 make e2e-matrix-one PKG=tdb RUN=Test_TLS
 make e2e-matrix-one PKG=tdb RUN=Test_TLS_3x1
-make e2e-matrix-one PKG=tqe RUN=Test_TLS_3x1
-make e2e-matrix-one PKG=tcs RUN=Test_FullLifecycle
 ```
 
 | PKG | Operator | Cluster chart | CR Kind |
 |-----|----------|---------------|---------|
 | `tdb` | `tdb-operator` | `tarantooldb` | `TdbCluster` |
 | `tnt` | `tdb-operator` (shared) | `tarantool-sample` | `TdbCluster` |
-| `tqe` | `tqe-operator` | `tarantool-queue` | `TqeCluster` |
-| `tcs` | `tcs-operator` | `tarantool-columnstore` | `TcsCluster` |
 
 TDB/TNT делят один `tdb-operator`; harness обновляет `rbac.secretNamespaces` под mutex по мере регистрации NS кейсов ([`test/matrix/harness/setup.go`](../test/matrix/harness/setup.go)).
 
 ### Сценарии по продуктам
 
-| Test | TDB | TNT | TQE | TCS |
-|------|-----|-----|-----|-----|
-| `Test_1x1` | fresh 1×1 | ✓ | ✓ | ✓ |
-| `Test_1x3` | 1×3 topology | ✓ | ✓ | ✓ |
-| `Test_Scale` | 1×1 → 2×2 → 3×2 | 1×1 → 2×2 | 1×1 → 2×2 | 1×1 → 2×2 |
-| `Test_Backup` | box 1×1 | ✓ | ✓ | ✓ |
-| `Test_Restore` | seed → backup → restore NS | ✓ | ✓ | ✓ |
-| `Test_TLS` | TLS-born 1×1 | ✓ | ✓ | ✓ |
-| `Test_TLS_3x1` | TLS-born 1×3 | — | ✓ | — |
-| `Test_PVCReplace` | 1×3 + pvc-replace | ✓ | ✓ | ✓ |
-| `Test_PodRecovery` | 1×3 chaos RO/RW | ✓ | ✓ | RO only (manual failover) |
-| `Test_FullLifecycle` | HA/scale/pause/config/… | 1×1 → 2×2 | + gRPC | + scheduler |
+| Test | TDB | TNT |
+|------|-----|-----|
+| `Test_1x1` | fresh 1×1 | ✓ |
+| `Test_1x3` | 1×3 topology | ✓ |
+| `Test_Scale` | 1×1 → 2×2 → 3×2 | 1×1 → 2×2 |
+| `Test_Backup` | box 1×1 | ✓ |
+| `Test_Restore` | seed → backup → restore NS | ✓ |
+| `Test_TLS` | TLS-born 1×1 | ✓ |
+| `Test_TLS_3x1` | TLS-born 1×3 | — |
+| `Test_PVCReplace` | 1×3 + pvc-replace | ✓ |
+| `Test_PodRecovery` | 1×3 chaos RO/RW | ✓ |
+| `Test_FullLifecycle` | HA/scale/pause/config/… | 1×1 → 2×2 |
 
-Env overrides образов: `APP_*`, `TNT_APP_*`, `TQE_APP_*`, `TCS_APP_*` — см. [`test/matrix/harness/product.go`](../test/matrix/harness/product.go).
+Env overrides образов: `APP_*`, `TNT_APP_*` — см. [`test/matrix/harness/product.go`](../test/matrix/harness/product.go).
 
 См. [test/matrix/README.md](../test/matrix/README.md).
 
@@ -654,7 +548,7 @@ Env overrides образов: `APP_*`, `TNT_APP_*`, `TQE_APP_*`, `TCS_APP_*` —
 Что можно проверить **без живого кластера** (CI / локально):
 
 ```bash
-make charts-lint              # helm lint + template всех 7 charts + CRD install flag
+make charts-lint              # helm lint + template всех charts + CRD install flag
 ./scripts/verify-cookbook.sh  # пути examples, имена Deployment, product.go image paths
 ```
 
@@ -665,13 +559,11 @@ export KUBECONFIG=~/.kube/config
 export KUBE_CONTEXT=…
 export USE_LOCAL_OPERATOR=1     # собрать operator из репо
 make e2e-matrix-one PKG=tdb RUN=Test_1x1
-make e2e-matrix-one PKG=tqe RUN=Test_1x1
-make e2e-matrix-one PKG=tcs RUN=Test_1x1
 make e2e-matrix-one PKG=tdb RUN=Test_TLS_3x1   # TLS + HA
 make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 ```
 
-**VKCS stand** (bastion + dp-repo + taint `standalone`): полный smoke всех 4 продуктов одной командой — [STAND.md](STAND.md) (`bash scripts/stand-test-all.sh`).
+**VKCS stand** (bastion + dp-repo + taint `standalone`): полный smoke одной командой — [STAND.md](STAND.md) (`bash scripts/stand-test-all.sh`).
 
 | Уровень | Что доказывает |
 |---------|----------------|
@@ -688,17 +580,11 @@ make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 | Path | Назначение |
 |------|------------|
 | `charts/tdb-operator/values.yaml` | TDB/plain operator |
-| `charts/tqe-operator/values.yaml` | TQE operator |
-| `charts/tcs-operator/values.yaml` | TCS operator |
 | `charts/tarantooldb/values.yaml` | TdbCluster CR reference |
 | `charts/tarantool-sample/values.yaml` | plain Tarantool CR reference |
-| `charts/tarantool-queue/values.yaml` | TQE CR reference |
-| `charts/tarantool-columnstore/values.yaml` | TCS CR reference |
 | `charts/tarantooldb/examples/backup-box-only.yaml` | S3 + box CronJob |
 | `charts/tarantooldb/examples/full-features.yaml` | HA + backup + spaces |
 | `charts/tarantool-sample/examples/*` | то же для plain Tarantool |
-| `charts/tarantool-queue/examples/grpc.yaml` | gRPC addons |
-| `charts/tarantool-columnstore/examples/scheduler.yaml` | scheduler addon |
 
 ---
 
@@ -706,7 +592,7 @@ make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 
 - [charts/README.md](../charts/README.md) — library charts, CRD adopt
 - [test/matrix/distro/README.md](../test/matrix/distro/README.md) — сборка app images из Customer Zone tar.gz/rpm
-- [test/matrix/README.md](../test/matrix/README.md) — matrix e2e, env overrides (`APP_*`, `TQE_APP_*`, `TCS_APP_*`)
+- [test/matrix/README.md](../test/matrix/README.md) — matrix e2e, env overrides (`APP_*`)
 - [USE_CASES.md](USE_CASES.md) — capabilities
 - [OPERATOR.md](OPERATOR.md) — Ready, scale-down, upgrade
 - [BACKUP_RESTORE.md](BACKUP_RESTORE.md)

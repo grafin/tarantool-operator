@@ -38,14 +38,6 @@ categories:
       duplicate-block: {}
       cross-file-duplicate:
         exceptions:
-          - files: "operators/tqe/**"
-            reason: TQE product scaffold; TCS mirrors layout intentionally
-          - files: "operators/tcs/**"
-            reason: TCS product scaffold; mirrors TQE layout intentionally
-          - files: "cmd/tqe-manager/**"
-            reason: thin manager entrypoint mirrors TCS
-          - files: "cmd/tcs-manager/**"
-            reason: thin manager entrypoint mirrors TQE
           - files: "operators/tdb/controller/tdbrestore_controller.go"
             reason: ops controllers share import scaffold with tdbbackup
 
@@ -55,8 +47,6 @@ categories:
         settings:
           max_sites: 3
         exceptions:
-          - files: "**/grpc_sts.go"
-            reason: gRPC STS probes mirror product healthcheck contract
           - files: "**/instance_manager.go"
             reason: workload probes aligned with chart defaults
           - files: "**/workload/meta/meta.go"
@@ -79,10 +69,6 @@ categories:
         exceptions:
           - files: "**/restore_early.go"
             reason: no requeue is success when restore is off or scaffold waits for workloads
-          - files: "**/queue_controller.go"
-            reason: controller-runtime success paths (NotFound, delete done, invalid spec in status)
-          - files: "**/columnstore_controller.go"
-            reason: controller-runtime success paths (NotFound, delete done, invalid spec in status)
           - files: "**/pipeline/pipeline.go"
             reason: pipeline finished without requeue
           - files: "**/pipeline/pipeline_steps.go"
@@ -91,8 +77,6 @@ categories:
             reason: nil cluster/handle guards are valid no-op reconcile exits
           - files: "**/ttcluster_controller.go"
             reason: ManagedProduct filter skips clusters owned by other operators
-          - files: "operators/tqe/addons/grpc.go"
-            reason: empty GRPCPasswords is valid when password secret ref is unset
           - files: "operators/tt/adapt/vanilla.go"
             reason: vanilla Handle shell; product multi_cr adapt owns other construction sites
       never-assigned-field:

@@ -27,6 +27,6 @@ if ! helm template smoke ./charts/tarantooldb -n tdb-demo \
   fail "ce example must render configStorage.file"
 fi
 
-make generate vet test glint archlint charts-lint verify-crd verify-platform-labels verify-product-imports
+make generate vet test glint archlint charts-lint verify-crd
 
 echo "verify-release-gate: OK"

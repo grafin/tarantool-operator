@@ -5,7 +5,7 @@ import (
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
-// CollectProductDefaults returns product-wide knobs (TQE credential roles, TCS iproto/console, …).
+// CollectProductDefaults returns product-wide knobs (credential roles, iproto/console, …).
 func CollectProductDefaults(hooks sdktypes.ProductHooks) map[string]any {
 	if hooks == nil {
 		return nil

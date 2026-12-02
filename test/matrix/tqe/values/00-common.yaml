@@ -1,7 +1,0 @@
-# Shared defaults for TQE matrix cases.
-backup:
-  enabled: false
-restore:
-  enabled: false
-tls:
-  enabled: false

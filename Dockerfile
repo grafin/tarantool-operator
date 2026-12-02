@@ -1,11 +1,9 @@
-# Build Go lifecycle operators (TDB / TQE / TCS) on RedOS 8.0c.
+# Build Go lifecycle operators (TDB) on RedOS 8.0c.
 # Base images from CI images catalog (same pattern as kube-virt-ui):
 #   https://infra.pages.gitlab.corp.mail.ru/common/ci-images/
 #
 # Build targets:
 #   docker build -t tdb-operator:dev .
-#   docker build --build-arg ENTRYPOINT=/tqe-manager -t tqe-operator:dev .
-#   docker build --build-arg ENTRYPOINT=/tcs-manager -t tcs-operator:dev .
 ARG DOCKER_REGISTRY_EXTERNAL=stage-registry.infra.devmail.ru/external
 ARG GO_VERSION=1.26-redos8
 
@@ -17,10 +15,6 @@ RUN go mod download
 COPY . ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
   go build -trimpath -ldflags="-s -w" -o /out/manager ./cmd/manager && \
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags="-s -w" -o /out/tqe-manager ./cmd/tqe-manager && \
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags="-s -w" -o /out/tcs-manager ./cmd/tcs-manager && \
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
   go build -trimpath -ldflags="-s -w" -o /out/tdb-im ./cmd/instance-manager
 
@@ -46,8 +40,6 @@ RUN set -eux; \
   rm -rf /var/cache/yum
 
 COPY --from=builder /out/manager /manager
-COPY --from=builder /out/tqe-manager /tqe-manager
-COPY --from=builder /out/tcs-manager /tcs-manager
 COPY --from=builder /out/tdb-im /tdb-im
 RUN ln -sf "${ENTRYPOINT}" /run-manager
 

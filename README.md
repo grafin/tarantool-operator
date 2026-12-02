@@ -1,6 +1,6 @@
 # Tarantool data platform operators (Go / cntdb)
 
-Kubernetes lifecycle operators для коммерческих продуктов Tarantool: один общий SDK (`pkg/sdk`) и четыре продуктовые линейки.
+Kubernetes lifecycle operators для коммерческих продуктов Tarantool: один общий SDK (`pkg/sdk`) и продуктовые линейки.
 
 Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
 
@@ -16,7 +16,7 @@ Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
 | Rolling upgrade может убить primary | replicas first, optional switchover wait |
 | Backup/restore — отдельные CronJob и fingerprint в голове | `spec.backup` / `spec.restore` в CR, fingerprint в status |
 | «Почему не Ready?» — grep по подам | `status.phase`, `status.failure` с hint и fix |
-| Четыре продукта — четыре разных пайплайна с нуля | Общий SDK pipeline + тонкий product layer |
+| Каждый продукт — свой пайплайн с нуля | Общий SDK pipeline + тонкий product layer |
 
 Break-glass: annotate CR `…/reconciliationLoop=disabled` — reconcile pause без удаления кластера.
 
@@ -61,16 +61,14 @@ flowchart TB
 
 **Object model:** нет StatefulSet как source of truth — отдельные Pods со stable identity (`instance`, `role`, `shard`, `replica`). Подробнее: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Четыре продукта
+## Продукты
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager |
 |---------|---------|----------------|---------------|---------|
 | **TarantoolDB** | `TdbCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` / `manager-ce` / `manager-ee` |
 | **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
-| **Queue Enterprise (TQE)** | `TqeCluster` + group CRs | `tqe-operator` | `tarantool-queue` | `cmd/tqe-manager` |
-| **Column Store (TCS)** | `TcsCluster` + group CRs | `tcs-operator` | `tarantool-columnstore` | `cmd/tcs-manager` |
 
-TDB и plain — **один operator**, разные chart defaults. TQE и TCS — отдельные binary + CRD (разные API groups, можно ставить параллельно).
+TDB и plain — **один operator**, разные chart defaults.
 
 ### Topology по продуктам
 
@@ -82,31 +80,16 @@ flowchart TB
     S1 --- E1[etcd]
     R1 --- TCM[TCM optional]
   end
-
-  subgraph tqe["TQE"]
-    direction LR
-    R2[router] --- S2[storage + queues]
-    S2 --- E2[etcd]
-    R2 --- GRPC[gRPC prod/cons optional]
-  end
-
-  subgraph tcs["TCS"]
-    direction LR
-    S3[storage aggregators] --- E3[etcd]
-    S3 --- SCH[scheduler :9999]
-  end
 ```
 
 | Продукт | Платформа (SDK) | Продуктовые addons |
 |---------|-----------------|-------------------|
 | **TarantoolDB** | router + storage + etcd + TCM; vshard bootstrap/rebalance | spaces, external replication |
 | **Plain Tarantool** | то же, пустые `routerRoles`/`storageRoles`, prefix `/tnt` | — |
-| **TQE** | router + storage + etcd; vshard | `spec.queues[]`, gRPC Producer/Consumer STS |
-| **TCS** | storage + etcd, **без router**; manual failover | aggregator roles, scheduler Deployment |
 
 ## Reconcile pipeline
 
-Общий control loop для **TDB / TQE / TCS** — `pkg/sdk/pipeline`. Продуктовый controller (validate, finalizer, webhooks, status) строит `cluster.Handle` из CR и вызывает `pipeline.Reconciler.Reconcile`.
+Общий control loop для **TDB** — `pkg/sdk/pipeline`. Продуктовый controller (validate, finalizer, webhooks, status) строит `cluster.Handle` из CR и вызывает `pipeline.Reconciler.Reconcile`.
 
 ### Обёртка controller (до pipeline)
 
@@ -172,8 +155,6 @@ flowchart TB
 
   subgraph p5["⑤ product addons"]
     a1[TDB: spaces + extrepl]
-    a2[TQE: gRPC STS]
-    a3[TCS: scheduler Deployment]
   end
 
   p1 --> p2 --> p3 --> p4 --> p5
@@ -239,8 +220,7 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 
 | Продукт | bootstrap | publish roles |
 |---------|-----------|---------------|
-| TDB / plain / TQE | да (vshard) | hooks → CRUD/queues/… |
-| TCS | **нет** vshard | aggregator + etcd_stateboard |
+| TDB / plain | да (vshard) | hooks → CRUD/… |
 
 ### Фаза ④ — post-config
 
@@ -250,7 +230,7 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 |-----|------------|-------------------|
 | **config restart** | rolling restart router/storage | нет pending restart |
 | **upgrade** | replicas first, optional switchover wait | `DisableUpgrade` / image match |
-| **rebalance** | vshard rebalance Job | TCS; scale-down Forbid без Force |
+| **rebalance** | vshard rebalance Job | scale-down Forbid без Force |
 | **discover** | Job → `status.primaries` | Scheme nil (тесты) |
 | **backup** | reconcile CronJob `backup-box` | `spec.backup` off |
 
@@ -261,8 +241,6 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 | Продукт | Addons (`operators/*/addons`) |
 |---------|-------------------------------|
 | **TDB** | spaces Job, external replication status |
-| **TQE** | gRPC Producer/Consumer StatefulSets |
-| **TCS** | scheduler Deployment `:9999` |
 
 Addons идут **после** platform Ready gates — не блокируют создание etcd/storage.
 
@@ -277,7 +255,7 @@ cluster.Handle
 └── Product — opaque; SDK не type-assert (addons читают сами)
 ```
 
-Adapt: `operators/{tdb,tqe,tcs}/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/SDK_SPEC.md).
+Adapt: `operators/tdb/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/SDK_SPEC.md).
 
 ### Инварианты и блокировки Ready
 
@@ -392,78 +370,22 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-sa
   -n tnt-demo --create-namespace
 ```
 
-### Queue Enterprise (TQE)
-
-Очереди + optional gRPC:
-
-```yaml
-# my-tqe.yaml (фрагмент)
-queues:
-  - name: orders
-grpc:
-  producerReplicas: 1
-  consumerReplicas: 1
-```
-
-```bash
-docker build --build-arg ENTRYPOINT=/tqe-manager -t tqe-operator:dev .
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tqe-op ./charts/tqe-operator \
-  -n tqe-system --create-namespace
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-queue \
-  -n tqe-demo --create-namespace \
-  -f charts/tarantool-queue/examples/grpc.yaml
-
-kubectl --context "$KUBE_CONTEXT" -n tqe-demo wait --for=condition=Ready tqecluster/demo --timeout=15m
-```
-
-### Column Store (TCS)
-
-Storage-only + scheduler:
-
-```yaml
-# my-tcs.yaml (фрагмент)
-scheduler:
-  enabled: true
-  replicas: 1
-manualLeaders:
-  storage-0: storage-0-0
-```
-
-```bash
-docker build --build-arg ENTRYPOINT=/tcs-manager -t tcs-operator:dev .
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tcs-op ./charts/tcs-operator \
-  -n tcs-system --create-namespace
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-columnstore \
-  -n tcs-demo --create-namespace \
-  -f charts/tarantool-columnstore/examples/scheduler.yaml
-
-kubectl --context "$KUBE_CONTEXT" -n tcs-demo wait --for=condition=Ready tcscluster/demo --timeout=15m
-```
-
-Поставить **все четыре** в один kube: `./scripts/charts-kind-install.sh` или [COOKBOOK.md § Все приложения](docs/COOKBOOK.md#все-приложения).
-
 ## Типичные сценарии
 
 | Задача | Куда | Продукт |
 |--------|------|---------|
-| Поднять кластер из Spec | [USE_CASES §1](docs/USE_CASES.md#1-создание-кластера) | TDB, TQE, TCS |
+| Поднять кластер из Spec | [USE_CASES §1](docs/USE_CASES.md#1-создание-кластера) | TDB |
 | Config publish в etcd | [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
-| Bootstrap vshard | [§3](docs/USE_CASES.md#3-bootstrap-vshard) | TDB, TQE |
-| Scale / rebalance buckets | [§4](docs/USE_CASES.md#4-масштабирование-и-rebalance) | TDB, TQE |
+| Bootstrap vshard | [§3](docs/USE_CASES.md#3-bootstrap-vshard) | TDB |
+| Scale / rebalance buckets | [§4](docs/USE_CASES.md#4-масштабирование-и-rebalance) | TDB |
 | Rolling upgrade | [§5](docs/USE_CASES.md#5-rolling-upgrade) | все |
 | Backup CronJob → S3 | [ниже § Backup](#backup--s3) · [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | все |
 | Restore из S3 + restore-creds | [ниже § Restore](#restore-из-s3) | все |
 | PVC Lost / replace / pod bounce | [ниже § PVC](#pvc-retain-unusable-replace) · [§14](docs/USE_CASES.md#14-pvc-lifecycle) | все |
 | TLS (BYO Secret / managed) | [ниже § TLS](#tls) · [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
 | Credentials / S3 secrets | [ниже § Credentials](#credentials) · [§8](docs/USE_CASES.md#8-credentials) | все |
-| Очереди + gRPC | [§18](docs/USE_CASES.md#18-queue-enterprise-tqe) | TQE |
-| Scheduler + manual leaders | [§19](docs/USE_CASES.md#19-column-store-tcs) | TCS |
 | Plain без CRUD roles | [§17](docs/USE_CASES.md#17-plain-tarantool-tarantool-sample) | plain |
-| On-call: не Ready | [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | TDB + TQE/TCS |
+| On-call: не Ready | [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | TDB |
 
 ## Операционные сценарии
 
@@ -528,7 +450,7 @@ kubectl -n tdb-demo get cronjob -l app.kubernetes.io/instance=demo | grep backup
 kubectl -n tdb-demo logs job/demo-backup-box-<run>   # orchestrator
 ```
 
-Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`. TQE/TCS — тот же SDK, поля `backup` в cluster chart.
+Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 
 ### Restore из S3
 
@@ -654,8 +576,6 @@ credentials:
       roles: [super]
 ```
 
-**TQE gRPC** producer/consumer — pre-create Secrets; warehouse users в product hooks (`grpcUserSecrets` в chart для chart-managed gRPC creds).
-
 **S3 для backup/restore** — отдельный Secret (`s3SecretRef` / `s3SecretName` в chart), keys: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RCLONE_S3_ENDPOINT`, …
 
 **После restore** пароли в box ≠ Secrets в kube до успеха `restore-creds` — не паниковать при первом `auth failed`, смотреть Job выше.
@@ -672,15 +592,15 @@ Flag: `--reconcile-mode` / chart `reconcileMode`.
 
 | Doc | Topic |
 |-----|--------|
-| [docs/README.md](docs/README.md) | **Навигация**: все 4 приложения |
+| [docs/README.md](docs/README.md) | **Навигация** |
 | [docs/COOKBOOK.md](docs/COOKBOOK.md) | **Установка** в kube (kubeconfig, helm, образы) |
 | [charts/README.md](charts/README.md) | Standalone Helm charts |
-| [docs/USE_CASES.md](docs/USE_CASES.md) | Capabilities: TDB + TQE/TCS |
+| [docs/USE_CASES.md](docs/USE_CASES.md) | Capabilities: TDB |
 | [docs/OPERATOR.md](docs/OPERATOR.md) | Runbook (TDB) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Контракт, SDK, все продукты |
 | [docs/SDK_SPEC.md](docs/SDK_SPEC.md) | Handle model, pipeline |
 | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | `spec.backup` / `spec.restore`, S3 |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | On-call: TDB + TQE/TCS |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | On-call: TDB |
 | [QUALITY.md](QUALITY.md) | Verification contour |
 | [test/e2e/README.md](test/e2e/README.md) | Fake + kind e2e |
 

@@ -664,3 +664,19 @@ Use @superpowers:requesting-code-review on the whole branch. Pay attention to: l
 - Task 3 turns on the recovery gates for the multi-CR path for the first time. Treat a new failing test in `operators/tt` as information.
 - Task 9 Step 3 depends on how the official image installs rocks. Resolve this before Task 10.
 - The license and the right to publish are decisions outside the code. They block the first public push, not development.
+
+---
+
+## Amendments found during execution
+
+Collected from the reviews of Tasks 1 to 5. Each item names the task that should absorb it.
+
+- Task 8: also rename the directory `operators/tdb` and the chart paths `charts/tdb-operator` and `charts/tarantooldb`. The rename step covers Go identifiers and CRD kinds only.
+- Before Task 8: decide the new default application name. `AppNameVal` in `pkg/sdk/platform/scheme.go`, `DefaultEtcdPrefix` in `pkg/sdk/config/render.go`, `DefaultImage` in `pkg/sdk/workload/reconcile.go`, and the chart and image names still carry `tarantooldb`. `verify-open` cannot reach zero until this is decided.
+- Task 6: fix `test/matrix/harness/setup.go:344`. `skipChartCRDs :=` is declared at line 238 and again at 344 in the same function, so `go vet -tags matrix ./test/matrix/...` fails. The defect exists in the source tree too. Change the second `:=` to `=` or drop the duplicate, then confirm the matrix packages compile.
+- Task 6: `productID` in `operators/tt/controller/merge_wiring.go` now loops over a one-element slice and falls back to the same annotation. Replace the body with a direct `strings.TrimSpace(cluster.Annotations[annProductTDB])` while the product wiring is being simplified. Also remove the blank line that detaches the `ManagedProduct` doc comment in `wiring.go`.
+- Task 6, optional: add a `go-arch-lint` rule that `pkg/sdk` imports no product package. The deleted `verify-product-imports.sh` did not enforce it, and nothing in the repo enforces it today.
+- Task 8: `charts-pack-base-operator` now copies nowhere. The folding of the library subcharts removes it.
+- Task 11: reword the leftover TQE and TCS flavored examples in `README.md:48`, `pkg/sdk/ARCHITECTURE.md:33`, `pkg/sdk/pipeline/pipeline.go:29` and `pkg/sdk/pipeline/README.md:13` ("gRPC, scheduler"). Also fix the references to files that do not exist: `docs/STAND.md`, `docs/SDK_SPEC.md`, `docs/TROUBLESHOOTING.md`.
+- Task 11: `mutatePath` equals `validatePath` in `charts/tdb-operator/values.yaml`. This is inherited. Add a note if a mutating webhook is ever registered.
+- Task 12: the `verify-open` patterns are case-sensitive and `\b` does not split at underscores. Add `-i` and tighten the word boundaries after TCM is removed.

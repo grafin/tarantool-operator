@@ -14,7 +14,7 @@ type ManagerBin struct {
 	Pkg string
 }
 
-// Product describes one matrix product (tdb / tnt / tqe / tcs).
+// Product describes one matrix product (tdb / tnt).
 type Product struct {
 	Name                   string
 	NSPrefix               string
@@ -152,96 +152,6 @@ func ProductTNT() Product {
 		p.AppTag = v
 	}
 	return p
-}
-
-func ProductTQE() Product {
-	operatorRepo := envOr("TQE_OPERATOR_REPO", prefix+"/tqe-operator-0.1.0-redos8")
-	operatorTag := envOr("TQE_OPERATOR_TAG", "v0.1.0")
-	operatorImage := envOr("TQE_OPERATOR_IMAGE", img(registry, operatorRepo, operatorTag))
-
-	// Latest EE queue app lives under CDC registry (message-queue-ee), not tarantool/tqe/message-queue.
-	appImageRepository := envOr("TQE_APP_IMAGE_REPOSITORY", appRegistry+"/tarantool/cdc/v9/tarantool-cdc/message-queue-ee")
-	appTag := envOr("TQE_APP_TAG", "v3.6.0-matrix")
-
-	domain, roleLabel, pvcReplace, restoreFP := platformProductFields()
-	return Product{
-		Name:            "tqe",
-		NSPrefix:        "tqe-mx",
-		ClusterChart:    "charts/tarantool-queue",
-		OperatorChart:   "charts/tqe-operator",
-		OperatorNS:      envOr("TQE_OP_NS", "tqe-system"),
-		OperatorRelease: envOr("TQE_OP_RELEASE", "tqe-op"),
-		ManagerBins: []ManagerBin{
-			{Out: "tqe-manager", Pkg: "./cmd/tqe-manager"},
-			{Out: "tdb-im", Pkg: "./cmd/instance-manager"},
-		},
-		Entrypoint:           "/tqe-manager",
-		CRKind:               "tqecluster",
-		RestoreCRKind:        "tqerestore",
-		RoleLabel:            roleLabel,
-		AnnotationDomain:     domain,
-		PVCReplaceAnn:        pvcReplace,
-		RestoreFPAnn:         restoreFP,
-		ValuesDir:            "test/matrix/tqe/values",
-		BaseTmpl:             "base-cluster.yaml.tmpl",
-		AppImageRepo:         appImageRepository,
-		AppTag:               appTag,
-		OperatorImage:        operatorImage,
-		WebhookEnabled:       false,
-		WebhookValidate:      "tqe-operator-validate",
-		WebhookMutate:        "tqe-operator-mutate",
-		SecretNamespacesRBAC: false,
-		TTPath:               "/message-queue-ee/tt",
-		JobsImage:            jobsImage,
-		EtcdRepo:             etcdRepo,
-		EtcdTag:              etcdTag,
-	}
-}
-
-func ProductTCS() Product {
-	operatorRepo := envOr("TCS_OPERATOR_REPO", prefix+"/tcs-operator-0.1.0-redos8")
-	operatorTag := envOr("TCS_OPERATOR_TAG", "v0.1.0")
-	operatorImage := envOr("TCS_OPERATOR_IMAGE", img(registry, operatorRepo, operatorTag))
-
-	appImageRepository := envOr("TCS_APP_IMAGE_REPOSITORY", appRegistry+"/tarantool/tcs/tcs/tarantool_column_store")
-	// 1.3.1-matrix: default on amd64; override TCS_APP_TAG=0.32.0-matrix for qemu/arm64 smoke.
-	appTag := envOr("TCS_APP_TAG", "1.3.1-matrix")
-
-	domain, roleLabel, pvcReplace, restoreFP := platformProductFields()
-	return Product{
-		Name:            "tcs",
-		NSPrefix:        "tcs-mx",
-		ClusterChart:    "charts/tarantool-columnstore",
-		OperatorChart:   "charts/tcs-operator",
-		OperatorNS:      envOr("TCS_OP_NS", "tcs-system"),
-		OperatorRelease: envOr("TCS_OP_RELEASE", "tcs-op"),
-		ManagerBins: []ManagerBin{
-			{Out: "tcs-manager", Pkg: "./cmd/tcs-manager"},
-			{Out: "tdb-im", Pkg: "./cmd/instance-manager"},
-		},
-		Entrypoint:             "/tcs-manager",
-		CRKind:                 "tcscluster",
-		RestoreCRKind:          "tcsrestore",
-		RoleLabel:              roleLabel,
-		AnnotationDomain:       domain,
-		PVCReplaceAnn:          pvcReplace,
-		RestoreFPAnn:           restoreFP,
-		ValuesDir:              "test/matrix/tcs/values",
-		BaseTmpl:               "base-cluster.yaml.tmpl",
-		AppImageRepo:           appImageRepository,
-		AppTag:                 appTag,
-		OperatorImage:          operatorImage,
-		WebhookEnabled:         false,
-		WebhookValidate:        "tcs-operator-validate",
-		WebhookMutate:          "tcs-operator-mutate",
-		SecretNamespacesRBAC:   false,
-		TTPath:                 "/sdk/tt",
-		TLSSpecJSONPath:        `{.spec.tls.enabled}`,
-		OperatorDeploySelector: "app.kubernetes.io/name=tcs-operator",
-		JobsImage:              jobsImage,
-		EtcdRepo:               etcdRepo,
-		EtcdTag:                etcdTag,
-	}
 }
 
 // HelmAnnotSet returns a helm --set fragment for an annotation key under AnnotationDomain.

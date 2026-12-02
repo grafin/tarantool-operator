@@ -4,7 +4,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// StorageTopology is shard×replica counts for a storage-like group CR (vshard storages / TCS aggregator).
+// StorageTopology is shard×replica counts for a storage-like group CR (for example vshard storages).
 type StorageTopology struct {
 	Replicasets int32 `json:"replicasets"`
 	Replicas    int32 `json:"replicas"`

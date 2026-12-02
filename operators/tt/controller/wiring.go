@@ -37,7 +37,7 @@ type ReplicasetWiring struct {
 	Build func(ctx context.Context, c client.Client, cluster *ttv2alpha1.TtCluster, rs *ttv2alpha1.TtReplicaset) (*sdkcluster.Handle, string, workload.ReplicasetPersistence, error)
 }
 
-// ManagedProduct limits reconciliation to clusters of this product (tdb/tqe/tcs).
+// ManagedProduct limits reconciliation to clusters of this product (tdb).
 // TDB operator also manages clusters with no product annotation (plain TDB/TNT).
 
 func clusterManagedBy(cluster *ttv2alpha1.TtCluster, managedProduct string) bool {

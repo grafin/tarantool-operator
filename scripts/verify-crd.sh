@@ -12,15 +12,6 @@ MULTI_CRDS=(
   config/crd/bases/tarantool.example.org_tdbrouters.yaml
   config/crd/bases/tarantool.example.org_tdbbackups.yaml
   config/crd/bases/tarantool.example.org_tdbrestores.yaml
-  config/crd/bases/queue.dataplatform.vk.team_tqeclusters.yaml
-  config/crd/bases/queue.dataplatform.vk.team_tqestorages.yaml
-  config/crd/bases/queue.dataplatform.vk.team_tqerouters.yaml
-  config/crd/bases/queue.dataplatform.vk.team_tqebackups.yaml
-  config/crd/bases/queue.dataplatform.vk.team_tqerestores.yaml
-  config/crd/bases/columnstore.dataplatform.vk.team_tcsclusters.yaml
-  config/crd/bases/columnstore.dataplatform.vk.team_tcsaggregators.yaml
-  config/crd/bases/columnstore.dataplatform.vk.team_tcsbackups.yaml
-  config/crd/bases/columnstore.dataplatform.vk.team_tcsrestores.yaml
 )
 EXT_DEFAULT="${EXTERNAL_CRD:-${STARS_CRD:-}}"
 

@@ -1,8 +1,0 @@
-# Thin wrap so operator pods keep running (upstream app images often CMD=bash
-# or product-specific --config). Same pattern as TDB for_deploy image:
-#   CMD sh -c "tarantool ${TT_RUN_OPTIONS}"
-ARG SRC=registry-gitlab.corp.mail.ru/tarantool/cdc/v9/tarantool-cdc/message-queue-ee:v3.6.0
-FROM ${SRC}
-ENV PATH="/message-queue-ee:${PATH}"
-WORKDIR /message-queue-ee
-CMD ["sh", "-c", "tarantool ${TT_RUN_OPTIONS}"]
