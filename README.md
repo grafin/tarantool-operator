@@ -491,8 +491,8 @@ Pipeline **блокируется** пока restore не завершён ил�
 
 | Ситуация | Поведение | Действие |
 |----------|-----------|----------|
-| Удалили CR | `pvcRetention: retain` (default) — PVC остаются | re-attach вручную или новый CR |
-| Полный cleanup | `pvcRetention: delete` | PVC удаляются с CR |
+| Удалили CR | `pvcRetention: retain` (default) — PVC `data-<pod>` и `wal-<pod>` остаются без ownerRefs. Новый кластер с тем же именем и той же топологией использует их | ручной cleanup оставшихся PVC: `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<имя>` |
+| Полный cleanup | `pvcRetention: delete` | PVC удаляются вместе с CR |
 | PVC `Lost` / битый том | `UnusablePVC` в status, **Ready=False** | не recreate вслепую |
 | Нужен **пустой** том на реплике | annotate `pvc-replace` | restore из backup или осознанная потеря данных |
 | Pod Failed/NodeLost, том OK | pod bounce (auto) | оператор удалит pod → kube пересоздаст |

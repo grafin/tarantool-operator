@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -39,7 +38,14 @@ func EnsureFinalizer(ctx context.Context, c client.Client, obj client.Object, fi
 	return nil
 }
 
-// ApplyPVCRetentionOnDelete strips ownerRefs from PVCs when policy is Retain.
+// ApplyPVCRetentionOnDelete strips all ownerRefs from the cluster's PVCs when
+// policy is Retain. Policy Delete leaves them so GC removes the volumes.
+//
+// The PVCs are matched by namespace and the app and instance labels, not by
+// controller. In the multi-CR layout the PVC controller is the TtReplicaset,
+// so a check against the cluster object would match nothing and lose the
+// data. The labels scope the list to one cluster. Single-CR PVCs are matched
+// the same way.
 func ApplyPVCRetentionOnDelete(ctx context.Context, c client.Client, owner client.Object, policy string, labels RetentionLabels) error {
 	if policy == "" {
 		policy = PVCRetentionRetain
@@ -63,7 +69,7 @@ func ApplyPVCRetentionOnDelete(ctx context.Context, c client.Client, owner clien
 	}
 	for i := range pvcs.Items {
 		pvc := &pvcs.Items[i]
-		if !metav1.IsControlledBy(pvc, owner) {
+		if len(pvc.OwnerReferences) == 0 {
 			continue
 		}
 		base := pvc.DeepCopy()

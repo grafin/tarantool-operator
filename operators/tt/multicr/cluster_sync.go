@@ -14,6 +14,8 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
+	sdktypes "tarantool-operator/pkg/sdk/types"
+	"tarantool-operator/pkg/sdk/workload"
 )
 
 // MapTtClusterToProduct enqueues the product cluster with the same name/namespace as TtCluster.
@@ -30,8 +32,27 @@ func MapTtClusterToProduct(_ context.Context, obj client.Object) []reconcile.Req
 
 // ReconcileFinalizer adds or removes finalizer. proceed=false when the object was patched and reconcile should stop.
 func ReconcileFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string) (bool, error) {
+	return ReconcileFinalizerWith(ctx, c, obj, finalizer, nil)
+}
+
+// ReconcileFinalizerWith is ReconcileFinalizer with a cleanup step. onDelete
+// runs while the object is being deleted and still holds the finalizer. When it
+// fails, the finalizer stays and the error is returned, so the next reconcile
+// retries. A nil onDelete is skipped.
+func ReconcileFinalizerWith(
+	ctx context.Context,
+	c client.Client,
+	obj client.Object,
+	finalizer string,
+	onDelete func(context.Context) error,
+) (bool, error) {
 	if obj.GetDeletionTimestamp() != nil && !obj.GetDeletionTimestamp().IsZero() {
 		if controllerutil.ContainsFinalizer(obj, finalizer) {
+			if onDelete != nil {
+				if err := onDelete(ctx); err != nil {
+					return false, err
+				}
+			}
 			controllerutil.RemoveFinalizer(obj, finalizer)
 			if err := c.Update(ctx, obj); err != nil {
 				return false, err
@@ -47,6 +68,22 @@ func ReconcileFinalizer(ctx context.Context, c client.Client, obj client.Object,
 		return false, nil
 	}
 	return true, nil
+}
+
+// ApplyPVCRetention applies the PVC retention policy of a product cluster that
+// is being deleted. The policy comes from the pvc-retention annotation on obj
+// and defaults to Retain. The PVCs carry the instance label of the TtCluster,
+// which has the name of obj. The product operator calls this from its delete
+// hook, because the SDK cannot take product types.
+func ApplyPVCRetention(ctx context.Context, c client.Client, obj client.Object, ls sdktypes.LabelScheme) error {
+	var plat sdktypes.PlatformSpec
+	sdktypes.ApplyLifecycleAnnotations(&plat, obj.GetAnnotations())
+	return workload.ApplyPVCRetentionOnDelete(ctx, c, obj, plat.PVCRetention, workload.RetentionLabels{
+		AppNameKey:  ls.AppNameKey,
+		AppNameVal:  ls.AppNameVal,
+		InstanceKey: ls.InstanceKey,
+		Instance:    obj.GetName(),
+	})
 }
 
 // TtStatusFields is the platform status mirrored into product cluster CRs.

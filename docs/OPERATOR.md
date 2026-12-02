@@ -64,8 +64,10 @@ Annotation override: `allow-scale-down=true` (same effect as Force for the gate)
 
 | `spec.pvcRetention` | Behavior |
 |---------------------|----------|
-| `retain` (default) | Strip ownerRefs so PVCs survive |
-| `delete` | Allow GC with the cluster |
+| `retain` (default) | Before the TdbCluster finalizer is removed, strip all ownerRefs from the cluster PVCs (`data-<pod>`, `wal-<pod>`). They survive and a new cluster with the same name and topology reuses them |
+| `delete` | Keep ownerRefs. GC deletes the PVCs with the cluster |
+
+The policy is read from the `tarantool.example.org/pvc-retention` annotation on the TdbCluster. If PVC retention fails, the finalizer stays and the next reconcile retries. To remove retained PVCs by hand, run `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<name>`.
 
 ## Rolling upgrade / switchover
 

@@ -54,7 +54,8 @@ func (r *TdbClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, err
 	}
 
-	if proceed, err := multicr.ReconcileFinalizer(ctx, r.Client, &tdb, tdbClusterFinalizer); err != nil || !proceed {
+	retain := func(ctx context.Context) error { return r.applyPVCRetention(ctx, &tdb) }
+	if proceed, err := multicr.ReconcileFinalizerWith(ctx, r.Client, &tdb, tdbClusterFinalizer, retain); err != nil || !proceed {
 		return ctrl.Result{}, err
 	}
 
@@ -76,6 +77,11 @@ func (r *TdbClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		return ctrl.Result{}, err
 	}
 	return ctrl.Result{}, nil
+}
+
+// applyPVCRetention runs before the finalizer is removed.
+func (r *TdbClusterReconciler) applyPVCRetention(ctx context.Context, tdb *tdbv1alpha1.TdbCluster) error {
+	return multicr.ApplyPVCRetention(ctx, r.Client, tdb, tdbadapt.LabelScheme())
 }
 
 func (r *TdbClusterReconciler) ensureTtCluster(ctx context.Context, tdb *tdbv1alpha1.TdbCluster) error {

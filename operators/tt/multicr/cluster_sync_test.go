@@ -126,3 +126,42 @@ func TestGetTtCluster(t *testing.T) {
 		t.Fatalf("found: got=%v err=%v", got, err)
 	}
 }
+
+func TestReconcileFinalizerWith_CleanupRunsBeforeRemoval(t *testing.T) {
+	ctx := context.Background()
+	const fin = "test.example/finalizer"
+	now := metav1.Now()
+	newObj := func() *ttv2alpha1.TtCluster {
+		return &ttv2alpha1.TtCluster{ObjectMeta: metav1.ObjectMeta{
+			Name: "c1", Namespace: "ns1", Finalizers: []string{fin}, DeletionTimestamp: &now,
+		}}
+	}
+
+	obj := newObj()
+	c := fake.NewClientBuilder().WithScheme(testScheme(t)).WithObjects(obj).Build()
+	ran := false
+	proceed, err := ReconcileFinalizerWith(ctx, c, obj, fin, func(context.Context) error {
+		ran = controllerutil.ContainsFinalizer(obj, fin)
+		return nil
+	})
+	if err != nil || proceed || !ran {
+		t.Fatalf("proceed=%v err=%v ranWithFinalizer=%v", proceed, err, ran)
+	}
+	if controllerutil.ContainsFinalizer(obj, fin) {
+		t.Fatal("finalizer should be removed after cleanup")
+	}
+
+	obj = newObj()
+	c = fake.NewClientBuilder().WithScheme(testScheme(t)).WithObjects(obj).Build()
+	_, err = ReconcileFinalizerWith(ctx, c, obj, fin, func(context.Context) error { return context.DeadlineExceeded })
+	if err == nil {
+		t.Fatal("cleanup error must be returned")
+	}
+	var live ttv2alpha1.TtCluster
+	if err := c.Get(ctx, client.ObjectKeyFromObject(obj), &live); err != nil {
+		t.Fatal(err)
+	}
+	if !controllerutil.ContainsFinalizer(&live, fin) {
+		t.Fatal("finalizer must stay when cleanup fails")
+	}
+}

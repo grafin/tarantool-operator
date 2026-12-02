@@ -429,8 +429,8 @@ annotations:
 
 | Проблема | Решение |
 |----------|---------|
-| Удалили CR — пропали данные | `pvcRetention=retain` (default): strip ownerRefs |
-| Нужен полный cleanup | `pvcRetention=delete` |
+| Удалили CR — пропали данные | `pvcRetention=retain` (default): перед удалением кластера оператор снимает ownerRefs с PVC `data-<pod>` и `wal-<pod>`. Новый кластер с тем же именем и топологией использует их |
+| Нужен полный cleanup | `pvcRetention=delete`: PVC удаляются вместе с кластером. Оставшиеся PVC удаляются вручную: `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<имя>` |
 | Lost / битый том | annotate unusable; **не** recreate вслепую; `UnusablePVC` блокирует Ready |
 
 **Values** (все cluster charts):

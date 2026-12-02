@@ -248,6 +248,9 @@ podRecovery:
   mode: OnFailure
 
 # --- Cluster lifecycle policies ----------------------------------------------
+# retain (default): PVCs data-<pod> and wal-<pod> survive cluster deletion without owner.
+# delete: PVCs are removed with the cluster.
+# Remove retained PVCs: kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<name>
 pvcRetention: retain                  # retain|delete
 scaleDownPolicy: Forbid               # Forbid|Force
 primaryUpdateMethod: restart          # restart|switchover
