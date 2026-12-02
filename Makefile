@@ -15,7 +15,7 @@ FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2
 
-.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind e2e-matrix e2e-matrix-one verify-crd verify-platform-labels verify-product-imports cover charts-sync-crd charts-apply-crd charts-pack-base-operator charts-deps charts-lint charts-lint-ci cookbook-verify stand-test release-gate release-gate-ce-smoke
+.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind e2e-matrix e2e-matrix-one verify-crd verify-platform-labels verify-product-imports verify-open cover charts-sync-crd charts-apply-crd charts-pack-base-operator charts-deps charts-lint charts-lint-ci cookbook-verify stand-test release-gate release-gate-ce-smoke
 
 tidy:
 	go mod tidy
@@ -156,6 +156,10 @@ verify-platform-labels:
 
 verify-product-imports:
 	bash ./scripts/verify-product-imports.sh
+
+verify-open:
+	bash ./scripts/verify-open.sh
+	GOPRIVATE= GOFLAGS=-mod=readonly go build ./...
 
 release-gate:
 	bash ./scripts/verify-release-gate.sh
