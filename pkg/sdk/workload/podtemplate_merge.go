@@ -5,25 +5,22 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
+	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
 )
 
 // MergePodTemplateSpec applies a Kubernetes strategic merge patch (RFC §2 podTemplate).
 func MergePodTemplateSpec(base, overlay corev1.PodTemplateSpec) (corev1.PodTemplateSpec, error) {
-	if overlay.ObjectMeta.Labels == nil && overlay.ObjectMeta.Annotations == nil &&
-		overlay.Spec.Containers == nil && overlay.Spec.InitContainers == nil &&
-		overlay.Spec.Volumes == nil &&
-		overlay.Spec.Affinity == nil && overlay.Spec.NodeSelector == nil &&
-		overlay.Spec.Tolerations == nil && overlay.Spec.SecurityContext == nil {
+	if apiequality.Semantic.DeepEqual(overlay, corev1.PodTemplateSpec{}) {
 		return base, nil
 	}
 	baseBytes, err := json.Marshal(base)
 	if err != nil {
 		return base, fmt.Errorf("marshal base pod template: %w", err)
 	}
-	overlayBytes, err := json.Marshal(overlay)
+	overlayBytes, err := overlayPatch(overlay)
 	if err != nil {
-		return base, fmt.Errorf("marshal overlay pod template: %w", err)
+		return base, err
 	}
 	merged, err := strategicpatch.StrategicMergePatch(baseBytes, overlayBytes, corev1.PodTemplateSpec{})
 	if err != nil {
@@ -32,6 +29,31 @@ func MergePodTemplateSpec(base, overlay corev1.PodTemplateSpec) (corev1.PodTempl
 	var out corev1.PodTemplateSpec
 	if err := json.Unmarshal(merged, &out); err != nil {
 		return base, fmt.Errorf("unmarshal merged pod template: %w", err)
+	}
+	return out, nil
+}
+
+// overlayPatch marshals the overlay for the strategic merge. PodSpec.Containers
+// has no omitempty, so an overlay without containers would marshal as
+// "containers": null, and the merge would delete the base containers.
+func overlayPatch(overlay corev1.PodTemplateSpec) ([]byte, error) {
+	raw, err := json.Marshal(overlay)
+	if err != nil {
+		return nil, fmt.Errorf("marshal overlay pod template: %w", err)
+	}
+	if len(overlay.Spec.Containers) > 0 {
+		return raw, nil
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, fmt.Errorf("decode overlay pod template: %w", err)
+	}
+	if spec, ok := doc["spec"].(map[string]any); ok {
+		delete(spec, "containers")
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return nil, fmt.Errorf("encode overlay pod template: %w", err)
 	}
 	return out, nil
 }

@@ -705,9 +705,9 @@ The sweep compared what the docs promise with what the binary wires. These are r
 
 Fix first, because they change what a user can do or lose:
 
-- Gap H, overlay breaks reconcile: `MergePodTemplateSpec` (`pkg/sdk/workload/podtemplate_merge.go`) marshals `containers` as `null` when the overlay has none. The strategic merge then deletes the base containers and the reconcile fails with `no containers`. Any `podTemplate` that sets only nodeSelector, tolerations, volumes, initContainers or metadata fails every reconcile. The emptiness check at the top also ignores `ServiceAccountName` and `PriorityClassName`, so an overlay with only those is silently dropped. Fix the merge to keep the base containers when the overlay has none. This must land before Gap E.
-- Gap I, foreign pod deletion: `lookupAppPod` (`pkg/sdk/workload/recreate.go`) fetches a pod by name only. A pod named like one of ours but owned by someone else gets deleted and replaced. Check owner and labels before deleting.
-- Gap J, recreate noise: when a stale pod has a deletion timestamp, the slow path deletes it again and then fails with `AlreadyExists` on the create in the same reconcile. Skip terminating pods in `ensureReplicasetPod` and requeue. The recreate tests assert a delete plus a new pod in one pass. Update them to two passes when this lands.
+- Gap H (fixed), overlay breaks reconcile: `MergePodTemplateSpec` (`pkg/sdk/workload/podtemplate_merge.go`) marshals `containers` as `null` when the overlay has none. The strategic merge then deletes the base containers and the reconcile fails with `no containers`. Any `podTemplate` that sets only nodeSelector, tolerations, volumes, initContainers or metadata fails every reconcile. The emptiness check at the top also ignores `ServiceAccountName` and `PriorityClassName`, so an overlay with only those is silently dropped. Fix the merge to keep the base containers when the overlay has none. This must land before Gap E.
+- Gap I (fixed), foreign pod deletion: `lookupAppPod` (`pkg/sdk/workload/recreate.go`) fetches a pod by name only. A pod named like one of ours but owned by someone else gets deleted and replaced. Check owner and labels before deleting.
+- Gap J (fixed), recreate noise: when a stale pod has a deletion timestamp, the slow path deletes it again and then fails with `AlreadyExists` on the create in the same reconcile. Skip terminating pods in `ensureReplicasetPod` and requeue. The recreate tests assert a delete plus a new pod in one pass. Update them to two passes when this lands.
 
 Then, in order of impact:
 

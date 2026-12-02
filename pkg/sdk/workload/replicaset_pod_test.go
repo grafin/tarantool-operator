@@ -887,6 +887,10 @@ func TestReconcileReplicaset_RecreateReasons(t *testing.T) {
 			if f.r.IsWorkloadsIncomplete() {
 				t.Fatal("workloads incomplete without budget pressure")
 			}
+			if f.hasObject(&corev1.Pod{}, "rs-a-0") {
+				t.Fatal("the replacement must wait for the next pass, the old name is still taken")
+			}
+			f.mustReconcile()
 			tc.verify(t, f.pod("rs-a-0"))
 		})
 	}
@@ -921,7 +925,9 @@ func TestReconcileReplicaset_RecreateDeleteBudget(t *testing.T) {
 			if got := f.r.IsWorkloadsIncomplete(); got != tc.incomplete {
 				t.Fatalf("IsWorkloadsIncomplete = %v, want %v", got, tc.incomplete)
 			}
-			// Replicas roll before the primary, so rs-a-1 goes first.
+			// Replicas roll before the primary, so rs-a-1 goes first. The deleted
+			// pod comes back on the next pass, because its name is taken until then.
+			f.mustReconcile()
 			rsRequireQty(t, rsAppContainer(t, f.pod("rs-a-1")).Resources.Requests[corev1.ResourceCPU], "2")
 			if tc.budget == 1 {
 				if got := rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests; len(got) != 0 {
@@ -937,6 +943,8 @@ func TestReconcileReplicaset_RecreateDeleteBudget(t *testing.T) {
 				if f.r.IsWorkloadsIncomplete() {
 					t.Fatal("second pass should finish the roll")
 				}
+				// The deleted primary comes back on the third pass.
+				f.mustReconcile()
 				rsRequireQty(t, rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests[corev1.ResourceCPU], "2")
 			}
 		})
@@ -1238,6 +1246,86 @@ func TestReconcileReplicaset_StorageScaleDownGate(t *testing.T) {
 			}
 			if !f.hasObject(&corev1.Pod{}, "rs-a-0") {
 				t.Fatal("wanted pod rs-a-0 missing")
+			}
+		})
+	}
+}
+
+func TestReconcileReplicaset_PlacementOnlyOverlayKeepsContainers(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.rw.Overlay = &corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+		NodeSelector: map[string]string{"disk": "ssd"},
+	}}
+	f.mustReconcile()
+	pod := f.pod("rs-a-0")
+	if rsAppContainer(t, pod) == nil {
+		t.Fatal("app container missing")
+	}
+	if pod.Spec.NodeSelector["disk"] != "ssd" {
+		t.Fatalf("nodeSelector = %v", pod.Spec.NodeSelector)
+	}
+}
+
+func TestReconcileReplicaset_TerminatingStalePodWaits(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.mustReconcile()
+	pod := f.pod("rs-a-0")
+	pod.Finalizers = []string{"test/hold"}
+	if err := f.c.Update(context.Background(), pod); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.c.Delete(context.Background(), f.pod("rs-a-0")); err != nil {
+		t.Fatal(err)
+	}
+	// The spec changes while the old pod is still terminating.
+	f.h.Plat.Storage.Resources.Requests = corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}
+	f.resetCalls()
+	f.mustReconcile()
+
+	if n := f.writes(); n != 0 {
+		t.Fatalf("writes = %d, want 0 while the stale pod terminates: %+v", n, f.calls)
+	}
+}
+
+func TestReconcileReplicaset_ForeignPodNotAdopted(t *testing.T) {
+	t.Parallel()
+	other := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "someone-else", UID: types.UID("uid-other")}}
+	yes := true
+	cases := []struct {
+		name   string
+		labels map[string]string
+	}{
+		{name: "no labels"},
+		{name: "same labels", labels: map[string]string{
+			meta.AppNameKey:  meta.AppNameVal,
+			meta.InstanceKey: "demo",
+			LabelRole:        RoleStorage,
+			LabelShard:       rsName,
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			foreign := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+				Name: "rs-a-0", Namespace: rsNamespace, Labels: tc.labels,
+				OwnerReferences: []metav1.OwnerReference{{
+					APIVersion: "v1", Kind: "ConfigMap", Name: other.Name, UID: other.UID, Controller: &yes,
+				}},
+			}}
+			f := newRSFixture(t, testHandle(), RoleStorage, 1, foreign)
+			if err := f.reconcile(); err == nil {
+				t.Fatal("want an error for a pod name owned by someone else")
+			}
+			if n := f.count("delete", "Pod"); n != 0 {
+				t.Fatalf("pod deletes = %d, want 0", n)
+			}
+			if n := f.count("create", "Pod"); n != 0 {
+				t.Fatalf("pod creates = %d, want 0", n)
+			}
+			if !f.hasObject(&corev1.Pod{}, "rs-a-0") {
+				t.Fatal("foreign pod was removed")
 			}
 		})
 	}

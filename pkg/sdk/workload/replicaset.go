@@ -242,6 +242,27 @@ func (r *Reconciler) ensureReplicasetPod(
 	if role == RoleRouter {
 		wantRes = routerResources(rw.Cluster)
 	}
+	if cached == nil {
+		// A pod with our name can exist without our labels. Find it before
+		// anything is created or deleted under that name.
+		got := &corev1.Pod{}
+		err := r.Client.Get(ctx, types.NamespacedName{Namespace: rw.Cluster.Namespace(), Name: podName}, got)
+		switch {
+		case err == nil:
+			cached = got
+		case !apierrors.IsNotFound(err):
+			return err
+		}
+	}
+	if cached != nil {
+		if !metav1.IsControlledBy(cached, rw.Owner) {
+			return fmt.Errorf("pod %s/%s exists and is not controlled by replicaset %s", cached.Namespace, cached.Name, rw.Name)
+		}
+		if cached.DeletionTimestamp != nil {
+			// The old pod is still terminating. Its deletion event requeues the replicaset.
+			return nil
+		}
+	}
 	if cached != nil && instanceWorkloadsMatch(cached, wantFP) &&
 		labelsMatch(cached.Labels, labels) &&
 		!trustBundlePodNeedsRecreate(cached, wantTrust, TrustBundleAutoReload(rw.Cluster)) &&
@@ -257,6 +278,11 @@ func (r *Reconciler) ensureReplicasetPod(
 			return nil
 		}
 		return r.syncPodLabels(ctx, existing, labels)
+	}
+	if cached != nil {
+		// lookupAppPod deleted the stale pod. The name stays taken until the pod
+		// is gone, so create the replacement on the pass after the deletion event.
+		return nil
 	}
 	return r.createReplicasetPod(ctx, rw, instance, role, ordinal, podName, labels, headless, wantTrust, wantFP)
 }
