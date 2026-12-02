@@ -92,7 +92,7 @@ storage:
   #   "1":
   #     data.vkcs.cloud/component: storage-1
   shardTemplateAnnotations: {}
-  # initContainers: []
+  # initContainers: []     # rendered into the replicaset podTemplate
   # containers: []        # sidecars; set resources per container
   # volumes: []
   # volumeMounts: []      # mounted into tarantool container
@@ -112,7 +112,7 @@ router:
   affinity: {}
   templateLabels: {}
   templateAnnotations: {}
-  # initContainers: []
+  # initContainers: []     # rendered into the replicaset podTemplate
   # containers: []
   # volumes: []
   # volumeMounts: []

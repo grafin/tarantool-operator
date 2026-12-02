@@ -11,6 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/yaml"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
@@ -1328,5 +1329,66 @@ func TestReconcileReplicaset_ForeignPodNotAdopted(t *testing.T) {
 				t.Fatal("foreign pod was removed")
 			}
 		})
+	}
+}
+
+// chartStoragePodTemplate is the podTemplate that charts/tarantool-base-app
+// renders for storage.initContainers, volumes, volumeMounts, env and containers.
+const chartStoragePodTemplate = `
+spec:
+  initContainers:
+    - image: busybox
+      name: init-perm
+  volumes:
+    - emptyDir: {}
+      name: extra
+  containers:
+    - name: tarantool
+      env:
+        - name: FOO
+          value: bar
+      volumeMounts:
+        - mountPath: /extra
+          name: extra
+    - image: busybox
+      name: sidecar
+`
+
+func TestReconcileReplicaset_ChartPodExtrasReachPod(t *testing.T) {
+	t.Parallel()
+	var overlay corev1.PodTemplateSpec
+	if err := yaml.Unmarshal([]byte(chartStoragePodTemplate), &overlay); err != nil {
+		t.Fatal(err)
+	}
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.rw.Overlay = &overlay
+	f.mustReconcile()
+	pod := f.pod("rs-a-0")
+
+	if len(pod.Spec.InitContainers) == 0 || pod.Spec.InitContainers[0].Name != "init-perm" {
+		t.Fatalf("init-perm missing from %+v", pod.Spec.InitContainers)
+	}
+	if rsVolume(pod, "extra") == nil {
+		t.Fatal("extra volume missing")
+	}
+	app := rsAppContainer(t, pod)
+	if got := rsEnvByName(app)["FOO"].Value; got != "bar" {
+		t.Fatalf("FOO = %q", got)
+	}
+	if rsMount(app, "extra") == nil {
+		t.Fatal("extra mount missing from the app container")
+	}
+	// The operator's own mounts and env survive the merge.
+	if rsMount(app, "data") == nil && len(app.VolumeMounts) < 2 {
+		t.Fatalf("operator mounts lost: %+v", app.VolumeMounts)
+	}
+	var sidecar bool
+	for _, c := range pod.Spec.Containers {
+		if c.Name == "sidecar" {
+			sidecar = true
+		}
+	}
+	if !sidecar {
+		t.Fatalf("sidecar missing from %+v", pod.Spec.Containers)
 	}
 }

@@ -76,6 +76,9 @@ charts-lint-ci:
 	helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
 	@if ! helm template smoke ./charts/tarantooldb -n tdb-demo | grep -q 'kind: TdbCluster'; then \
 		echo "ERROR: chart must render TdbCluster" >&2; exit 1; fi
+	@out=$$(helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/ci/pod-extras-values.yaml); \
+	for want in 'name: init-perm' 'mountPath: /extra' 'name: FOO' 'name: sidecar' 'disk: ssd'; do \
+		echo "$$out" | grep -q "$$want" || { echo "ERROR: pod extras not rendered: $$want" >&2; exit 1; }; done
 	helm template smoke ./charts/tdb-operator -n tdb-system >/dev/null
 	@helm template smoke ./charts/tdb-operator -n tdb-system | grep -q 'kind: CustomResourceDefinition'
 	@if helm template smoke ./charts/tdb-operator -n tdb-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \
