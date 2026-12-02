@@ -61,7 +61,7 @@ graph TD
 
     subgraph DataPlane["Data plane"]
         IM[Instance Manager<br/>cmd/instance-manager]
-        TT[Tarantool / TCM / etcd]
+        TT[Tarantool / etcd]
     end
 
     PC --> ADAPT
@@ -93,7 +93,7 @@ operators/*/adapt.AggregateMultiCR  →  cluster.Handle
       5. product addons                   (TDB spaces+extrepl)
 ```
 
-Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → tcm → PDBs.
+Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → PDBs.
 
 ## Handle Model
 
@@ -129,13 +129,12 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Workloads** | Pod / PVC / Service materialization | [`workload.Reconciler`](workload/reconcile.go) | [`workload/reconcile.go`](workload/reconcile.go) `ReconcileAll`, [`workload/cluster_ensurer.go`](workload/cluster_ensurer.go) |
 | **Workloads** | Storage shards | [`workload/storage.go`](workload/storage.go) | [`workload/replicaset_ensurer.go`](workload/replicaset_ensurer.go), [`workload/spec.go`](workload/spec.go) |
 | **Workloads** | Routers | — | [`workload/router.go`](workload/router.go) |
-| **Workloads** | TCM | — | [`workload/tcm.go`](workload/tcm.go) |
 | **Workloads** | etcd cluster | — | [`workload/etcd.go`](workload/etcd.go) |
 | **Workloads** | Credentials Secret | — | [`workload/credentials.go`](workload/credentials.go) |
 | **Workloads** | PDBs | — | [`workload/pdb.go`](workload/pdb.go) |
 | **Workloads** | Workload labels / fingerprint | [`workload/meta`](workload/meta/meta.go) | [`workload/workloads_fp.go`](workload/workloads_fp.go), [`workload/observe.go`](workload/observe.go) |
 | **Workloads** | Instance Manager sidecar | — | [`workload/instance_manager.go`](workload/instance_manager.go) |
-| **Config** | Render config.yml / tcm.yml | [`config.Reconciler`](config/reconciler.go) | [`config/render.go`](config/render.go) `RenderConfigYAML`, [`config/goconf.go`](config/goconf.go) |
+| **Config** | Render config.yml | [`config.Reconciler`](config/reconciler.go) | [`config/render.go`](config/render.go) `RenderConfigYAML`, [`config/goconf.go`](config/goconf.go) |
 | **Config** | Publish to storage | `types.PublishTarget` | [`config/publish.go`](config/publish.go) `ReconcileConfigPublish`, [`config/publish_storage.go`](config/publish_storage.go) |
 | **Config** | Bootstrap (vshard) | — | [`config/bootstrap.go`](config/bootstrap.go) `ReconcileBootstrap` |
 | **Config** | Restart after publish | — | [`config/restart.go`](config/restart.go), [`config/restart/reload.go`](config/restart/reload.go) |
@@ -212,7 +211,7 @@ See [`workload/README.md`](workload/README.md) for the subdomain map.
 | Subdomain | Path | Entry points |
 | --- | --- | --- |
 | Orchestration | [`workload/reconcile.go`](workload/reconcile.go) | `ReconcileAll` |
-| Per-role ensurers | [`workload/storage.go`](workload/storage.go), [`workload/router.go`](workload/router.go), [`workload/tcm.go`](workload/tcm.go) | Role-specific Pod/PVC |
+| Per-role ensurers | [`workload/storage.go`](workload/storage.go), [`workload/router.go`](workload/router.go) | Role-specific Pod/PVC |
 | Labels / fingerprint | [`workload/meta/`](workload/meta/) | Shared with `config` |
 | Recovery facade | [`workload/recovery_facade.go`](workload/recovery_facade.go) | Gates before config phase |
 

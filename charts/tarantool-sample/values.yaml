@@ -143,17 +143,6 @@ trustBundle:
   existingSecret: ""
   autoReload: true
 
-# --- TCM (Tarantool Cluster Manager UI) --------------------------------------
-tcm:
-  enabled: false
-  replicaCount: 1
-  resources: {}
-  templateLabels: {}
-  templateAnnotations: {}
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-
 # --- Backup ------------------------------------------------------------------
 backup:
   destination: ""

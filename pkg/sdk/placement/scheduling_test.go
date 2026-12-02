@@ -78,18 +78,13 @@ func TestForRole_nilTarantool(t *testing.T) {
 	}
 }
 
-func TestForRole_RouterTCMEtcd(t *testing.T) {
+func TestForRole_RouterEtcd(t *testing.T) {
 	t.Parallel()
 	aff := &corev1.Affinity{}
 	plat := sdktypes.PlatformSpec{
 		Placement: sdktypes.PlacementSpec{NodeSelector: map[string]string{"pool": "db"}},
 		Router: sdktypes.RolePodSpec{
 			Placement: sdktypes.PlacementSpec{NodeSelector: map[string]string{"role": "router"}},
-		},
-		TCM: sdktypes.TCMSpec{
-			Placement: sdktypes.PlacementSpec{
-				Tolerations: []corev1.Toleration{{Key: "tcm", Operator: corev1.TolerationOpExists}},
-			},
 		},
 		Etcd: sdktypes.EtcdRuntime{
 			Placement: sdktypes.PlacementSpec{Affinity: aff},
@@ -98,10 +93,6 @@ func TestForRole_RouterTCMEtcd(t *testing.T) {
 	ns, _, _ := placement.ForRole(plat, placement.RoleRouter)
 	if ns["role"] != "router" {
 		t.Fatalf("router: %v", ns)
-	}
-	_, tol, _ := placement.ForRole(plat, placement.RoleTCM)
-	if len(tol) != 1 || tol[0].Key != "tcm" {
-		t.Fatalf("tcm: %v", tol)
 	}
 	_, _, gotAff := placement.ForRole(plat, placement.RoleEtcd)
 	if gotAff != aff {

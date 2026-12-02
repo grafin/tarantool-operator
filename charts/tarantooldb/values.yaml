@@ -35,7 +35,7 @@ annotations: {}
 #   tarantool.example.org/reconciliationLoop: disabled  # break-glass
 
 # --- Images ------------------------------------------------------------------
-# App (storage/router/tcm). For kind: load image then keep repository/tag short.
+# App (storage/router). For kind: load image then keep repository/tag short.
 image:
   repository: tarantooldb
   tag: "dev"
@@ -202,29 +202,6 @@ trustBundle:
   existingSecret: ""                  # empty → {name}-ca-certificate-bundle
   autoReload: true                    # recreate pods when Secret ca-bundle.crt changes
 
-# --- TCM (Tarantool Cluster Manager UI) --------------------------------------
-tcm:
-  enabled: false
-  replicaCount: 1
-  resources: {}
-  #   requests:
-  #     cpu: 50m
-  #     memory: 64Mi
-  #   limits:
-  #     cpu: 500m
-  #     memory: 256Mi
-  templateLabels: {}
-  templateAnnotations: {}
-  #   prometheus.io/scrape: "true"
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-  # initContainers: []
-  # containers: []
-  # volumes: []
-  # volumeMounts: []      # mounted into tcm container
-  # env: []
-
 # --- Spaces (declarative Job; optional spec.spaces — not config overlay) ------
 # spaces:
 #   - name: demo_space
@@ -274,7 +251,7 @@ observability:
 
 # --- Managed Services (operator-owned) ---------------------------------------
 # Headless DNS Services stay on by default ({name}-router, {name}-storage-N).
-# Optional client VIP: {name}-access. TCM still uses tarantool.tcm.service.
+# Optional client VIP: {name}-access.
 managedServices:
   router:
     enabled: false                    # {name}-access → router pods

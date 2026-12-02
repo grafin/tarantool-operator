@@ -41,7 +41,6 @@ const (
 	AnnRestoreCredsFingerprint = Domain + "/restore-creds-fingerprint"
 	AnnRestoreFingerprint      = Domain + "/restore-fingerprint"
 	AnnRestoreRetry            = Domain + "/restore-retry"
-	AnnTCMConfigHash           = Domain + "/tcm-config-hash"
 	AnnTopologyApplied         = Domain + "/topology-fingerprint-applied"
 	AnnTrustBundle             = Domain + "/trust-bundle"
 	AnnSchemaUpgradeFP         = Domain + "/schema-upgrade-fingerprint"

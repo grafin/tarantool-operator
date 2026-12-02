@@ -10,7 +10,7 @@ Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
 
 | Без оператора | С оператором |
 |---------------|--------------|
-| Вручную собирать router/storage/etcd/TCM, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
+| Вручную собирать router/storage/etcd, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
 | Конфиг на каждом инстансе расходится | `config.yml` публикуется в etcd через `tt cluster publish` |
 | vshard bootstrap / rebalance — скрипты и runbook | Jobs после Ready; scale с `Force` + rebalance Job |
 | Rolling upgrade может убить primary | replicas first, optional switchover wait |
@@ -45,14 +45,12 @@ flowchart TB
   subgraph dataplane["Data plane"]
     etcd[etcd cluster]
     tnt[Tarantool instances]
-    tcm[TCM / scheduler / gRPC]
   end
 
   helm --> cr
   cr --> wh --> pipe
   pipe --> pods & svc & jobs & sec
   pipe --> addons
-  addons --> tcm
   pods --> tnt
   sec --> etcd
   pipe -->|tt cluster publish| etcd
@@ -78,13 +76,12 @@ flowchart TB
     direction LR
     R1[router] --- S1[storage shards]
     S1 --- E1[etcd]
-    R1 --- TCM[TCM optional]
   end
 ```
 
 | Продукт | Платформа (SDK) | Продуктовые addons |
 |---------|-----------------|-------------------|
-| **TarantoolDB** | router + storage + etcd + TCM; vshard bootstrap/rebalance | spaces, external replication |
+| **TarantoolDB** | router + storage + etcd; vshard bootstrap/rebalance | spaces, external replication |
 | **Plain Tarantool** | то же, пустые `routerRoles`/`storageRoles`, prefix `/tnt` | — |
 
 ## Reconcile pipeline
@@ -131,7 +128,7 @@ flowchart TB
     w3[ConfigMap config.yml]
     w4[storage pods + PVC]
     w5[router pods]
-    w6[TCM + Services + PDB]
+    w6[Services + PDB]
     g1 --> g2 --> w1 --> w2 --> w3 --> w4 --> w5 --> w6
   end
 
@@ -188,7 +185,7 @@ flowchart TB
 ```text
 credentials → etcd → ConfigMap (config.yml placeholders)
   → storage (parallel per shard, budget 1 pod delete/reconcile)
-  → router → TCM → managed Services → PDBs
+  → router → managed Services → PDBs
 ```
 
 | Компонент | Создаёт |
@@ -197,7 +194,6 @@ credentials → etcd → ConfigMap (config.yml placeholders)
 | etcd | pods + PVC, headless Service |
 | ConfigMap | `config.yml` (placeholders; publish позже) |
 | storage/router | pods + PVC (data/wal), Instance Manager PID 1 |
-| TCM | optional UI pod + Secret |
 | Services/PDB | headless DNS, access/metrics, disruption budget |
 
 **Оптимизация:** если topology/images/volumes/TLS/modules/password secret не изменились (workloads fingerprint) и кластер Ready — `ReconcileAll` может быть пропущен до resync (~30m).
@@ -340,8 +336,6 @@ storage:
   persistence:
     storageClassName: standard
     dataSize: 10Gi
-tcm:
-  enabled: true
 ```
 
 ```bash

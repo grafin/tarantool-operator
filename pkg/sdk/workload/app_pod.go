@@ -13,6 +13,7 @@ import (
 
 const (
 	recreateReasonCentralConfig      = "central-config"
+	recreateReasonTrustBundle        = "trust-bundle"
 	recreateReasonPodSecurityContext = "podSecurityContext"
 	recreateReasonResources          = "resources"
 )

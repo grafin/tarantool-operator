@@ -91,12 +91,6 @@ spec:
   spaces:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- with $root.Values.tcm }}
-  {{- if .enabled }}
-  tcm:
-    {{- omit . "enabled" | toYaml | nindent 4 }}
-  {{- end }}
-  {{- end }}
   {{- include "tarantool-base-app.multicrBackupSpec" $root | nindent 2 }}
 ---
 apiVersion: tarantool.example.org/v1alpha1

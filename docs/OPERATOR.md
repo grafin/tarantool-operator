@@ -10,7 +10,7 @@ Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only
 
 ## Credentials
 
-`spec.tarantool.credentials.clientUser` must use **passwordSecretRef** (Secret key). Plaintext `password` in Spec is rejected. The controller copies into owned `{instance}-tdb-credentials` for Jobs (`TT_USER` / `TT_PASSWORD` / `routerUri`). ConfigMap `config.yml` keeps only `{{ context.*_password }}` placeholders (pod env from Secrets). TCM config is Secret `{instance}-tcm-config`, not ConfigMap.
+`spec.tarantool.credentials.clientUser` must use **passwordSecretRef** (Secret key). Plaintext `password` in Spec is rejected. The controller copies into owned `{instance}-tdb-credentials` for Jobs (`TT_USER` / `TT_PASSWORD` / `routerUri`). ConfigMap `config.yml` keeps only `{{ context.*_password }}` placeholders (pod env from Secrets).
 
 ## Scale (CNPG-aligned)
 
@@ -49,7 +49,7 @@ Ops Jobs/CronJobs (backup, restore, bootstrap, publish, spaces, rebalance, disco
 
 ## Ready (role-based)
 
-Ready requires expected storage + router + etcd Ready (and TCM if enabled; TCM count is `spec.tarantool.tcm.replicaCount`, default 1). Invariants:
+Ready requires expected storage + router + etcd Ready. Invariants:
 
 - Never `Ready=True` with non-empty `status.unusablePVCs`
 - Never `Ready=True` while rebalance phase/condition is active

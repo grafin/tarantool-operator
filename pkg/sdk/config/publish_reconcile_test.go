@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -85,18 +86,6 @@ func TestReconcileConfigPublish_FileModeAnnotateError(t *testing.T) {
 	}
 }
 
-func TestReconcileClusterConfig_SchemeError(t *testing.T) {
-	t.Parallel()
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	r := &Reconciler{
-		Client: fake.NewClientBuilder().WithScheme(publishScheme(t)).WithObjects(h.Object).Build(),
-		Scheme: runtime.NewScheme(),
-	}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err == nil {
-		t.Fatal("expected scheme error")
-	}
-}
-
 func TestReconcileClusterConfig_CreatesConfigMap(t *testing.T) {
 	t.Parallel()
 	scheme := publishScheme(t)
@@ -113,20 +102,31 @@ func TestReconcileClusterConfig_CreatesConfigMap(t *testing.T) {
 	if cm.Data["config.yml"] == "" {
 		t.Fatalf("configmap data=%v", cm.Data)
 	}
-	if _, ok := cm.Data["tcm.yml"]; ok {
-		t.Fatal("tcm.yml must not be in ConfigMap")
-	}
 	if strings.Contains(cm.Data["config.yml"], "test-pass") {
 		t.Fatal("ConfigMap must not contain plaintext password")
 	}
-	var sec corev1.Secret
-	if err := c.Get(context.Background(), types.NamespacedName{Name: TCMConfigSecretName(h), Namespace: "ns"}, &sec); err != nil {
-		t.Fatal(err)
+}
+
+func TestReconcileClusterConfig_ConfigMapCreateError(t *testing.T) {
+	t.Parallel()
+	scheme := publishScheme(t)
+	h := fixtureHandle("demo", true, 1, 1, 1, 1)
+	boom := fmt.Errorf("configmap create boom")
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, clientCredSecret(h)).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Create: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if _, ok := obj.(*corev1.ConfigMap); ok {
+					return boom
+				}
+				return cl.Create(ctx, obj, opts...)
+			},
+		}).Build()
+	r := &Reconciler{Client: c, Scheme: scheme}
+	err := r.ReconcileClusterConfig(context.Background(), h)
+	if err == nil {
+		t.Fatal("expected configmap create error")
 	}
-	if string(sec.Data["tcm.yml"]) == "" {
-		t.Fatal("missing tcm secret")
-	}
-	if !strings.Contains(string(sec.Data["tcm.yml"]), "test-pass") {
-		t.Fatal("TCM Secret should contain substituted password")
+	if !errors.Is(err, boom) {
+		t.Fatalf("err=%v want wrapped %v", err, boom)
 	}
 }

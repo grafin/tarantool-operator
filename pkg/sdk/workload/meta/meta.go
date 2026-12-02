@@ -26,12 +26,10 @@ const (
 	RoleStorage       = sdkmeta.RoleStorage
 	RoleRouter        = sdkmeta.RoleRouter
 	RoleEtcd          = sdkmeta.RoleEtcd
-	RoleTCM           = sdkmeta.RoleTCM
 	RoleConfigStorage = sdkmeta.RoleConfigStorage
 
 	DefaultAppPort     = sdkmeta.DefaultAppPort
 	DefaultMetricsPort = sdkmeta.DefaultMetricsPort
-	DefaultTCMPort     = sdkmeta.DefaultTCMPort
 	DefaultEtcdPort    = sdkmeta.DefaultEtcdPort
 
 	TLSMountPath = sdkmeta.TLSMountPath

@@ -125,7 +125,7 @@ Staticcheck cannot know TarantoolDB semantics. Encoded as tests + runtime guards
 
 1. **Never Ready=True** while `status.unusablePVCs` is non-empty.
 2. **Never Ready=True** while rebalance phase/condition is active.
-4. **Never embed passwords** into ConfigMap `config.yml` — only `{{ context.*_password }}` placeholders (resolved from pod Secret env). TCM `tcm.yml` lives in Secret `{instance}-tcm-config`, not ConfigMap.
+4. **Never embed passwords** into ConfigMap `config.yml` — only `{{ context.*_password }}` placeholders (resolved from pod Secret env).
 5. **Job Get errors** must not be collapsed into `false` (rebalance `jobSucceeded`).
 6. **Degraded/Failure** must clear when healthy (or UnusablePVC root cause gone).
 

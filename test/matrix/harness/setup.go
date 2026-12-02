@@ -341,7 +341,7 @@ func rebuildAndInstallOperator(p Product) error {
 	opEdition := OperatorEdition()
 	// In stand runs CRDs are pre-applied once for all products; chart CRD install
 	// then races on ownership metadata (especially for tdb-op on repeated runs).
-	skipChartCRDs := platformCRDsInstalled()
+	skipChartCRDs = platformCRDsInstalled()
 	if skipChartCRDs {
 		fmt.Printf("+ platform TT CRDs present — apply %s product CRDs only\n", p.Name)
 		if err := applyOperatorProductCRDs(p); err != nil {

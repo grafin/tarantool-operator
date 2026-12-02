@@ -12,7 +12,6 @@ Pod / PVC / Service materialization without StatefulSet. Called from [`pipeline`
 | **Storage** | [`storage.go`](storage.go), [`replicaset.go`](replicaset.go), [`replicaset_ensurer.go`](replicaset_ensurer.go) | Shard/replica Pods + PVCs |
 | **Router** | [`router.go`](router.go) | Router Pods |
 | **etcd** | [`etcd.go`](etcd.go) | Embedded etcd cluster Pods |
-| **TCM** | [`tcm.go`](tcm.go) | TCM Deployment/Pods |
 | **Credentials** | [`credentials.go`](credentials.go) | Platform credential Secret |
 | **Config storage** | [`config_storage.go`](config_storage.go) | EE config-storage Pods |
 | **Managed Services** | [`network_facade.go`](network_facade.go) | Headless / access Services |
@@ -29,7 +28,7 @@ Pod / PVC / Service materialization without StatefulSet. Called from [`pipeline`
 Inside `ReconcileCluster` (cluster-wide):
 
 ```text
-credentials → etcd → config-storage → cluster ConfigMap/Secret → services → PDBs → TCM
+credentials → etcd → config-storage → cluster ConfigMap/Secret → services → PDBs
 ```
 
 Then per replicaset (multi-CR): storage and/or router Pods via `ReplicasetEnsurer`.

@@ -17,9 +17,8 @@ func TestDesiredClusterPods(t *testing.T) {
 			RouterReplicas:  1,
 			EtcdCount:       3,
 		},
-		TCM: sdktypes.TCMSpec{Enabled: true, ReplicaCount: 1},
 	}
-	const wantPods = 2*2 + 1*1 + 3 + 1
+	const wantPods = 2*2 + 1*1 + 3
 	got := topology.DesiredClusterPods(plat)
 	if got != wantPods {
 		t.Fatalf("got %d want %d", got, wantPods)
@@ -58,18 +57,6 @@ func TestDesiredHelpersDisabledAndUnset(t *testing.T) {
 	}
 	if topology.DesiredEtcdPods(sdktypes.TopologySpec{EtcdCount: 1}) != 1 {
 		t.Fatal("etcd count")
-	}
-	if topology.DesiredTCMPods(sdktypes.PlatformSpec{}) != 0 {
-		t.Fatal("no tcm")
-	}
-	if topology.DesiredTCMPods(sdktypes.PlatformSpec{TCM: sdktypes.TCMSpec{Enabled: false}}) != 0 {
-		t.Fatal("tcm disabled")
-	}
-	if topology.DesiredTCMPods(sdktypes.PlatformSpec{TCM: sdktypes.TCMSpec{Enabled: true, ReplicaCount: 3}}) != 3 {
-		t.Fatal("tcm replicaCount")
-	}
-	if topology.DesiredTCMPods(sdktypes.PlatformSpec{TCM: sdktypes.TCMSpec{Enabled: true}}) != 1 {
-		t.Fatal("tcm default replica")
 	}
 }
 

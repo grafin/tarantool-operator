@@ -298,20 +298,6 @@ func TestParseConfigYAML(t *testing.T) {
 	}
 }
 
-func TestRenderTCMYAML(t *testing.T) {
-	t.Parallel()
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	raw, err := RenderTCMYAML(h)
-	if err != nil || !strings.Contains(raw, DefaultEtcdPrefix) {
-		t.Fatalf("err=%v raw=%s", err, raw)
-	}
-	h.Plat.TLS.Enabled = true
-	raw, err = RenderTCMYAMLWithPassword(h, "plain-pass")
-	if err != nil || !strings.Contains(raw, "plain-pass") || !strings.Contains(raw, "ssl") {
-		t.Fatalf("err=%v raw=%s", err, raw)
-	}
-}
-
 func TestResolveJobsImage(t *testing.T) {
 	t.Parallel()
 	h := fixtureHandle("demo", false, 1, 1, 0, 0)
@@ -380,16 +366,6 @@ func TestRenderConfigYAMLWithHooks_OverlayMerge(t *testing.T) {
 	raw := RenderConfigYAMLWithHooks(context.Background(), h, testHooks{})
 	if !strings.Contains(raw, "roles.crud-storage") {
 		t.Fatalf("%s", raw)
-	}
-}
-
-func TestRenderTCMYAMLWithPassword_NoTLS(t *testing.T) {
-	t.Parallel()
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	h.Plat.TLS.Enabled = false
-	raw, err := RenderTCMYAMLWithPassword(h, "secret")
-	if err != nil || !strings.Contains(raw, "secret") {
-		t.Fatalf("err=%v raw=%s", err, raw)
 	}
 }
 

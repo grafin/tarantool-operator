@@ -213,43 +213,6 @@ func TestReconcileStorage_HeadlessDisabled(t *testing.T) {
 	}
 }
 
-func TestReconcileTCM_RecreateWhenTLSAdded(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.TLS.Enabled = true
-	objs := append(testObjects(h), tlsAndTrustSecrets(h)...)
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm-0", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	hasTLS := false
-	for _, v := range pod.Spec.Volumes {
-		if v.Name == "tdb-tls" {
-			hasTLS = true
-		}
-	}
-	if !hasTLS {
-		t.Fatal("expected tls volume on tcm pod")
-	}
-
-	pod.Spec.Volumes = []corev1.Volume{{Name: "tcm-config"}}
-	if err := c.Update(context.Background(), &pod); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-}
-
 type testHooks struct {
 	bootstrap bool
 }
@@ -318,7 +281,7 @@ func withRouter(shards, rf int, enabled bool) handleOpt {
 }
 
 // testHandle builds a Kind-free Handle matching historical baseCluster defaults
-// (storage 1×1, etcd 1, router on 1×1, TCM on, persistence standard/8Gi).
+// (storage 1×1, etcd 1, router on 1×1, persistence standard/8Gi).
 func testHandle(opts ...handleOpt) *cluster.Handle {
 	obj := testOwner("demo", "ns")
 	h := &cluster.Handle{
@@ -342,7 +305,6 @@ func testHandle(opts ...handleOpt) *cluster.Handle {
 				PersistenceSize: "1Gi",
 				PersistenceSC:   "standard",
 			},
-			TCM:         sdktypes.TCMSpec{Enabled: true, ReplicaCount: 1},
 			TrustBundle: sdktypes.TrustBundleSpec{AutoReload: true},
 			Credentials: sdktypes.CredentialsRuntime{
 				ClientUser:       "client",

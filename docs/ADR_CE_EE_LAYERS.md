@@ -403,7 +403,6 @@ EE **не заменяет** CE: это надмножество. Многие �
 | **`--with-integrity-check`** publish | — | ✓ | tt_cli/cluster | L7b EE (integrity Codec) |
 | **`--integrity-check`** start/show | — | ✓ | tt_cli/cluster, Tarantool DB examples | runtime EE; оператор может передать flags |
 | Supervised failover (`replication.failover: supervised`) | — | ✓ | supervised_failover | L7a knob + **отдельный** failover coordinator (не обязательно operator) |
-| Tarantool Cluster Manager (TCM) | — | ✓ | tcm docs | вне operator; UI для EE кластеров |
 
 **Важно из docs:** centralized storage (`config.etcd`, `config.storage`) явно помечено *«supported by the Enterprise Edition only»*. Локальный файл — **общий** путь; EE не отменяет file mode.
 
@@ -475,7 +474,7 @@ Closed-source / EE rocks ([rocksref](https://www.tarantool.io/en/doc/latest/plat
 
 **Вне `edition.*` (не пакеты оператора):**
 
-- TCM, LDAP, ODBC, Oracle connectors
+- LDAP, ODBC, Oracle connectors
 - tuple compression, read views, non-blocking DDL (runtime EE)
 - vendor support, DBaaS
 
@@ -489,7 +488,6 @@ Closed-source / EE rocks ([rocksref](https://www.tarantool.io/en/doc/latest/plat
 | supervised failover | EE only | есть в collectors; **нет** отдельного coordinator Deployment |
 | TLS iProto | EE only | оператор монтирует TLS для всех продуктов — **проверить** EE image gate |
 | discover | EE tt / go-discovery для centralized | CE: static pods — ✓ по плану |
-| TCM | EE UI | не интегрируем в operator |
 
 ### A.9 Рекомендации для webhook / validate (из docs)
 

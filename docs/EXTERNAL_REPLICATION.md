@@ -40,7 +40,7 @@ spec:
 
 | strategy | Behavior |
 |----------|----------|
-| `declareOnly` (default) | Spec/Status only; configure peers via TCM/manual. `externalReplicationReady` when endpoints/shards present. |
+| `declareOnly` (default) | Spec/Status only; configure peers manually. `externalReplicationReady` when endpoints/shards present. |
 | `peerInShard` | Extra instances in `replicaset-storage-N` in `config.yml` → publish → Job TCP probe. Ready after Job Succeeded. |
 | `sideGroup` | Separate `groups.external` in config → publish → Job probe. |
 | `applyJob` | In-cluster topology unchanged; Job probes endpoints. Ready after Job Succeeded. |
@@ -53,6 +53,6 @@ Passwords: do not put secrets in Spec plaintext beyond URI login; use existing a
 2. Replication user on both sides.
 3. Set peers in `config.groups` (Helm `config:`) or patch `spec.externalReplication` for operator Job strategies.
 4. Wait for `status.externalReplicationReady` (Job label `job=ext-replication` for non-declareOnly).
-5. Monitor lag via metrics-export / TCM.
+5. Monitor lag via metrics-export.
 
 Disable: `enabled: false` and remove remote peers from Tarantool config if they were published.

@@ -51,24 +51,12 @@ func DesiredConfigStoragePods(t sdktypes.TopologySpec) int {
 	return t.ConfigStorageCount
 }
 
-// DesiredTCMPods returns TCM replicas when TCM is enabled.
-func DesiredTCMPods(plat sdktypes.PlatformSpec) int {
-	if !plat.TCM.Enabled {
-		return 0
-	}
-	if plat.TCM.ReplicaCount > 0 {
-		return plat.TCM.ReplicaCount
-	}
-	return 1
-}
-
-// DesiredClusterPods is storage+router+etcd+tcm for Ready gating.
+// DesiredClusterPods is storage+router+etcd+config-storage for Ready gating.
 func DesiredClusterPods(plat sdktypes.PlatformSpec) int {
 	return DesiredStoragePods(plat.Topology) +
 		DesiredRouterPods(plat.Topology) +
 		DesiredEtcdPods(plat.Topology) +
-		DesiredConfigStoragePods(plat.Topology) +
-		DesiredTCMPods(plat)
+		DesiredConfigStoragePods(plat.Topology)
 }
 
 // Int32Count converts a non-negative pod/replica count to int32 for status fields.

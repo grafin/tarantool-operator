@@ -26,7 +26,6 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 		fp += ";walVol=" + walVolumeSize(h) + "/" + walStorageClass(h)
 	}
 	fp += ";etcdVol=" + etcdVolumeSize(h) + "/" + etcdStorageClass(h)
-	fp += ";tcm=" + strconv.Itoa(tcmReplicaCount(h))
 	if v := resourcesFingerprint(storageResources(h)); v != "" {
 		fp += ";storRes=" + v
 	}
@@ -38,9 +37,6 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 	}
 	if v := allPodExtrasFingerprint(h); v != "" {
 		fp += ";extras=" + v
-	}
-	if v := resourcesFingerprint(tcmResources(h)); v != "" {
-		fp += ";tcmRes=" + v
 	}
 	if v := roleAnnotationsFingerprint(h); v != "" {
 		fp += ";ann=" + v

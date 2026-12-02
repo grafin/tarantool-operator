@@ -37,7 +37,7 @@ type UpgradeManager struct {
 	Client client.Client
 }
 
-// Reconcile rolls app/etcd/router/tcm pods toward Plat.Images.App (etcd uses Plat.Images.Etcd).
+// Reconcile rolls app/etcd/router pods toward Plat.Images.App (etcd uses Plat.Images.Etcd).
 func (m *UpgradeManager) Reconcile(ctx context.Context, h *cluster.Handle) (UpgradeResult, error) {
 	res := UpgradeResult{}
 	if m == nil || m.Client == nil || h == nil {

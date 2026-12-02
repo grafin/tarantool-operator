@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"gopkg.in/yaml.v3"
 	corev1 "k8s.io/api/core/v1"
 
 	"tarantool-operator/pkg/sdk/cluster"
@@ -188,80 +187,6 @@ func ValidateConfigYAML(ctx context.Context, h *cluster.Handle) error {
 	return ValidateGoconfYAML(ctx, h, h.Hooks)
 }
 
-// RenderTCMYAML builds tcm.yml via structured YAML.
-func RenderTCMYAML(h *cluster.Handle) (string, error) {
-	return RenderTCMYAMLWithPassword(h, "")
-}
-
-// RenderTCMYAMLWithPassword injects bootstrap/client password before encoding.
-func RenderTCMYAMLWithPassword(h *cluster.Handle, bootstrapPassword string) (string, error) {
-	doc := buildTCMDoc(h, bootstrapPassword)
-	out, err := yaml.Marshal(doc)
-	if err != nil {
-		return "", fmt.Errorf("marshal tcm.yml: %w", err)
-	}
-	return string(out), nil
-}
-
-func buildTCMDoc(h *cluster.Handle, bootstrapPassword string) map[string]any {
-	user := tt.ClientUserName(h.Plat.Credentials)
-	cfgPrefix := etcdPrefix(h)
-	endpoints := append([]string(nil), etcdClientEndpoints(h)...)
-
-	pass := yamlClientPasswordTpl
-	if bootstrapPassword != "" {
-		pass = bootstrapPassword
-	}
-
-	tarantoolConn := map[string]any{
-		"username":          user,
-		yamlCredPasswordKey: pass,
-	}
-	if TLSEnabled(h) {
-		tarantoolConn["ssl"] = map[string]any{
-			yamlKeyEnabled: true,
-			"ca-file":      tlsCAPath,
-			"cert-file":    tlsCertPath,
-			"key-file":     tlsKeyPath,
-		}
-	}
-
-	return map[string]any{
-		"http": map[string]any{
-			"host": "0.0.0.0",
-			"port": meta.DefaultTCMPort,
-		},
-		"storage": map[string]any{
-			yamlKeyProvider: "etcd",
-			"etcd": map[string]any{
-				"embed": map[string]any{"enabled": true},
-			},
-		},
-		"security": map[string]any{
-			"bootstrap-password": pass,
-		},
-		"cluster": map[string]any{
-			"tt-command": "/app/tarantooldb/tt",
-		},
-		"initial-settings": map[string]any{
-			"clusters": []any{
-				map[string]any{
-					"name": "TarantoolDB",
-					"id":   "00000000-0000-0000-0000-000000000000",
-					"storage-connection": map[string]any{
-						yamlKeyProvider: "etcd",
-						"etcd-connection": map[string]any{
-							yamlKeyPrefix: cfgPrefix,
-							"endpoints":   endpoints,
-						},
-					},
-					"tarantool-connection": tarantoolConn,
-				},
-			},
-		},
-	}
-}
-
 func sortedExtraUserNames(h *cluster.Handle) []string {
 	if h == nil || len(h.Plat.Credentials.ExtraUsers) == 0 {
 		return nil
@@ -312,11 +237,6 @@ func skipExtraCredUser(name, clientUser string) bool {
 
 func ConfigMapName(h *cluster.Handle) string {
 	return h.Instance() + "-config"
-}
-
-// TCMConfigSecretName is the Secret holding rendered tcm.yml.
-func TCMConfigSecretName(h *cluster.Handle) string {
-	return h.Instance() + "-tcm-config"
 }
 
 // EtcdClientEndpoints returns etcd client URLs for publish, instance env, and watches.

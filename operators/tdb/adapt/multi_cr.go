@@ -78,7 +78,6 @@ func platformSpecFromMultiCR(in MultiCRInput) sdktypes.PlatformSpec {
 		}
 	}
 	sdkadapt.ApplyProductPlatform(&plat, inPlat)
-	mapTCM(&plat, in.Product.Spec.TCM)
 	mapManagedServices(&plat, in)
 	return plat
 }

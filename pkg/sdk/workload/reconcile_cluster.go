@@ -7,7 +7,7 @@ import (
 	"tarantool-operator/pkg/sdk/cluster"
 )
 
-// ReconcileCluster ensures cluster-wide workloads (credentials, etcd, config, services, PDBs, TCM).
+// ReconcileCluster ensures cluster-wide workloads (credentials, etcd, config, services, PDBs).
 // Per-replicaset Pod/PVC ensure uses ReplicasetEnsurer / ReconcileReplicaset (multi-CR).
 func (r *Reconciler) ReconcileCluster(ctx context.Context, h *cluster.Handle) error {
 	r.BeginWorkloadsPass()
@@ -28,9 +28,6 @@ func (r *Reconciler) ReconcileCluster(ctx context.Context, h *cluster.Handle) er
 	}
 	if err := r.ReconcilePDBs(ctx, h); err != nil {
 		return fmt.Errorf("pdb: %w", err)
-	}
-	if err := r.ReconcileTCM(ctx, h); err != nil {
-		return fmt.Errorf("tcm: %w", err)
 	}
 	return nil
 }

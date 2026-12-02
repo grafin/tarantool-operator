@@ -27,7 +27,6 @@ const (
 	RoleStorage   = "storage"
 	RoleRouter    = "router"
 	RoleEtcd      = "etcd"
-	RoleTCM       = "tcm"
 )
 
 // VshardShardingRoles returns default vshard roles for storages/routers groups.
@@ -79,7 +78,6 @@ type ImagesSpec struct {
 	EtcdRepository  string
 	EtcdTag         string
 	EtcdRegistry    string
-	TCM             string
 	Jobs            string
 	InstanceManager string
 }
@@ -135,7 +133,6 @@ type ResourcesSpec struct {
 	Storage corev1.ResourceRequirements
 	Router  corev1.ResourceRequirements
 	Etcd    corev1.ResourceRequirements
-	TCM     corev1.ResourceRequirements
 }
 
 // RolePodSpec is workload pod shape for a role (not config.yml group roles).
@@ -156,16 +153,6 @@ type PodExtras struct {
 	Volumes        []corev1.Volume
 	VolumeMounts   []corev1.VolumeMount
 	Env            []corev1.EnvVar
-}
-
-type TCMSpec struct {
-	Enabled             bool
-	ReplicaCount        int
-	Resources           corev1.ResourceRequirements
-	TemplateLabels      map[string]string
-	TemplateAnnotations map[string]string
-	Placement           PlacementSpec
-	PodExtras           PodExtras
 }
 
 type TLSSpec struct {
@@ -247,7 +234,7 @@ type TrustBundleSpec struct {
 }
 
 // PlatformSpec is the *core* desired platform state shared by all products:
-// topology, images, persistence, etcd/router/storage/tcm pods, network, recovery policies.
+// topology, images, persistence, etcd/router/storage pods, network, recovery policies.
 // It must stay free of product-only and ops-only bags — those live on Handle.Config / Handle.Ops / Handle.Product.
 type PlatformSpec struct {
 	Topology            TopologySpec
@@ -258,7 +245,6 @@ type PlatformSpec struct {
 	RouterEnabled       bool
 	Router              RolePodSpec
 	Storage             RolePodSpec
-	TCM                 TCMSpec
 	TLS                 TLSSpec
 	Placement           PlacementSpec // global
 	Resources           ResourcesSpec

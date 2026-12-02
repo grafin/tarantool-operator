@@ -10,12 +10,11 @@ import (
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
-// Role names match cntdb labels (storage/router/etcd/tcm).
+// Role names match cntdb labels (storage/router/etcd).
 const (
 	RoleStorage = "storage"
 	RoleRouter  = "router"
 	RoleEtcd    = "etcd"
-	RoleTCM     = "tcm"
 )
 
 // ForRole returns role-specific placement, falling back to global Placement.
@@ -26,8 +25,6 @@ func ForRole(plat sdktypes.PlatformSpec, role string) (map[string]string, []core
 		rolePlat = plat.Router.Placement
 	case RoleStorage:
 		rolePlat = plat.Storage.Placement
-	case RoleTCM:
-		rolePlat = plat.TCM.Placement
 	case RoleEtcd:
 		rolePlat = plat.Etcd.Placement
 	}

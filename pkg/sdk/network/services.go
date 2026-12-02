@@ -160,7 +160,6 @@ func reservedServiceNames(instance string) map[string]struct{} {
 		instance + "-" + AccessServiceSuffix:  {},
 		instance + "-" + MetricsServiceSuffix: {},
 		instance + "-etcd":                    {},
-		instance + "-tcm":                     {},
 	}
 }
 

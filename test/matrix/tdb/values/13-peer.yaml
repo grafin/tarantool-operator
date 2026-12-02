@@ -1,7 +1,5 @@
 ---
 name: peer
-tcm:
-  enabled: false
 config:
   groups:
     storages:

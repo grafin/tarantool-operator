@@ -8,8 +8,6 @@ storage:
       example.com/shard: "0"
     "1":
       example.com/shard: "1"
-tcm:
-  enabled: false
 tls:
   enabled: false
 config:

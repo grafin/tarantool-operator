@@ -45,7 +45,7 @@ type Reconciler struct {
 	mutateMu            sync.Mutex
 }
 
-// ReconcileAll runs cluster platform + storage + router (+ etcd/tcm) workload reconciliation.
+// ReconcileAll runs cluster platform + storage + router (+ etcd) workload reconciliation.
 func (r *Reconciler) ReconcileAll(ctx context.Context, h *cluster.Handle) error {
 	if err := r.ReconcileCluster(ctx, h); err != nil {
 		return err
@@ -80,8 +80,6 @@ func platformLabelsForRole(h *cluster.Handle, role string) map[string]string {
 		return h.Plat.Router.TemplateLabels
 	case RoleEtcd:
 		return h.Plat.Etcd.PodLabels
-	case RoleTCM:
-		return h.Plat.TCM.TemplateLabels
 	}
 	return nil
 }

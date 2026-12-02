@@ -83,23 +83,6 @@ func storageDesired(h *cluster.Handle) (int, int) {
 	return topology.StorageShardsRF(h.Plat.Topology)
 }
 
-func tcmEnabled(h *cluster.Handle) bool {
-	if h == nil {
-		return true
-	}
-	return h.Plat.TCM.Enabled
-}
-
-func tcmReplicaCount(h *cluster.Handle) int {
-	if !tcmEnabled(h) {
-		return 0
-	}
-	if h.Plat.TCM.ReplicaCount > 0 {
-		return h.Plat.TCM.ReplicaCount
-	}
-	return 1
-}
-
 func ResolveImage(h *cluster.Handle) string {
 	return resolveImage(h)
 }

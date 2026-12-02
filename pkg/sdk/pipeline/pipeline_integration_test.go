@@ -45,7 +45,6 @@ func integrationHandle() *cluster.Handle {
 				PersistenceSize: "1Gi", PersistenceSC: "standard",
 				Prefix: config.DefaultEtcdPrefix,
 			},
-			TCM: sdktypes.TCMSpec{Enabled: false},
 			Credentials: sdktypes.CredentialsRuntime{
 				ClientUser: "client", ClientSecretName: "platform-client", ClientSecretKey: "password",
 			},

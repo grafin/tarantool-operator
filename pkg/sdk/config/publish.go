@@ -19,7 +19,7 @@ import (
 
 const AnnotationConfigPublished = platform.AnnConfigFingerprint
 
-// ReconcileClusterConfig ensures ConfigMap config.yml (placeholders only) and Secret tcm.yml.
+// ReconcileClusterConfig ensures ConfigMap config.yml (placeholders only).
 func (r *Reconciler) ReconcileClusterConfig(ctx context.Context, h *cluster.Handle) error {
 	cm := &corev1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
@@ -40,39 +40,6 @@ func (r *Reconciler) ReconcileClusterConfig(ctx context.Context, h *cluster.Hand
 			return err
 		}
 		cm.Data["config.yml"] = yaml
-		delete(cm.Data, "tcm.yml")
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	return r.reconcileTCMConfigSecret(ctx, h)
-}
-
-func (r *Reconciler) reconcileTCMConfigSecret(ctx context.Context, h *cluster.Handle) error {
-	sec := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      TCMConfigSecretName(h),
-			Namespace: h.Namespace(),
-		},
-	}
-	_, err := controllerutil.CreateOrUpdate(ctx, r.Client, sec, func() error {
-		if err := controllerutil.SetControllerReference(h.Object, sec, r.Scheme); err != nil {
-			return err
-		}
-		sec.Labels = meta.BaseLabelsWith(h.Labels, h.Instance(), meta.RoleTCM)
-		if sec.Data == nil {
-			sec.Data = map[string][]byte{}
-		}
-		pass, err := ResolveClientPassword(ctx, r.Client, h)
-		if err != nil {
-			return fmt.Errorf("resolve client password for tcm config: %w", err)
-		}
-		tcm, err := RenderTCMYAMLWithPassword(h, pass)
-		if err != nil {
-			return err
-		}
-		sec.Data["tcm.yml"] = []byte(tcm)
 		return nil
 	})
 	return err

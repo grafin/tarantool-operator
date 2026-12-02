@@ -29,7 +29,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 | Боль клиента / платформы | Use case | Как решает оператор |
 |--------------------------|----------|---------------------|
-| Ручная сборка router/storage/etcd/TCM | [1. Создание кластера](#1-создание-кластера) | Pods + PVC + Services + credentials из Spec |
+| Ручная сборка router/storage/etcd | [1. Создание кластера](#1-создание-кластера) | Pods + PVC + Services + credentials из Spec |
 | Конфиг руками / рассинхрон инстансов | [2. Конфигурация](#2-конфигурация-и-publish) | `config.yml` → etcd via `tt cluster publish` |
 | Кластер поднялся, vshard не bootstrap | [3. Bootstrap](#3-bootstrap-vshard) | Job после Ready pods |
 | Смена topology ломает buckets | [4. Scale / rebalance](#4-масштабирование-и-rebalance) | Forbid по умолчанию; Force + rebalance Job |
@@ -47,13 +47,13 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 **Проблема:** без оператора нужно вручную собрать topology, volumes, DNS, users, порядок старта.
 
-**Use case:** описать CR (routers / storage shards×RF / etcd / TCM / image / placement) → получить рабочий кластер.
+**Use case:** описать CR (routers / storage shards×RF / etcd / image / placement) → получить рабочий кластер.
 
 **Как:**
 1. Валидация Spec (webhook + reconcile).
 2. Owned credentials Secret из `passwordSecretRef`.
-3. etcd pods → ConfigMap `config.yml` (placeholders only) + Secret `{instance}-tcm-config` → router/storage/TCM pods + PVC + headless Services + PDB.
-4. Ready = role-based: storage + router + etcd (+ TCM) Ready.
+3. etcd pods → ConfigMap `config.yml` (placeholders only) → router/storage pods + PVC + headless Services + PDB.
+4. Ready = role-based: storage + router + etcd Ready.
 
 **Не делает:** GitOps сам по себе — только reconcile того, что уже в API.
 
@@ -99,9 +99,6 @@ etcd:
   replicaCount: 3
   persistence:
     size: 2Gi
-tcm:
-  enabled: true
-  replicaCount: 1
 ```
 
 `charts/tarantool-sample` — то же + plain roles в `config.groups`:
@@ -399,7 +396,7 @@ spaces:
 
 **Use case:** `spec.externalReplication` → `status.externalReplicationReady` при non-empty endpoints.
 
-**Ограничение:** оператор **не** поднимает туннели/Vault и не пишет replication в config автоматически — дальше TCM / ручной Job ([EXTERNAL_REPLICATION.md](EXTERNAL_REPLICATION.md)).
+**Ограничение:** оператор **не** поднимает туннели/Vault и не пишет replication в config автоматически — дальше ручной Job ([EXTERNAL_REPLICATION.md](EXTERNAL_REPLICATION.md)).
 
 **Values** (только TDB / TNT):
 
@@ -452,7 +449,7 @@ pvcRetention: retain    # retain | delete
 
 **Проблема:** Jobs бэкапа на нодах без PVC; разные NG для router/storage.
 
-**Use case:** per-role `nodeSelector` / tolerations / affinity на router, storage, tcm, etcd; ops Jobs → storage placement. Для etcd — `podSecurityContext` из Spec (chart defaults под uid образа).
+**Use case:** per-role `nodeSelector` / tolerations / affinity на router, storage, etcd; ops Jobs → storage placement. Для etcd — `podSecurityContext` из Spec (chart defaults под uid образа).
 
 **Values**
 

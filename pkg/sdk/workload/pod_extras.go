@@ -38,13 +38,6 @@ func etcdExtras(h *cluster.Handle) sdktypes.PodExtras {
 	return h.Plat.Etcd.PodExtras
 }
 
-func tcmExtras(h *cluster.Handle) sdktypes.PodExtras {
-	if h == nil {
-		return sdktypes.PodExtras{}
-	}
-	return h.Plat.TCM.PodExtras
-}
-
 func roleExtras(h *cluster.Handle, role string) sdktypes.PodExtras {
 	switch role {
 	case RoleStorage:
@@ -53,8 +46,6 @@ func roleExtras(h *cluster.Handle, role string) sdktypes.PodExtras {
 		return routerExtras(h)
 	case RoleEtcd:
 		return etcdExtras(h)
-	case RoleTCM:
-		return tcmExtras(h)
 	default:
 		return sdktypes.PodExtras{}
 	}
@@ -162,9 +153,6 @@ func allPodExtrasFingerprint(h *cluster.Handle) string {
 	}
 	if v := podExtrasFingerprint(h.Plat.Etcd.PodExtras); v != "" {
 		fp += "etcd=" + v + ";"
-	}
-	if v := podExtrasFingerprint(h.Plat.TCM.PodExtras); v != "" {
-		fp += "tcm=" + v + ";"
 	}
 	return fp
 }

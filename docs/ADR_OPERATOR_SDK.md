@@ -5,7 +5,7 @@ Date: 2026-08-25
 
 ## Context
 
-Two Helm charts share one platform (etcd centralized config, `tt cluster publish`, storage/router pods, TCM, backup):
+Two Helm charts share one platform (etcd centralized config, `tt cluster publish`, storage/router pods, backup):
 
 | Chart | Product |
 |-------|---------|

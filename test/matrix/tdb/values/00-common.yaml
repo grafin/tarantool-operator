@@ -17,8 +17,6 @@ resources:
     limits:
       cpu: 200m
       memory: 256Mi
-tcm:
-  enabled: false
 backup:
   boxBackup: { enabled: false }
 podRecovery:

@@ -168,11 +168,11 @@ TDB и plain Tarantool — **один operator**, различаются chart d
 
 ### TarantoolDB
 
-Коммерческий Tarantool DB: vshard, CRUD/dictionary roles, TCM, spaces, external replication.
+Коммерческий Tarantool DB: vshard, CRUD/dictionary roles, spaces, external replication.
 
 | | |
 |--|--|
-| Topology | storage shards × RF + router + etcd (+ TCM) |
+| Topology | storage shards × RF + router + etcd |
 | Роли в config | `roles.crud-*`, `dictionary.*`, `app.vshard_bootstrapper` (defaults chart) |
 | Product addons | spaces Job, external replication status |
 | App image | см. [§ Образы приложений](#образы-приложений) → TDB / plain Tarantool |

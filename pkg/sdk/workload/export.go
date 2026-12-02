@@ -19,12 +19,10 @@ const (
 	RoleStorage       = meta.RoleStorage
 	RoleRouter        = meta.RoleRouter
 	RoleEtcd          = meta.RoleEtcd
-	RoleTCM           = meta.RoleTCM
 	RoleConfigStorage = meta.RoleConfigStorage
 
 	DefaultAppPort     = meta.DefaultAppPort
 	DefaultMetricsPort = meta.DefaultMetricsPort
-	DefaultTCMPort     = meta.DefaultTCMPort
 	DefaultEtcdPort    = meta.DefaultEtcdPort
 )
 
@@ -37,14 +35,6 @@ func TopologyFingerprint(h *cluster.Handle) string {
 
 func ResolveJobsImage(h *cluster.Handle, fallbackDefault string) string {
 	return config.ResolveJobsImage(h, fallbackDefault)
-}
-
-func RenderTCMYAML(h *cluster.Handle) (string, error) {
-	return config.RenderTCMYAML(h)
-}
-
-func TCMConfigSecretName(h *cluster.Handle) string {
-	return config.TCMConfigSecretName(h)
 }
 
 func CredentialEnv(h *cluster.Handle) []corev1.EnvVar {
@@ -87,7 +77,7 @@ func (r *Reconciler) configRec() *config.Reconciler {
 	return &config.Reconciler{Client: r.Client, Scheme: r.Scheme}
 }
 
-// ReconcileClusterConfig ensures cluster ConfigMap and TCM Secret.
+// ReconcileClusterConfig ensures cluster ConfigMap.
 //
 // Deprecated: use config.Reconciler.ReconcileClusterConfig directly.
 // Kept for callers that already hold workload.Reconciler during ReconcileCluster.

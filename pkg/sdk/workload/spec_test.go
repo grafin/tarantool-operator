@@ -40,9 +40,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 	if storageResources(nil).Requests != nil || routerResources(nil).Requests != nil || etcdResources(nil).Requests != nil {
 		t.Fatal("nil resource reqs")
 	}
-	if !tcmEnabled(nil) {
-		t.Fatal("tcm nil defaults true")
-	}
 	h := &cluster.Handle{
 		Object: &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "ns"}},
 		Plat: sdktypes.PlatformSpec{
@@ -55,7 +52,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 			Etcd: sdktypes.EtcdRuntime{Resources: corev1.ResourceRequirements{
 				Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("3")},
 			}},
-			TCM: sdktypes.TCMSpec{Enabled: true},
 		},
 	}
 	if q := storageResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("1")) != 0 {
@@ -66,9 +62,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 	}
 	if q := etcdResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("3")) != 0 {
 		t.Fatal("etcd", q.String())
-	}
-	if !tcmEnabled(h) {
-		t.Fatal("tcm on")
 	}
 }
 
@@ -130,9 +123,6 @@ func coverHandleOpts(h *cluster.Handle) {
 	h.Plat.Persistence.StorageClassName = "sc"
 	h.Plat.Etcd.PersistenceSize = "1Gi"
 	h.Plat.Etcd.PersistenceSC = "etcd-sc"
-	h.Plat.TCM = sdktypes.TCMSpec{Enabled: true, ReplicaCount: 2, Resources: corev1.ResourceRequirements{
-		Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("50m")},
-	}}
 	h.Plat.Storage = sdktypes.RolePodSpec{Resources: corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("128Mi")},
 	}, TemplateAnnotations: map[string]string{"stor-ann": "1"}}
@@ -148,7 +138,7 @@ func TestWorkloadsFingerprint_FullDigest(t *testing.T) {
 	t.Parallel()
 	h := testHandle(coverHandleOpts)
 	fp := WorkloadsFingerprint(h, "im:default")
-	if fp == "" || !containsAll(fp, "img=", "etcdImg=", "wal=", "data=", "walVol=", "etcdVol=", "tcm=", "storRes=", "rtrRes=", "tls=", "pwd=custom-pwd", "im=im:default") {
+	if fp == "" || !containsAll(fp, "img=", "etcdImg=", "wal=", "data=", "walVol=", "etcdVol=", "storRes=", "rtrRes=", "tls=", "pwd=custom-pwd", "im=im:default") {
 		t.Fatalf("fp=%q", fp)
 	}
 	h.Object.SetAnnotations(map[string]string{AnnotationWorkloadsApplied: fp})
@@ -210,54 +200,6 @@ func TestAppPodRecreateReason_AllBranches(t *testing.T) {
 	pod.Spec.Subdomain = "wrong"
 	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, "demo-storage-0", wantRes, ""); r != "dns" {
 		t.Fatalf("dns: %q", r)
-	}
-}
-
-func TestTCMHelpers_NilAndRecreate(t *testing.T) {
-	t.Parallel()
-	if tcmResources(nil).Requests != nil {
-		t.Fatal("nil tcm resources")
-	}
-	h := testHandle(coverHandleOpts)
-	h.Plat.TLS.Enabled = false
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Annotations: map[string]string{}},
-		Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "tcm"}}},
-	}
-	if !tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("missing cfg hash")
-	}
-	pod.Annotations[AnnotationTCMConfigHash] = "cfg"
-	pod.Annotations[AnnotationTrustBundle] = "trust"
-	pod.Spec.Volumes = []corev1.Volume{{
-		Name: "tcm-config",
-		VolumeSource: corev1.VolumeSource{
-			Secret: &corev1.SecretVolumeSource{SecretName: TCMConfigSecretName(h)},
-		},
-	}}
-	pod.Spec.Containers[0].Resources = tcmResources(h)
-	if tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("should match")
-	}
-	if !podHasVolume(pod, "tcm-config") || !podHasSecretVolume(pod, "tcm-config", TCMConfigSecretName(h)) {
-		t.Fatal("volume helpers")
-	}
-	h.Plat.TLS.Enabled = true
-	if !tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("tls enabled without tls volume should recreate")
-	}
-	pod.Spec.Volumes = append(pod.Spec.Volumes, corev1.Volume{Name: tlsVolumeName})
-	if tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("should match with tls volume")
-	}
-	pod.Spec.Volumes[0].Secret.SecretName = "wrong-secret"
-	if !tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("wrong secret name")
-	}
-	pod.Spec.Volumes[0].Secret.SecretName = TCMConfigSecretName(h)
-	pod.Spec.Containers[0].Resources = corev1.ResourceRequirements{}
-	if !tcmPodNeedsRecreate(pod, h, "cfg", "trust") {
-		t.Fatal("resource drift")
 	}
 }
 
@@ -609,7 +551,6 @@ func TestReconcileAll_StorageErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	h.Plat.TCM.Enabled = false
 	// etcd count already 1 from testHandle
 	h.Plat.Persistence.Size = "bad!!"
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).Build()
@@ -648,7 +589,6 @@ func TestReconcileAll_ConfigmapErrorWrapped(t *testing.T) {
 	// etcd count already 1 from testHandle
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	h.Plat.TCM.Enabled = false
 	// storage 1x1 from testHandle
 	boom := fmt.Errorf("cm boom")
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).

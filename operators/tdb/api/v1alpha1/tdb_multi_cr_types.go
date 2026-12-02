@@ -22,8 +22,6 @@ type TdbClusterSpec struct {
 	ExternalReplication *ExternalReplicationSpec `json:"externalReplication,omitempty"`
 	// JobsImage overrides the tt/curl/kubectl image used for backup/restore/spaces Jobs.
 	JobsImage string `json:"jobsImage,omitempty"`
-	// TCM keeps tarantool.tcm.service; this block does not replace it.
-	TCM *TCMValues `json:"tcm,omitempty"`
 	// Backup configures full (box.backup) scheduled backup (mapped to OpsDesire).
 	Backup *BackupSpec `json:"backup,omitempty"`
 }

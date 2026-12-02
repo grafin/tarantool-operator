@@ -47,7 +47,7 @@ var (
 	// PodRecreateTotal counts intentional pod deletes for recreate.
 	PodRecreateTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "tarantooldb_pod_recreate_total",
-		Help: "App/TCM pods deleted so the operator can recreate them",
+		Help: "App pods deleted so the operator can recreate them",
 	}, []string{labelReason})
 
 	// RebalanceTotal counts rebalance FSM transitions observed at status patch time.

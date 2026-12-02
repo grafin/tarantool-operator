@@ -4,7 +4,6 @@ package v1alpha1
 import (
 	"strings"
 
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
@@ -176,27 +175,6 @@ func ManagedServiceType(spec *ManagedServiceSpec) string {
 	return commonv1.ManagedServiceType(spec)
 }
 
-type TCMValues struct {
-	Service      *ServiceToggle              `json:"service,omitempty"`
-	ReplicaCount *int                        `json:"replicaCount,omitempty"`
-	Resources    corev1.ResourceRequirements `json:"resources,omitempty"`
-	// TemplateLabels are merged onto TCM pods (e.g. data.vkcs.cloud/* track labels).
-	// +optional
-	TemplateLabels map[string]string `json:"templateLabels,omitempty"`
-	// TemplateAnnotations are merged onto TCM pods.
-	// Keys under tarantool.example.org/ are reserved for the operator and ignored here.
-	// +optional
-	TemplateAnnotations    map[string]string   `json:"templateAnnotations,omitempty"`
-	NodeSelector           map[string]string   `json:"nodeSelector,omitempty"`
-	Tolerations            []corev1.Toleration `json:"tolerations,omitempty"`
-	Affinity               *corev1.Affinity    `json:"affinity,omitempty"`
-	commonv1.PodExtrasSpec `json:",inline"`
-}
-
-type ServiceToggle struct {
-	Enabled *bool `json:"enabled,omitempty"`
-}
-
 // SpaceSpec is a declarative space definition applied by the operator Job.
 type SpaceSpec struct {
 	Name   string `json:"name"`
@@ -229,7 +207,7 @@ type ExternalReplicationSpec struct {
 	// Mode is async|sync (sync may be rejected when unsupported for the topology).
 	Mode string `json:"mode,omitempty"`
 	// Strategy selects how peers are applied: declareOnly|peerInShard|sideGroup|applyJob.
-	// Empty defaults to declareOnly (status-only, TCM/manual).
+	// Empty defaults to declareOnly (status-only, manual).
 	Strategy string `json:"strategy,omitempty"`
 	// Endpoints are remote URIs (user@host:port) for sideGroup|applyJob|declareOnly.
 	Endpoints []string `json:"endpoints,omitempty"`

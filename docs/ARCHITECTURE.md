@@ -11,7 +11,7 @@ Operational how-to lives in [OPERATOR.md](OPERATOR.md). Product scenarios live i
 |-------|------|
 | **Operator** (`cmd/manager`) | Desired-state orchestration: Pod / PVC / Service / Job / CronJob / ConfigMap / Secret (owned), status, webhooks |
 | **Instance Manager** (`cmd/instance-manager`, `/tdb-im`) | PID 1 in **storage** and **router** pods: supervise Tarantool, kubelet probes (`:8083`) — see [ADR_INSTANCE_MANAGER.md](ADR_INSTANCE_MANAGER.md) |
-| **Tarantool / TCM / etcd** | Data plane + failover brain (election); operator does **not** invent promote/fence/drain Jobs |
+| **Tarantool / etcd** | Data plane + failover brain (election); operator does **not** invent promote/fence/drain Jobs |
 
 **Object model:** no StatefulSet as source of truth. Workloads are individual Pods with stable identity via labels (`instance`, `role`, `shard`, `replica`).
 
@@ -43,7 +43,7 @@ load CR → pause annotation?
   → patch status + Ready invariants
 ```
 
-Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → tcm → PDBs. When Ready and workloads fingerprint unchanged → skip ReconcileAll (30m resync).
+Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secret → storage → router → PDBs. When Ready and workloads fingerprint unchanged → skip ReconcileAll (30m resync).
 
 **Rules:**
 
@@ -94,7 +94,7 @@ Inside step 2 (`workload.ReconcileAll`): credentials → etcd → ConfigMap/Secr
 | Secrets | Reference + copy into owned Secret for Jobs/pods | Vault sync, rotation controllers |
 | TLS | `spec.tarantool.tls` off / managed / BYO Secret | Cluster-wide cert policy |
 | Users | `credentials` / `users` via SecretRef | Kubernetes RoleBindings for apps |
-| Network | Role Services: headless DNS + optional `managedServices` (access/metrics/additional); TCM service | NetworkPolicy, Ingress, Gateway |
+| Network | Role Services: headless DNS + optional `managedServices` (access/metrics/additional) | NetworkPolicy, Ingress, Gateway |
 | Images | Non-root chart defaults, PSS Restricted on operator | Customer image build pipeline |
 
 ## 7. Status contract

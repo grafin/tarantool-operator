@@ -144,28 +144,6 @@ func TestReconcilePDBs_AlreadyExists(t *testing.T) {
 	}
 }
 
-func TestReconcileTCM_RoleScheduling(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.TCM.Placement.NodeSelector = map[string]string{"role": "tcm"}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm-0", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.NodeSelector["role"] != "tcm" {
-		t.Fatalf("tcm scheduling=%v", pod.Spec.NodeSelector)
-	}
-}
-
 func TestListUnusablePVCs_AnnotatedOwned(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -203,7 +181,6 @@ func TestReconcileAll_RouterErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterShards, h.Plat.Topology.RouterReplicas = 1, 1
 	h.Plat.Topology.RouterEnabled, h.Plat.RouterEnabled = true, true
-	h.Plat.TCM.Enabled = false
 	// etcd count already 1 from testHandle
 	// storage 1x1 from testHandle
 	boom := fmt.Errorf("router boom")
@@ -230,7 +207,6 @@ func TestReconcileAll_PDBErrorWrapped(t *testing.T) {
 	cred := withClientSecret(h)
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
-	h.Plat.TCM.Enabled = false
 	// etcd count already 1 from testHandle
 	// storage 1x1 from testHandle
 	boom := fmt.Errorf("pdb boom")
@@ -523,62 +499,6 @@ func TestListUnusablePVCs_ListError(t *testing.T) {
 	}
 }
 
-func TestEnsureTCMPod_TLSAndErrors(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.TLS.ExistingSecret = "missing"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err == nil {
-		t.Fatal("expected TLS error")
-	}
-
-	h2 := testHandle(withNameNS("tcm2", "ns"))
-	objs := append(testObjects(h2), tlsAndTrustSecrets(h2)...)
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
-	r2 := &Reconciler{Client: c2, Scheme: scheme}
-	if err := r2.ReconcileClusterConfig(context.Background(), h2); err != nil {
-		t.Fatal(err)
-	}
-	if err := r2.ReconcileTCM(context.Background(), h2); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c2.Get(context.Background(), types.NamespacedName{Name: "tcm2-tcm-0", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if len(pod.Spec.Volumes) < 2 {
-		t.Fatalf("expected config+tls volumes, got %d", len(pod.Spec.Volumes))
-	}
-
-	boom := fmt.Errorf("get boom")
-	c3 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
-				if _, ok := obj.(*corev1.Pod); ok {
-					return boom
-				}
-				return cl.Get(ctx, key, obj, opts...)
-			},
-		}).Build()
-	r3 := &Reconciler{Client: c3, Scheme: scheme}
-	if err := r3.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r3.ReconcileTCM(context.Background(), h); err == nil {
-		t.Fatal("expected tcm pod get error")
-	}
-
-	r4 := &Reconciler{Client: c2, Scheme: runtime.NewScheme()}
-	if err := r4.ReconcileTCM(context.Background(), h2); err == nil {
-		t.Fatal("expected tcm pod scheme error")
-	}
-}
-
 func TestEnsureRouterPod_TLSAndSchemeError(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -654,33 +574,6 @@ func TestReconcilePDBs_RouterAndSchemeErrors(t *testing.T) {
 	}
 }
 
-func TestReconcileAll_TCMErrorWrapped(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	cred := withClientSecret(h)
-	h.Plat.Topology.RouterEnabled = false
-	h.Plat.RouterEnabled = false
-	h.Plat.TCM.Enabled = true
-	// etcd count already 1 from testHandle
-	// storage 1x1 from testHandle
-	boom := fmt.Errorf("tcm boom")
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Create: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
-				if p, ok := obj.(*corev1.Pod); ok && strings.Contains(p.Name, "-tcm") {
-					return boom
-				}
-				return cl.Create(ctx, obj, opts...)
-			},
-		}).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.Contains(err.Error(), "tcm") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestApplyScheduling_RouterRoleSpecific(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -738,14 +631,6 @@ func TestEnsurePod_AppendTrustBundleError(t *testing.T) {
 	r2 := &Reconciler{Client: c2, Scheme: scheme}
 	if err := r2.ReconcileStorage(context.Background(), h); err == nil {
 		t.Fatal("expected trust bundle get error on storage")
-	}
-
-	if err := r2.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	r3 := &Reconciler{Client: c2, Scheme: scheme}
-	if err := r3.ReconcileTCM(context.Background(), h); err == nil {
-		t.Fatal("expected trust bundle get error on tcm")
 	}
 }
 
@@ -917,20 +802,6 @@ func TestPodCreate_SchemeErrors(t *testing.T) {
 			t.Fatal("expected storage pod scheme error")
 		}
 	})
-
-	t.Run("tcm", func(t *testing.T) {
-		t.Parallel()
-		h := testHandle(withNameNS("tcm-scheme", "ns"))
-		c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).Build()
-		r := &Reconciler{Client: c, Scheme: scheme}
-		if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-			t.Fatal(err)
-		}
-		r.Scheme = empty
-		if err := r.ReconcileTCM(context.Background(), h); err == nil {
-			t.Fatal("expected tcm pod scheme error")
-		}
-	})
 }
 
 func lookupHandle() *cluster.Handle {
@@ -1079,111 +950,6 @@ func TestReconcileRouter_CreatesAndDisables(t *testing.T) {
 	}
 }
 
-func TestReconcileTCM_ServiceToggle(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// default tcmEnabled → Service created
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var svc corev1.Service
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm", Namespace: "ns"}, &svc); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm-0", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-
-	// disabled service → no TCM pods (and no Service)
-	h2 := testHandle(withNameNS("off", "ns"))
-	h2.Plat.TCM.Enabled = false
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h2)...).Build()
-	r2 := &Reconciler{Client: c2, Scheme: scheme}
-	if err := r2.ReconcileClusterConfig(context.Background(), h2); err != nil {
-		t.Fatal(err)
-	}
-	if err := r2.ReconcileTCM(context.Background(), h2); err != nil {
-		t.Fatal(err)
-	}
-	var svcList corev1.ServiceList
-	_ = c2.List(context.Background(), &svcList, client.InNamespace("ns"), client.MatchingLabels{LabelRole: RoleTCM})
-	if len(svcList.Items) != 0 {
-		t.Fatalf("tcm service should be omitted when disabled: %d", len(svcList.Items))
-	}
-	var podList corev1.PodList
-	_ = c2.List(context.Background(), &podList, client.InNamespace("ns"), client.MatchingLabels{LabelRole: RoleTCM})
-	if len(podList.Items) != 0 {
-		t.Fatalf("tcm pods should be omitted when service disabled: %d", len(podList.Items))
-	}
-}
-
-func TestReconcileTCM_ReplicaCountAndResources(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.TCM.ReplicaCount = 3
-	h.Plat.TCM.Resources = corev1.ResourceRequirements{
-		Limits: corev1.ResourceList{
-			corev1.ResourceCPU:    resource.MustParse("50m"),
-			corev1.ResourceMemory: resource.MustParse("256Mi"),
-		},
-		Requests: corev1.ResourceList{
-			corev1.ResourceCPU:    resource.MustParse("25m"),
-			corev1.ResourceMemory: resource.MustParse("128Mi"),
-		},
-	}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(testObjects(h)...).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileClusterConfig(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	_ = c.List(context.Background(), &pods, client.InNamespace("ns"), client.MatchingLabels{LabelRole: RoleTCM})
-	if len(pods.Items) != 3 {
-		t.Fatalf("tcm pods=%d want 3", len(pods.Items))
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm-1", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.Containers[0].Resources.Requests.Cpu().String() != "25m" {
-		t.Fatalf("cpu request=%s", pod.Spec.Containers[0].Resources.Requests.Cpu())
-	}
-
-	h.Plat.TCM.ReplicaCount = 1
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	_ = c.List(context.Background(), &pods, client.InNamespace("ns"), client.MatchingLabels{LabelRole: RoleTCM})
-	if len(pods.Items) != 1 {
-		t.Fatalf("after scale-down pods=%d want 1", len(pods.Items))
-	}
-
-	h.Plat.TCM.Resources.Limits[corev1.ResourceCPU] = resource.MustParse("100m")
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileTCM(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Get(context.Background(), types.NamespacedName{Name: "demo-tcm-0", Namespace: "ns"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Spec.Containers[0].Resources.Limits.Cpu().String() != "100m" {
-		t.Fatalf("cpu limit after recreate=%s", pod.Spec.Containers[0].Resources.Limits.Cpu())
-	}
-}
-
 func TestReconcilePDBs_CreatesStorageAndRouter(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -1213,7 +979,6 @@ func TestReconcileAll_CreatesWorkloads(t *testing.T) {
 	h.Plat.Topology.RouterEnabled = false
 	h.Plat.RouterEnabled = false
 	h.Plat.Topology.EtcdCount = 1
-	h.Plat.TCM.Enabled = false
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
 	if err := r.ReconcileAll(context.Background(), h); err != nil {
@@ -1221,7 +986,7 @@ func TestReconcileAll_CreatesWorkloads(t *testing.T) {
 	}
 	var pods corev1.PodList
 	_ = c.List(context.Background(), &pods, client.InNamespace("ns"))
-	// storage 1 + etcd 1 (router + tcm disabled)
+	// storage 1 + etcd 1 (router disabled)
 	if len(pods.Items) < 2 {
 		t.Fatalf("pods=%d want >=2", len(pods.Items))
 	}

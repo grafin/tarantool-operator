@@ -61,7 +61,7 @@ func (r *Reconciler) CheckConfigDrift(ctx context.Context, h *cluster.Handle) (b
 		return false, "", nil
 	}
 	if configContentDigest(stored) != configContentDigest([]byte(desired)) {
-		return true, "configuration in storage differs from operator desired state (external change or TCM)", nil
+		return true, "configuration in storage differs from operator desired state (external change)", nil
 	}
 	return false, "", nil
 }
