@@ -1,0 +1,10 @@
+# Shared defaults for TCS matrix cases.
+# Scheduler needs a real scheduler image; enable only in 14-scheduler.yaml / lifecycle.
+scheduler:
+  enabled: false
+backup:
+  enabled: false
+restore:
+  enabled: false
+tls:
+  enabled: false

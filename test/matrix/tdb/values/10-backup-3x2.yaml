@@ -1,0 +1,34 @@
+---
+image:
+  tag: 3.2.0
+podRecovery:
+  enabled: true
+  mode: OnFailure
+backup:
+  destination: s3://tarantooldb/demo-3x2
+  s3SecretName: demo-s3
+  boxBackup:
+    enabled: true
+    schedule: 0 2 * * *
+    retentionCount: 3
+config:
+  groups:
+    storages:
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            storages-001-0: {}
+            storages-001-1: {}
+        replicaset-storage-1:
+          instances:
+            storages-002-0: {}
+            storages-002-1: {}
+        replicaset-storage-2:
+          instances:
+            storages-003-0: {}
+            storages-003-1: {}
+    routers:
+      replicasets:
+        replicaset-router-0:
+          instances:
+            routers-001-0: {}

@@ -1,0 +1,11 @@
+**/*_test.go
+**/bin/
+**/.git/
+docs/
+QUALITY.md
+README.md
+*.md
+.gitlab-ci.yml
+Makefile
+.glint.yaml
+.golangci.yml

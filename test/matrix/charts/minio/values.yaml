@@ -1,0 +1,9 @@
+image: quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z
+imagePullPolicy: IfNotPresent
+rootUser: minioadmin
+rootPassword: minioadmin
+bucket: tarantooldb
+# Jobs image used by post-install Job to create the bucket (rclone).
+jobsImage: push-stage-public-registry.infra.devmail.ru/infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8:v0.1.0
+tolerations: []
+nodeSelector: {}

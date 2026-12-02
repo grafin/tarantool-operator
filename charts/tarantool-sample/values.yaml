@@ -1,0 +1,211 @@
+##############################################################################
+# Standalone plain Tarantool sample chart — full values reference (kind / any kube)
+#
+# Safe defaults: small cluster, most optional features OFF.
+# Enable knobs as needed; see examples/ for overlays.
+# CR mapping: templates/multicr.yaml (TdbCluster + TdbStorage + TdbRouters).
+##############################################################################
+
+app:
+  name: tarantool-sample
+
+# --- Config delivery (TdbCluster.configStorage) ------------------------------
+configDelivery:
+  type: file
+configStorage:
+  tarantool:
+    replicas: 1
+
+# --- Identity ----------------------------------------------------------------
+name: demo
+nameOverride: ""
+fullnameOverride: ""
+namespace: ""
+labels: {}
+annotations: {}
+
+# --- Images ------------------------------------------------------------------
+image:
+  repository: tarantooldb
+  tag: "dev"
+  pullPolicy: IfNotPresent
+
+global:
+  imageRegistry: ""
+
+jobsImage: ""
+
+# --- Credentials -------------------------------------------------------------
+clientPasswordSecret:
+  create: true
+  key: password
+
+# credentials:
+#   users:
+#     appwriter:
+#       passwordSecretRef:
+#         name: demo-writer-password
+#         key: password
+#       roles: [super]
+
+# --- Scheduling (Kubernetes pod templates; topology in config.groups) ----------
+placement:
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+storage:
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  templateLabels: {}
+  templateAnnotations: {}
+  shardTemplateLabels: {}
+  shardTemplateAnnotations: {}
+  persistence:
+    storageClassName: ""
+    dataSize: 1Gi
+    wal:
+      enabled: false
+      size: 1Gi
+      storageClassName: ""
+
+router:
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  templateLabels: {}
+  templateAnnotations: {}
+
+etcd:
+  replicaCount: 1
+  image:
+    repository: etcd
+    tag: "3.5.15"
+    pullPolicy: IfNotPresent
+  podSecurityContext:
+    fsGroup: 1001
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  persistence:
+    storageClassName: ""
+    size: 1Gi
+
+# --- Tarantool 3 config (go-config tier 2/3) -----------------------------------
+config:
+  global:
+    log:
+      level: info
+    memtx:
+      memory: 268435456
+    sharding:
+      bucket_count: 30000
+    snapshot:
+      count: 2
+      by:
+        interval: 3600
+    wal:
+      mode: write
+    replication:
+      timeout: 1
+      failover: election
+  groups:
+    routers:
+      roles: []
+      app:
+        module: ""
+      replicasets:
+        replicaset-router-0:
+          instances:
+            demo-router-0-0: {}
+    storages:
+      roles: []
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            demo-storage-0-0: {}
+
+# --- TLS (iproto) ------------------------------------------------------------
+tls:
+  enabled: false
+  existingSecret: ""
+  mountPath: /etc/tarantool/tls
+
+# --- Trust bundle (outbound TLS: S3/rclone/curl) ------------------------------
+trustBundle:
+  enabled: false
+  existingSecret: ""
+  autoReload: true
+
+# --- TCM (Tarantool Cluster Manager UI) --------------------------------------
+tcm:
+  enabled: false
+  replicaCount: 1
+  resources: {}
+  templateLabels: {}
+  templateAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# --- Backup ------------------------------------------------------------------
+backup:
+  destination: ""
+  s3SecretName: demo-tdb-s3
+  boxBackup:
+    enabled: false
+    schedule: "0 22 * * *"
+    retentionCount: 7
+
+# --- Restore -----------------------------------------------------------------
+restore:
+  enabled: false
+  destination: ""
+  s3SecretName: ""
+  archive: ""
+  kind: auto
+  includeWal: true
+
+# --- Observability (Prometheus) ----------------------------------------------
+observability:
+  enabled: false
+  serviceMonitor: true
+  prometheusRule: true
+  interval: 30s
+  scrapePath: /metrics
+  scheme: ""
+
+# --- Managed Services (operator-owned) ---------------------------------------
+managedServices:
+  router:
+    enabled: false
+    type: ClusterIP
+    annotations: {}
+  routerHeadless:
+    enabled: true
+    annotations: {}
+  storageHeadless:
+    enabled: true
+    annotations: {}
+  additional: []
+
+# --- Pod recovery ------------------------------------------------------------
+podRecovery:
+  enabled: false
+  mode: OnFailure
+
+# --- Cluster lifecycle policies ----------------------------------------------
+pvcRetention: retain
+scaleDownPolicy: Forbid
+primaryUpdateMethod: restart
+
+# --- Jobs ServiceAccount -----------------------------------------------------
+jobsServiceAccount:
+  create: true
+  name: ""

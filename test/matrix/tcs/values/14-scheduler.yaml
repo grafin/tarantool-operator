@@ -1,0 +1,7 @@
+scheduler:
+  enabled: true
+  replicas: 1
+  port: 9999
+
+manualLeaders:
+  storage-0: storage-0-0

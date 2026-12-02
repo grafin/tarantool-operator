@@ -1,0 +1,16 @@
+---
+name: peer
+tcm:
+  enabled: false
+config:
+  groups:
+    storages:
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            storages-001-0: {}
+    routers:
+      replicasets:
+        replicaset-router-0:
+          instances:
+            routers-001-0: {}

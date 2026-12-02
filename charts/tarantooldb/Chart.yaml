@@ -1,0 +1,14 @@
+apiVersion: v2
+name: tarantooldb
+description: Standalone TarantoolDB cluster CR for any Kubernetes (pairs with charts/tdb-operator)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - tarantool
+maintainers:
+  - name: tdb-operator
+dependencies:
+  - name: tarantool-base-app
+    version: "0.1.0"
+    repository: "file://../tarantool-base-app"

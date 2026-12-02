@@ -1,0 +1,8 @@
+# Enables gRPC addons — merge with chart defaults for matrix/local smoke.
+grpc:
+  producerReplicas: 1
+  consumerReplicas: 1
+  consumerCapacity: 1
+
+queues:
+  - name: orders

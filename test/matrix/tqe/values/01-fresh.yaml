@@ -1,0 +1,13 @@
+---
+config:
+  groups:
+    storages:
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            demo-storage-0-0: {}
+    routers:
+      replicasets:
+        replicaset-router-0:
+          instances:
+            demo-router-0-0: {}

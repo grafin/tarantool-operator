@@ -1,0 +1,122 @@
+# Architecture layers for tdb-operator (fe3dback/go-arch-lint v3).
+# Run: make archlint
+#
+# Repo topology:
+#   cmd/internal/test — wiring and e2e
+#   tt                — platform CR/controllers (TtCluster, TtReplicaset)
+#   tdb/tqe/tcs       — product operators; no cross-product imports
+#
+# SDK (pkg/sdk, ADR_OPERATOR_SDK.md):
+#   sdk        — platform engine (pipeline, workload, config, …); import anywhere
+#   sdk-adapt  — kind-free CR→Handle helpers; bridge to tt platform API
+#
+# Generic bridges (deepScan sees product types flowing through signatures):
+#   sdk-adapt, tt-multicr, tt-ctrl — anyProjectDeps islands
+#
+# Tests (*_test.go) are excluded from layer checks.
+version: 3
+
+workdir: .
+
+allow:
+  depOnAnyVendor: true
+  deepScan: true
+
+excludeFiles:
+  - ".*_test\\.go$"
+
+components:
+  cmd:
+    in: cmd/**
+  internal:
+    in: internal/**
+  tt:
+    in: operators/tt/**
+  tt-multicr:
+    in: operators/tt/multicr/**
+  tt-ctrl:
+    in: operators/tt/controller/**
+  tdb:
+    in: operators/tdb/**
+  tqe:
+    in: operators/tqe/**
+  tcs:
+    in: operators/tcs/**
+  test:
+    in: test/**
+  sdk:
+    in: pkg/sdk/**
+  sdk-adapt:
+    in: pkg/sdk/adapt/**
+
+commonComponents:
+  - sdk
+
+deps:
+  # Generic bridges: accept product/platform types via client.Object / generics.
+  sdk-adapt:
+    anyProjectDeps: true
+  tt-multicr:
+    anyProjectDeps: true
+  tt-ctrl:
+    anyProjectDeps: true
+
+  tt:
+    mayDependOn:
+      - tt
+      - tt-multicr
+      - tt-ctrl
+      - sdk-adapt
+
+  tdb:
+    mayDependOn:
+      - tdb
+      - tt
+      - tt-multicr
+      - tt-ctrl
+      - sdk-adapt
+
+  tqe:
+    mayDependOn:
+      - tqe
+      - tt
+      - tt-multicr
+      - tt-ctrl
+      - sdk-adapt
+
+  tcs:
+    mayDependOn:
+      - tcs
+      - tt
+      - tt-multicr
+      - tt-ctrl
+      - sdk-adapt
+
+  cmd:
+    mayDependOn:
+      - internal
+      - tdb
+      - tqe
+      - tcs
+      - tt
+      - sdk-adapt
+
+  internal:
+    mayDependOn:
+      - internal
+      - tdb
+      - tqe
+      - tcs
+      - tt
+      - sdk-adapt
+
+  test:
+    mayDependOn:
+      - cmd
+      - internal
+      - tdb
+      - tqe
+      - tcs
+      - tt
+      - sdk-adapt
+      - test

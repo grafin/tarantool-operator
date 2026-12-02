@@ -1,0 +1,13 @@
+apiVersion: v2
+name: tqe-operator
+description: TQE lifecycle operator (SDK platform + product addons)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - tarantool
+  - operator
+dependencies:
+  - name: tarantool-base-operator
+    version: "0.1.0"
+    repository: "file://../tarantool-base-operator"

@@ -1,0 +1,106 @@
+package workload
+
+import (
+	"context"
+
+	"tarantool-operator/pkg/sdk/cluster"
+
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+const (
+	recreateReasonCentralConfig      = "central-config"
+	recreateReasonPodSecurityContext = "podSecurityContext"
+	recreateReasonResources          = "resources"
+)
+
+// listRolePods returns owned pods for instance+role keyed by name (one List).
+func (r *Reconciler) listRolePods(ctx context.Context, h *cluster.Handle, instance, role string) (map[string]*corev1.Pod, error) {
+	var pods corev1.PodList
+	if err := r.Client.List(ctx, &pods, client.InNamespace(h.Namespace()), client.MatchingLabels(baseLabels(instance, role))); err != nil {
+		return nil, err
+	}
+	out := make(map[string]*corev1.Pod, len(pods.Items))
+	for i := range pods.Items {
+		p := &pods.Items[i]
+		out[p.Name] = p
+	}
+	return out, nil
+}
+
+// lookupAppPod returns the existing storage/router pod, or nil if missing / just deleted
+// for recreate (central-config env, trust-bundle, resources, or headless DNS identity drift).
+// cached may be a pod from listRolePods (avoids per-replica Get). Empty wantTrust fetches once.
+func (r *Reconciler) lookupAppPod(
+	ctx context.Context,
+	h *cluster.Handle,
+	name, hostname, subdomain string,
+	cached *corev1.Pod,
+	wantTrust string,
+) (*corev1.Pod, error) {
+	var existing *corev1.Pod
+	if cached != nil {
+		existing = cached
+	} else {
+		key := types.NamespacedName{Namespace: h.Namespace(), Name: name}
+		got := &corev1.Pod{}
+		if err := r.Client.Get(ctx, key, got); err != nil {
+			if apierrors.IsNotFound(err) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		existing = got
+	}
+	if wantTrust == "" {
+		var err error
+		wantTrust, err = TrustBundleFingerprint(ctx, r.Client, h)
+		if err != nil {
+			return nil, err
+		}
+	}
+	wantRes := storageResources(h)
+	if existing.Labels[LabelRole] == RoleRouter {
+		wantRes = routerResources(h)
+	}
+	reason := appPodRecreateReason(existing, h, wantTrust, hostname, subdomain, wantRes, r.DefaultInstanceManagerImage)
+	if reason != "" {
+		if !r.allowPodDelete() {
+			// Budget exhausted: keep the old pod; next reconcile continues the roll.
+			return existing, nil
+		}
+		return nil, deletePodForRecreate(ctx, r.Client, existing, reason)
+	}
+	return existing, nil
+}
+
+// appPodRecreateReason returns a non-empty recreate reason, or "" if the pod may stay.
+func appPodRecreateReason(
+	existing *corev1.Pod,
+	h *cluster.Handle,
+	wantTrust, hostname, subdomain string,
+	wantRes corev1.ResourceRequirements,
+	imDefault string,
+) string {
+	needDNS := existing.Spec.Hostname != hostname || existing.Spec.Subdomain != subdomain
+	switch {
+	case appPodNeedsCentralConfigRecreate(existing, h):
+		return recreateReasonCentralConfig
+	case trustBundlePodNeedsRecreate(existing, wantTrust, TrustBundleAutoReload(h)):
+		return recreateReasonTrustBundle
+	case instanceManagerPodNeedsRecreate(existing, imDefault):
+		return "instance-manager"
+	case podSecurityContextNeedsRecreate(existing, appPodSecurityContext(h)):
+		return recreateReasonPodSecurityContext
+	case containerResourcesNeedRecreate(existing, containerNameTarantool, wantRes):
+		return recreateReasonResources
+	case podExtrasNeedRecreate(existing, roleExtras(h, existing.Labels[LabelRole])):
+		return "pod-extras"
+	case needDNS:
+		return "dns"
+	}
+	return ""
+}

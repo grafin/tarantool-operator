@@ -1,0 +1,189 @@
+##############################################################################
+# Tarantool Queue Enterprise chart — full values reference
+#
+# CR mapping: templates/multicr.yaml (TqeCluster + TqeStorage + TqeRouters).
+##############################################################################
+
+app:
+  name: tarantool-queue
+  useFullnamePrefix: true
+
+# --- Config delivery ---------------------------------------------------------
+configDelivery:
+  type: file
+configStorage:
+  tarantool:
+    replicas: 1
+
+# --- Identity ----------------------------------------------------------------
+name: demo
+nameOverride: ""
+fullnameOverride: ""
+namespace: ""
+labels: {}
+annotations: {}
+
+# --- Images ------------------------------------------------------------------
+image:
+  repository: tarantool-queue
+  tag: "dev"
+  pullPolicy: IfNotPresent
+
+global:
+  imageRegistry: ""
+
+jobsImage: ""
+
+# --- Credentials -------------------------------------------------------------
+clientPasswordSecret:
+  create: true
+  key: password
+
+grpcUserSecrets:
+  create: true
+  key: password
+
+# --- Scheduling (topology in config.groups) ----------------------------------
+placement:
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+storage:
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  templateLabels: {}
+  templateAnnotations: {}
+  shardTemplateLabels: {}
+  shardTemplateAnnotations: {}
+  persistence:
+    storageClassName: ""
+    dataSize: 8Gi
+    wal:
+      enabled: false
+      size: 1Gi
+      storageClassName: ""
+
+router:
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  templateLabels: {}
+  templateAnnotations: {}
+
+etcd:
+  replicaCount: 1
+  image:
+    repository: etcd
+    tag: "3.5.15"
+    pullPolicy: IfNotPresent
+  podSecurityContext:
+    fsGroup: 1001
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  podLabels: {}
+  podAnnotations: {}
+  persistence:
+    storageClassName: ""
+    size: 1Gi
+
+# --- Tarantool 3 config (go-config tier 2/3) -----------------------------------
+# Topology + application roles SSOT: config.groups (same pattern as TDB).
+config:
+  global:
+    log:
+      level: info
+    memtx:
+      memory: 268435456
+    database:
+      use_mvcc_engine: false
+    sharding:
+      bucket_count: 30000
+    snapshot:
+      count: 2
+      by:
+        interval: 3600
+    wal:
+      mode: write
+    replication:
+      timeout: 1
+      failover: election
+  groups:
+    routers:
+      roles:
+        - roles.tqe-router
+        - roles.metrics-export
+      replicasets:
+        replicaset-router-0:
+          instances:
+            demo-router-0-0: {}
+    storages:
+      roles:
+        - roles.tqe-storage
+        - roles.metrics-export
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            demo-storage-0-0: {}
+
+# --- Product knobs (TqeCluster spec) -----------------------------------------
+queues:
+  - name: default
+
+grpc:
+  producerReplicas: 0
+  consumerReplicas: 0
+  consumerCapacity: 0
+
+# --- TLS (iproto) ------------------------------------------------------------
+tls:
+  enabled: false
+  existingSecret: ""
+  mountPath: /etc/tarantool/tls
+
+# --- Backup ------------------------------------------------------------------
+backup:
+  destination: ""
+  s3SecretName: demo-tqe-s3
+  boxBackup:
+    enabled: false
+    schedule: "0 22 * * *"
+    retentionCount: 7
+
+# --- Restore -----------------------------------------------------------------
+restore:
+  enabled: false
+  destination: ""
+  s3SecretName: ""
+  archive: ""
+  kind: auto
+  includeWal: true
+
+# --- Observability (Prometheus) ----------------------------------------------
+observability:
+  enabled: false
+  serviceMonitor: true
+  prometheusRule: true
+  interval: 30s
+  scrapePath: /metrics
+  scheme: ""
+
+# --- Pod recovery ------------------------------------------------------------
+podRecovery:
+  enabled: false
+  mode: OnFailure
+
+# --- Cluster lifecycle policies ----------------------------------------------
+pvcRetention: retain
+scaleDownPolicy: Forbid
+primaryUpdateMethod: recreate
+
+# --- Jobs ServiceAccount -----------------------------------------------------
+jobsServiceAccount:
+  create: true
+  name: ""

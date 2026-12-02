@@ -53,7 +53,7 @@ It must not depend on any closed-source input: code, image, binary, registry or 
   `pkg/sdk/pipeline/pipeline_steps.go` casts it with `.(*workload.Reconciler)`.
   The cast fails for the wrapper type, `wr` is nil, and publish, bootstrap and post-config never run.
   CE needs the vshard bootstrap, so the fix is mandatory.
-  The clean fix passes the underlying `*workload.Reconciler` to the pipeline.
+  The fix adds `workload.ReconcilerOf`, which unwraps `*ClusterEnsurer` for the recovery, config and post-config phases. `ReconcileAll` keeps running on the original ensurer, because the wrapper deliberately reconciles cluster-wide objects only.
   A regression test fails if the config phase is skipped.
 - Bootstrap is an operator-run Job. It no longer needs the `app.vshard_bootstrapper` module from the TDB image.
 - Defaults point to public images: `tarantool/tarantool` as the base and a jobs image
@@ -166,3 +166,12 @@ Found while running tdb-operator on k3s with podman:
 - The operator does not assume a default StorageClass. The new chart requires the value or documents it clearly.
 - The operator renders the TCM cluster id `00000000-0000-0000-0000-000000000000`, which collides with TCM's
   default cluster. Goes away with TCM.
+
+## Known issues carried over
+
+- PVC replace races the replicaset controller on the multi-CR path.
+  - The cluster pipeline deletes the pod and the PVC.
+  - The TtReplicaset controller does not read the pvc-replace annotation. It may recreate both at once, so the gate may delete the replacement again until the annotation clears.
+  - The feature is opt-in through the annotation.
+  - Fix idea: make the replicaset controller skip creating pods and PVCs for the named claim while the annotation is set.
+  - It needs a matrix test before PVC replace is advertised.

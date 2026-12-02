@@ -1,0 +1,21 @@
+# Same idea as tarantool/tqe/message-queue Dockerfile:
+# DIST archive must contain top-level message-queue-ee/
+ARG BASE_IMAGE=registry.red-soft.ru/ubi8/ubi-minimal:8.0.3-260804
+FROM ${BASE_IMAGE}
+
+ARG DIST
+ADD ${DIST} /
+
+RUN microdnf install -y tar gzip \
+    && microdnf clean all \
+    && if [ ! -d /message-queue-ee ]; then \
+         echo "expected /message-queue-ee from DIST" >&2; ls -la /; exit 1; \
+       fi \
+    && echo 'tqe:x:1000:' >> /etc/group \
+    && echo 'tqe:x:1000:1000::/message-queue-ee:/sbin/nologin' >> /etc/passwd \
+    && chown -R 1000:1000 /message-queue-ee
+
+ENV PATH="/message-queue-ee:${PATH}"
+USER 1000:1000
+WORKDIR /message-queue-ee
+CMD ["./message-queue-ee"]

@@ -1,0 +1,57 @@
+# Corp overlays for charts/tarantool-sample (plain Tarantool; placeholders by matrix helm helper).
+# Topology SSOT: config.groups.*.replicasets/instances; group CR counts synced by operator.
+
+name: demo
+
+configDelivery:
+  type: file
+
+global:
+  imageRegistry: ""
+
+image:
+  repository: __APP_IMAGE_REPOSITORY__
+  tag: "__APP_TAG__"
+  pullPolicy: Never
+
+jobsImage: "__JOBS_IMAGE__"
+
+storage:
+  persistence:
+    storageClassName: standard
+    dataSize: 1Gi
+
+router: {}
+
+etcd:
+  replicaCount: 1
+  image:
+    repository: __ETCD_REPO__
+    tag: "__ETCD_TAG__"
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 1Gi
+
+tcm:
+  enabled: false
+
+backup:
+  boxBackup:
+    enabled: false
+
+config:
+  groups:
+    routers:
+      roles: []
+      app:
+        module: ""
+      replicasets:
+        replicaset-router-0:
+          instances:
+            demo-router-0-0: {}
+    storages:
+      roles: []
+      replicasets:
+        replicaset-storage-0:
+          instances:
+            demo-storage-0-0: {}

@@ -1,0 +1,184 @@
+##############################################################################
+# Standalone tcs-operator chart — full values reference (kind / any kube)
+#
+# Installs: CRD (templates from files/crds/) + ServiceAccount + RBAC + lifecycle Deployment.
+# Safe defaults for kind. Override images for stage/prod registries.
+#
+# CRDs are in templates (not Helm's crds/ folder) so `helm upgrade` updates the schema.
+#
+#   helm upgrade --install tcs-op ./charts/tcs-operator -n tcs-system \
+#     --create-namespace
+##############################################################################
+
+# --- CRD (install + upgrade via Helm templates) ------------------------------
+crds:
+  install: true
+  keep: true
+
+operator:
+  apiGroup: columnstore.dataplatform.vk.team
+  extraSelectorLabels:
+    control-plane: lifecycle-manager
+  webhook:
+    validateName: vtcscluster.kb.io
+    mutateName: mtcscluster.kb.io
+    resource: tcsclusters
+    validatePath: /validate-columnstore-dataplatform-vk-team-v1alpha1-tcscluster
+    mutatePath: /mutate-columnstore-dataplatform-vk-team-v1alpha1-tcscluster
+
+# --- Helm naming -------------------------------------------------------------
+nameOverride: ""
+fullnameOverride: "tcs-operator"
+
+namespace: ""
+#   tcs-system
+
+commonLabels: {}
+#   team: tcs
+
+# --- Lifecycle manager image -------------------------------------------------
+image:
+  repository: tcs-operator
+  tag: "dev"
+  pullPolicy: IfNotPresent
+  # full: registry.example/…/tcs-operator:v0.1.0
+
+imageRegistry: ""
+#   registry.infra.mail.ru:5010
+
+imagePullSecrets: []
+#   - name: regcred
+
+# --- Jobs image (passed as --jobs-image) -------------------------------------
+jobsImage:
+  repository: infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8
+  tag: v0.1.0
+  pullPolicy: IfNotPresent
+  # full: registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
+
+# Instance Manager image for storage pods (contains /tdb-im).
+# Empty → same as operator image.
+instanceManager:
+  image:
+    repository: ""
+    tag: ""
+    full: ""
+
+# --- Controller runtime ------------------------------------------------------
+replicaCount: 1
+
+# tdb-operator only (ignored by tcs-manager).
+reconcileMode: cntdb
+edition: ce
+
+leaderElect: true
+
+# tdb-operator only (ignored by tcs-manager).
+maxConcurrentReconciles: 10
+
+shardParallelism: 4
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  # minAvailable: 1
+
+# tcs-manager serves plain HTTP metrics on :8080 (no --metrics-secure yet).
+metrics:
+  secure: false
+  bindAddress: ":8080"
+  service:
+    enabled: false
+    type: ClusterIP
+    port: 8080
+    annotations: {}
+
+health:
+  bindAddress: ":8081"
+  livenessProbe:
+    initialDelaySeconds: 15
+    periodSeconds: 20
+  readinessProbe:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+extraArgs: []
+#   - --zap-log-level=debug
+
+env: []
+envFrom: []
+
+hostNetwork: false
+
+# --- Admission webhook -------------------------------------------------------
+webhook:
+  enabled: false
+  port: 9443
+  secretName: ""
+  certDir: /tmp/k8s-webhook-server/serving-certs
+  certManager: false
+  extraDNSNames: []
+  extraIPs: []
+  url: ""
+  caBundle: ""
+  failurePolicy: Fail
+  timeoutSeconds: 10
+
+# tdb-operator only (ignored by tcs-manager).
+trustBundle:
+  enabled: false
+  existingSecret: ""
+  mountPath: /etc/pki/ca-trust/extracted/dp
+  key: ca-bundle.crt
+
+# --- ServiceAccount ----------------------------------------------------------
+serviceAccount:
+  create: true
+  name: tcs-operator-controller-manager
+  annotations: {}
+
+rbac:
+  create: true
+  # tdb-operator only (namespaced Secret Roles).
+  secretNamespaces: []
+  #   - tcs-demo
+
+# --- Pod template ------------------------------------------------------------
+podLabels: {}
+
+podAnnotations:
+  kubectl.kubernetes.io/default-container: manager
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+priorityClassName: ""
+
+terminationGracePeriodSeconds: 10
+
+resources:
+  limits:
+    cpu: "2"
+    memory: 2Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+extraVolumes: []
+extraVolumeMounts: []

@@ -1,0 +1,27 @@
+# Shared app defaults for matrix cases (merged under corp base template).
+scaleDownPolicy: Force
+config:
+  global:
+    memtx:
+      memory: 134217728
+    sharding:
+      bucket_count: 3000
+    log:
+      level: info
+# Steady-state storage resources (↑ via 17-resources-up, ↓ via 18-resources-down).
+resources:
+  storage:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+tcm:
+  enabled: false
+backup:
+  boxBackup: { enabled: false }
+podRecovery:
+  enabled: false
+tls:
+  enabled: false

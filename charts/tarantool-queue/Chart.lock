@@ -1,0 +1,6 @@
+dependencies:
+- name: tarantool-base-app
+  repository: file://../tarantool-base-app
+  version: 0.1.0
+digest: sha256:0b9f35f54a76dca1c91a865eae9ee797ba4f99f607c76e2bb41112c0eeb5a560
+generated: "2026-08-26T07:01:42.737194+03:00"

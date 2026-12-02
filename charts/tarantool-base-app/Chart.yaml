@@ -1,0 +1,5 @@
+apiVersion: v2
+name: tarantool-base-app
+description: Shared Helm library templates for TarantoolDB/TQE/TCS application charts
+type: library
+version: 0.1.0

@@ -1,0 +1,23 @@
+# Same layout as tarantool/tdb/tarantooldb Dockerfile (release-3x):
+# COPY for_deploy tgz → /app/tarantooldb
+ARG BASE_IMAGE=registry.red-soft.ru/ubi7/ubi-minimal:7.3.6-260713
+FROM ${BASE_IMAGE}
+
+ARG FOR_DEPLOY_FILENAME
+COPY ${FOR_DEPLOY_FILENAME} /tmp/pkg.tar.gz
+
+RUN microdnf install -y tar gzip \
+    && microdnf clean all \
+    && mkdir -p /app /data \
+    && tar -xzf /tmp/pkg.tar.gz -C /app \
+    && rm -f /tmp/pkg.tar.gz \
+    && if [ -d /app/tarantooldb ]; then true; \
+       elif [ -d /app/app ]; then mv /app/app /app/tarantooldb; \
+       else echo "expected tarantooldb/ at archive root" >&2; ls -la /app; exit 1; fi \
+    && chmod -R a+rX /app/tarantooldb
+
+ENV PATH="/app/tarantooldb:${PATH}"
+ENV TT_MEMTX_DIR=/data
+ENV TT_WAL_DIR=/data
+WORKDIR /app/tarantooldb
+CMD ["sh", "-c", "tarantool ${TT_RUN_OPTIONS}"]

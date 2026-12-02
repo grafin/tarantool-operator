@@ -1,0 +1,18 @@
+writerPassword: writerpass123
+# When true, emit demo-tls-certificate (self-signed via Helm genCA/genSignedCert).
+tls:
+  enabled: false
+  # DNS SANs for iproto/tt (extend for larger topologies).
+  hosts:
+    - localhost
+    - tarantooldb
+  # Cluster instance names whose pods share this cert (demo + peer for extrepl).
+  instances:
+    - demo
+    - peer
+s3:
+  # When set, copy-style demo-s3 pointing at shared MinIO NS (optional).
+  enabled: false
+  minioNamespace: tdb-mx-minio
+  rootUser: minioadmin
+  rootPassword: minioadmin

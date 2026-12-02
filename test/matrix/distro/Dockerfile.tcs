@@ -1,0 +1,23 @@
+# Slim wrap of `tt pack tgz` / Customer Zone TCS archive (not full upstream
+# docker/tcs.Dockerfile which needs source + tarantool-enterprise build-context).
+ARG BASE_IMAGE=registry.red-soft.ru/ubi8/ubi-minimal:8.0.3-260804
+FROM ${BASE_IMAGE}
+
+ARG FOR_DEPLOY_FILENAME
+COPY ${FOR_DEPLOY_FILENAME} /tmp/pkg.tar.gz
+
+RUN microdnf install -y tar gzip \
+    && microdnf clean all \
+    && mkdir -p /opt \
+    && tar -xzf /tmp/pkg.tar.gz -C /opt \
+    && rm -f /tmp/pkg.tar.gz \
+    && APPDIR="$(find /opt -maxdepth 2 -type d \( -name 'tarantool_column_store' -o -name 'tarantool-columnstore' \) | head -1)" \
+    && if [ -z "$APPDIR" ]; then echo "TCS app dir not found" >&2; find /opt -maxdepth 3 -type d; exit 1; fi \
+    && mkdir -p /app \
+    && ln -sfn "$APPDIR" /app/tcs \
+    && chmod -R a+rX /app/tcs
+
+ENV PATH="/app/tcs:${PATH}"
+WORKDIR /app/tcs
+# Operator/IM normally override command; keep a safe default.
+CMD ["tarantool"]

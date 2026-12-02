@@ -1,0 +1,38 @@
+# Helm chart dependencies (regenerate: make charts-deps)
+**/*.tgz
+
+# go-arch-lint graph (make archlint / go-arch-lint graph)
+go-arch-lint-graph.svg
+
+# CI-local tools (scripts/ensure-helm.sh)
+.ci/
+
+# Build output
+bin/
+
+# go test -c binaries
+*.test
+
+# Coverage (make cover)
+coverage.out
+coverage.raw
+coverage.html
+*.coverprofile
+
+# IDE / editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+
+# Delve
+__debug_bin*
+
+# Local secrets
+.env
+.env.*
+!.env.example

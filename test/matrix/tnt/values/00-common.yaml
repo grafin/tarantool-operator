@@ -1,0 +1,8 @@
+# Shared defaults for plain Tarantool (tarantool-sample) matrix cases.
+backup:
+  boxBackup:
+    enabled: false
+restore:
+  enabled: false
+tls:
+  enabled: false
