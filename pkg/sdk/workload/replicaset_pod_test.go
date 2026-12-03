@@ -3,6 +3,7 @@ package workload
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -952,58 +953,64 @@ func TestReconcileReplicaset_RecreateReasons(t *testing.T) {
 	}
 }
 
-func TestReconcileReplicaset_RecreateDeleteBudget(t *testing.T) {
+// The roll gate dominates the delete budget: even a budget of two deletes one
+// pod at a time, and the next pod waits until the replacement is Ready.
+func TestReconcileReplicaset_RollsOnePodAtATime(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name        string
-		budget      int
-		wantDeletes int
-		incomplete  bool
-	}{
-		{name: "budget 1", budget: 1, wantDeletes: 1, incomplete: true},
-		{name: "budget 2", budget: 2, wantDeletes: 2, incomplete: false},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, budget := range []int{1, 2} {
+		t.Run(fmt.Sprintf("budget %d", budget), func(t *testing.T) {
 			t.Parallel()
 			f := newRSFixture(t, testHandle(), RoleStorage, 2)
 			f.mustReconcile()
-
+			f.setReady(true)
 			f.h.Plat.Storage.Resources.Requests = corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}
-			f.r.MaxPodDeletesPerReconcile = tc.budget
-			f.r.BeginWorkloadsPass()
+			f.r.MaxPodDeletesPerReconcile = budget
+
 			f.resetCalls()
 			f.mustReconcile()
-
-			if n := f.count("delete", "Pod"); n != tc.wantDeletes {
-				t.Fatalf("pod deletes = %d, want %d", n, tc.wantDeletes)
+			if n := f.count("delete", "Pod"); n != 1 {
+				t.Fatalf("first pass pod deletes = %d, want 1", n)
 			}
-			if got := f.r.IsWorkloadsIncomplete(); got != tc.incomplete {
-				t.Fatalf("IsWorkloadsIncomplete = %v, want %v", got, tc.incomplete)
+			if !f.r.IsWorkloadsIncomplete() {
+				t.Fatal("the deferred second pod must report incomplete")
 			}
-			// Replicas roll before the primary, so rs-a-1 goes first. The deleted
-			// pod comes back on the next pass, because its name is taken until then.
+			// Replicas roll before the primary, so rs-a-1 goes first. Its name
+			// is taken until the deletion lands, so the replacement comes next.
 			f.mustReconcile()
 			rsRequireQty(t, rsAppContainer(t, f.pod("rs-a-1")).Resources.Requests[corev1.ResourceCPU], "2")
-			if tc.budget == 1 {
-				if got := rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests; len(got) != 0 {
-					t.Fatalf("rs-a-0 requests = %v, want the stale pod kept", got)
-				}
-				// The next pass continues the roll.
-				f.r.BeginWorkloadsPass()
-				f.resetCalls()
-				f.mustReconcile()
-				if n := f.count("delete", "Pod"); n != 1 {
-					t.Fatalf("second pass pod deletes = %d, want 1", n)
-				}
-				if f.r.IsWorkloadsIncomplete() {
-					t.Fatal("second pass should finish the roll")
-				}
-				// The deleted primary comes back on the third pass.
-				f.mustReconcile()
-				rsRequireQty(t, rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests[corev1.ResourceCPU], "2")
+			if got := rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests; len(got) != 0 {
+				t.Fatalf("rs-a-0 requests = %v, want the stale pod kept while rs-a-1 is down", got)
 			}
+			f.mustReconcile()
+			if n := f.count("delete", "Pod"); n != 1 {
+				t.Fatalf("pod deletes = %d while the replacement is not ready, want 1", n)
+			}
+
+			f.setReady(true)
+			f.mustReconcile()
+			if n := f.count("delete", "Pod"); n != 2 {
+				t.Fatalf("pod deletes = %d once the replacement is ready, want 2", n)
+			}
+			if f.r.IsWorkloadsIncomplete() {
+				t.Fatal("the last stale pod is gone, nothing is deferred")
+			}
+			f.mustReconcile()
+			rsRequireQty(t, rsAppContainer(t, f.pod("rs-a-0")).Resources.Requests[corev1.ResourceCPU], "2")
 		})
+	}
+}
+
+// A pod that is down itself may be replaced at once: that is the fix for a
+// crashing or unschedulable pod, and it holds no serving capacity.
+func TestReconcileReplicaset_DownPodIsReplacedWithoutWaiting(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.mustReconcile()
+	f.h.Plat.Storage.Resources.Requests = corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}
+	f.resetCalls()
+	f.mustReconcile()
+	if n := f.count("delete", "Pod"); n != 1 {
+		t.Fatalf("pod deletes = %d, want 1 for an unready pod", n)
 	}
 }
 
@@ -1658,4 +1665,27 @@ func TestReconcileReplicaset_PodTemplateChangeRolls(t *testing.T) {
 			t.Fatalf("changed %d objects: %+v", n, f.calls)
 		}
 	})
+}
+
+// A roll must not take a second pod down while the first replacement is not
+// ready, or a three-pod replicaset loses quorum.
+func TestReconcileReplicaset_RollWaitsForReplacementReady(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 3)
+	f.mustReconcile()
+	f.setReady(true)
+	f.h.Plat.Storage.Resources.Requests = corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}
+	f.resetCalls()
+	f.mustReconcile() // deletes the first stale pod
+	f.mustReconcile() // creates its replacement, which is not ready
+	f.mustReconcile()
+	f.mustReconcile()
+	if n := f.count("delete", "Pod"); n != 1 {
+		t.Fatalf("pod deletes = %d while the replacement is not ready, want 1", n)
+	}
+	f.setReady(true)
+	f.mustReconcile()
+	if n := f.count("delete", "Pod"); n != 2 {
+		t.Fatalf("pod deletes = %d after the replacement is ready, want 2", n)
+	}
 }

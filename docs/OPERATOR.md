@@ -134,7 +134,11 @@ A replicaset can carry a `podTemplate` overlay. The operator builds the pod from
 | `securityContext` | Merged field by field. The operator sets `fsGroup` only when the overlay leaves it unset. |
 | `containers` | The overlay cannot remove the `tarantool` container. A patch without containers keeps the base ones. |
 
-A change to the overlay or to the platform placement replaces the pods of that replicaset, like a StatefulSet template change. The replacement follows the pod delete budget, so a large replicaset rolls over several reconciles. A pod without the `podTemplateHash` annotation counts as stale.
+A change to the overlay or to the platform placement replaces the pods of that replicaset, like a StatefulSet template change.
+
+### Rolling pods
+
+Every spec-driven pod replacement (overlay, placement, resources, Secret switches, extras) rolls one pod at a time per replicaset. A pod is deleted only when every other pod of the replicaset is Running and Ready. The replacement must become Ready before the next pod goes. A pod that is itself down can be replaced at once, because that is the fix for it. Different replicasets roll in parallel. While a roll waits, the cluster reports `WorkloadsIncomplete`. A pod without the `podTemplateHash` annotation counts as stale.
 
 ## Metrics
 

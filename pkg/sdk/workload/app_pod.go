@@ -44,6 +44,7 @@ func (r *Reconciler) lookupAppPod(
 	cached *corev1.Pod,
 	wantTrust string,
 	wantSC *corev1.PodSecurityContext,
+	allowDelete func() bool,
 ) (*corev1.Pod, error) {
 	var existing *corev1.Pod
 	if cached != nil {
@@ -72,7 +73,7 @@ func (r *Reconciler) lookupAppPod(
 	}
 	reason := appPodRecreateReason(existing, h, wantTrust, hostname, subdomain, wantRes, wantSC, r.DefaultInstanceManagerImage)
 	if reason != "" {
-		if !r.allowPodDelete() {
+		if !allowDelete() {
 			// Budget exhausted: keep the old pod; next reconcile continues the roll.
 			return existing, nil
 		}

@@ -71,6 +71,7 @@ func (r *Reconciler) ReconcileReplicaset(ctx context.Context, rw ReplicasetWorkl
 	}
 	wanted := map[string]struct{}{}
 	ordinals := replicaOrdinals(int(rw.Replicas))
+	gate := newRollGate(rw, existing, ordinals)
 	for _, ord := range ordinals {
 		podName := sdknaming.InstanceName(rw.Name, ord)
 		wanted[podName] = struct{}{}
@@ -80,7 +81,7 @@ func (r *Reconciler) ReconcileReplicaset(ctx context.Context, rw ReplicasetWorkl
 				return fmt.Errorf("replicaset %s: PVCs for %s: %w", rw.Name, podName, err)
 			}
 		}
-		if err := r.ensureReplicasetPod(ctx, rw, instance, role, ord, podName, cached, wantTrust, wantFP); err != nil {
+		if err := r.ensureReplicasetPod(ctx, rw, instance, role, ord, podName, cached, wantTrust, wantFP, gate); err != nil {
 			return fmt.Errorf("replicaset %s: pod %s: %w", rw.Name, podName, err)
 		}
 	}
@@ -237,7 +238,21 @@ func (r *Reconciler) ensureReplicasetPod(
 	podName string,
 	cached *corev1.Pod,
 	wantTrust, wantFP string,
+	gate *rollGate,
 ) error {
+	// A delete needs the roll gate and the budget. A granted delete marks the
+	// pod as down, so no second pod goes while the first one is away.
+	allowDelete := func() bool {
+		if !gate.allow(podName) {
+			r.markWorkloadsIncomplete()
+			return false
+		}
+		if !r.allowPodDelete() {
+			return false
+		}
+		gate.deleted(podName)
+		return true
+	}
 	labels := replicasetPodLabels(rw, instance)
 	labels[LabelReplica] = fmt.Sprintf("%d", ordinal)
 	if role == RoleStorage {
@@ -274,7 +289,7 @@ func (r *Reconciler) ensureReplicasetPod(
 	if cached != nil && cached.Annotations[AnnotationPodTemplateHash] != wantTmpl {
 		// The overlay or the platform placement changed. Scheduling fields cannot
 		// change on a live pod, so the pod is replaced under the delete budget.
-		if !r.allowPodDelete() {
+		if !allowDelete() {
 			return nil
 		}
 		return deletePodForRecreate(ctx, r.Client, cached, recreateReasonPodTemplate)
@@ -285,7 +300,7 @@ func (r *Reconciler) ensureReplicasetPod(
 		!podSecurityContextNeedsRecreate(cached, wantSC) {
 		return nil
 	}
-	existing, err := r.lookupAppPod(ctx, rw.Cluster, podName, podName, headless, cached, wantTrust, wantSC)
+	existing, err := r.lookupAppPod(ctx, rw.Cluster, podName, podName, headless, cached, wantTrust, wantSC, allowDelete)
 	if err != nil {
 		return err
 	}

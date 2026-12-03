@@ -215,7 +215,7 @@ func (r *Reconciler) ensureStoragePod(ctx context.Context, h *cluster.Handle, in
 		!podSecurityContextNeedsRecreate(cached, appPodSecurityContext(h)) {
 		return nil
 	}
-	existing, err := r.lookupAppPod(ctx, h, name, name, id.ServiceName(instance), cached, wantTrust, appPodSecurityContext(h))
+	existing, err := r.lookupAppPod(ctx, h, name, name, id.ServiceName(instance), cached, wantTrust, appPodSecurityContext(h), r.allowPodDelete)
 	if err != nil {
 		return err
 	}

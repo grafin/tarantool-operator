@@ -42,6 +42,13 @@ func (r *Reconciler) allowPodDelete() bool {
 	return true
 }
 
+// markWorkloadsIncomplete records that a recreate was deferred.
+func (r *Reconciler) markWorkloadsIncomplete() {
+	r.mutateMu.Lock()
+	defer r.mutateMu.Unlock()
+	r.WorkloadsIncomplete = true
+}
+
 func (r *Reconciler) IsWorkloadsIncomplete() bool {
 	r.mutateMu.Lock()
 	defer r.mutateMu.Unlock()

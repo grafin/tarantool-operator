@@ -161,7 +161,10 @@ func (f *rsFixture) writes() int {
 	return n
 }
 
+// reconcile mimics production, where every TtReplicaset reconcile builds a
+// fresh Reconciler and so starts with an empty delete budget.
 func (f *rsFixture) reconcile() error {
+	f.r.BeginWorkloadsPass()
 	return f.r.ReconcileReplicaset(context.Background(), f.rw)
 }
 
@@ -169,6 +172,23 @@ func (f *rsFixture) mustReconcile() {
 	f.t.Helper()
 	if err := f.reconcile(); err != nil {
 		f.t.Fatalf("reconcile: %v", err)
+	}
+}
+
+// setReady fakes the kubelet: every pod reports Running and Ready, or not.
+func (f *rsFixture) setReady(ready bool) {
+	f.t.Helper()
+	for _, n := range f.podNames() {
+		p := f.pod(n)
+		status, phase := corev1.ConditionFalse, corev1.PodPending
+		if ready {
+			status, phase = corev1.ConditionTrue, corev1.PodRunning
+		}
+		p.Status.Phase = phase
+		p.Status.Conditions = []corev1.PodCondition{{Type: corev1.PodReady, Status: status}}
+		if err := f.c.Status().Update(context.Background(), p); err != nil {
+			f.t.Fatal(err)
+		}
 	}
 }
 

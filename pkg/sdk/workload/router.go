@@ -81,7 +81,7 @@ func (r *Reconciler) ensureRouterPod(ctx context.Context, h *cluster.Handle, ins
 		return nil
 	}
 	headless := instance + "-router"
-	existing, err := r.lookupAppPod(ctx, h, name, name, headless, cached, wantTrust, appPodSecurityContext(h))
+	existing, err := r.lookupAppPod(ctx, h, name, name, headless, cached, wantTrust, appPodSecurityContext(h), r.allowPodDelete)
 	if err != nil {
 		return err
 	}
