@@ -15,7 +15,7 @@ FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2
 
-.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci
+.PHONY: images image-operator image-jobs image-app generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci
 
 tidy:
 	go mod tidy
@@ -145,6 +145,22 @@ e2e:
 # Kind wiring e2e (SKIP if kind not installed).
 e2e-kind:
 	./test/e2e/kind.sh
+
+# Container images. CONTAINER_TOOL=podman works too.
+CONTAINER_TOOL ?= docker
+IMAGE_REGISTRY ?=
+IMAGE_TAG ?= dev
+
+images: image-operator image-jobs image-app
+
+image-operator:
+	$(CONTAINER_TOOL) build -t $(IMAGE_REGISTRY)tarantool-operator:$(IMAGE_TAG) -f Dockerfile .
+
+image-jobs:
+	$(CONTAINER_TOOL) build -t $(IMAGE_REGISTRY)tarantool-jobs:$(IMAGE_TAG) -f Dockerfile.jobs .
+
+image-app:
+	$(CONTAINER_TOOL) build -t $(IMAGE_REGISTRY)tarantool-app:$(IMAGE_TAG) -f Dockerfile.tarantool .
 
 vet:
 	go vet ./...

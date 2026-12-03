@@ -9,7 +9,7 @@ NS="${NS:-tdb-e2e}"
 CRD_DIR="${CRD_DIR:-$ROOT/charts/tarantool-operator/files/crds}"
 SAMPLE="${SAMPLE:-$ROOT/test/e2e/fixtures/cluster.yaml}"
 MANAGER="${MANAGER:-$ROOT/bin/manager}"
-JOBS_IMAGE="${JOBS_IMAGE:-example/tarantool-tt:e2e}"
+JOBS_IMAGE="${JOBS_IMAGE:-example/tarantool-jobs:e2e}"
 KEEP="${KEEP:-0}"
 
 log() { printf '+ %s\n' "$*"; }

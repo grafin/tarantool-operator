@@ -12,7 +12,7 @@ const (
 	imMountPath            = "/im"
 	imBinaryPath           = "/im/tarantool-im"
 	imProbePort            = int32(8083)
-	defaultIMChild         = "/usr/local/bin/tarantool"
+	defaultIMChild         = "/usr/bin/tarantool"
 	imInitName             = "install-tarantool-im"
 	containerNameTarantool = "tarantool"
 )

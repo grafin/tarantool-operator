@@ -1,0 +1,25 @@
+# Reference application image: Tarantool CE with the Lua modules the examples
+# use (vshard for sharding, crud for the router and storage roles, metrics for
+# the metrics-export role). It shows the contract. Bring your own image when
+# the application needs more.
+#
+#   docker build -f Dockerfile.tarantool -t tarantool-app:dev .
+#
+# The operator needs from an app image:
+#   - /usr/bin/tarantool, the path the instance manager supervises
+#   - the Lua modules named in config.groups.*.roles
+#   - nothing else: the operator injects the instance manager and the config
+ARG TARANTOOL_VERSION=3.9
+
+FROM docker.io/tarantool/tarantool:${TARANTOOL_VERSION}
+# Empty means the newest release. Set a version to pin it.
+ARG VSHARD_VERSION=
+ARG CRUD_VERSION=
+ARG METRICS_VERSION=
+# The image working directory is /opt/tarantool, and Tarantool searches
+# ./.rocks there, so rocks installed here need no path changes.
+WORKDIR /opt/tarantool
+RUN set -eux; \
+    tt rocks install vshard ${VSHARD_VERSION}; \
+    tt rocks install metrics ${METRICS_VERSION}; \
+    tt rocks install crud ${CRUD_VERSION}

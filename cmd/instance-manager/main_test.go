@@ -62,11 +62,11 @@ func TestNewSupervisedCmdRequiresAbs(t *testing.T) {
 	if _, err := newSupervisedCmd(context.Background(), []string{"tarantool"}); err == nil {
 		t.Fatal("expected error for relative binary")
 	}
-	cmd, err := newSupervisedCmd(context.Background(), []string{"/usr/local/bin/tarantool", "--name", "x"})
+	cmd, err := newSupervisedCmd(context.Background(), []string{"/usr/bin/tarantool", "--name", "x"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cmd.Path != "/usr/local/bin/tarantool" {
+	if cmd.Path != "/usr/bin/tarantool" {
 		t.Fatalf("path=%q", cmd.Path)
 	}
 }
