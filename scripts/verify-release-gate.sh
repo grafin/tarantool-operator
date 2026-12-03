@@ -19,8 +19,8 @@ echo "==> CE smoke (ce helm template)"
 helm template smoke ./charts/tarantooldb -n tdb-demo \
   -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
 if ! helm template smoke ./charts/tarantooldb -n tdb-demo \
-  -f ./charts/tarantooldb/examples/ce.yaml | grep -q 'kind: TdbCluster'; then
-  fail "ce example must render TdbCluster"
+  -f ./charts/tarantooldb/examples/ce.yaml | grep -q 'kind: TarantoolCluster'; then
+  fail "ce example must render TarantoolCluster"
 fi
 if ! helm template smoke ./charts/tarantooldb -n tdb-demo \
   -f ./charts/tarantooldb/examples/ce.yaml | grep -q 'file: {}'; then

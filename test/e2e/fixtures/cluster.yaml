@@ -12,7 +12,7 @@ stringData:
   password: e2e
 ---
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbCluster
+kind: TarantoolCluster
 metadata:
   name: demo
   namespace: tdb-e2e
@@ -28,7 +28,7 @@ spec:
     file: {}
 ---
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbStorage
+kind: TarantoolStorage
 metadata:
   name: demo-storage
   namespace: tdb-e2e
@@ -38,7 +38,7 @@ spec:
   replicas: 1
 ---
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbRouters
+kind: TarantoolRouters
 metadata:
   name: demo-router
   namespace: tdb-e2e

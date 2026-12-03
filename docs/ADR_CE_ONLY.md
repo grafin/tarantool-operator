@@ -24,11 +24,11 @@ Status: accepted
 ## Validation
 
 - Webhooks reject `spec.configDelivery.type` other than empty or `file`.
-- Webhooks require `spec.configStorage.file` on `TdbCluster`.
+- Webhooks require `spec.configStorage.file` on `TarantoolCluster`.
 - The rules live in `pkg/sdk/config/validate_ce.go`.
 - The fields `configStorage.etcd`, `.tarantool` and `.integrity` no longer exist in the API. The API server prunes them and the webhook cannot see them.
 - kubectl 1.27 and later reject unknown fields by default (`--validate=strict`). Older clients and `--validate=false` drop them silently.
-- A `TdbCluster` stored with `configStorage.etcd` reads back as `configStorage: {}` after pruning. The webhook then rejects every update to it, including removing the finalizer. Before upgrading, edit such an object to `configStorage: {file: {}}` or delete it.
+- A `TarantoolCluster` stored with `configStorage.etcd` reads back as `configStorage: {}` after pruning. The webhook then rejects every update to it, including removing the finalizer. Before upgrading, edit such an object to `configStorage: {file: {}}` or delete it.
 
 ## No upgrade path from tdb-operator
 

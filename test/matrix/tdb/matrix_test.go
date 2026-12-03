@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func product() harness.Product { return harness.ProductTDB() }
+func product() harness.Product { return harness.ProductTarantool() }
 
 func Test_1x1(t *testing.T) {
 	harness.Doing(t, "1×1 fresh cluster", "seed + assert control key")

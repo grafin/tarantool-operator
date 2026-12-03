@@ -2,9 +2,9 @@
 
 Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only — no invented promote/fence/drain Jobs.
 
-> **Охват:** этот runbook — **TarantoolDB** (`TdbCluster` + group CRs). Установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Охват:** этот runbook — **TarantoolDB** (`TarantoolCluster` + group CRs). Установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Product CR graph:** `TdbCluster` + `TdbStorage` + `TdbRouters` (+ ops CRs `TdbBackup`, `TdbRestore`; full backup on `TdbCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantooldb/examples/ce.yaml) (`configDelivery.type: file`).
+**Product CR graph:** `TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters` (+ ops CRs `TarantoolBackup`, `TarantoolRestore`; full backup on `TarantoolCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantooldb/examples/ce.yaml) (`configDelivery.type: file`).
 
 **Architecture contract:** [ARCHITECTURE.md](ARCHITECTURE.md) (pipeline, package ownership, non-goals). This file is the ops runbook.
 
@@ -25,7 +25,7 @@ Target architecture mirrors CloudNativePG:
 
 - On Spec change: pods stamped with `instance-workloads-fp`; already-current pods are skipped. Spec-driven **recreates are budgeted (1 delete per reconcile**, replicas before primaries). The fingerprint is compared per pod. No CR-level annotation exists.
 - Pod watches enqueue only on phase / deletion / key label changes (not every container-ready RV).
-- `mapPod` uses a field index on `TdbCluster` instance (fallback full NS list if index unavailable).
+- `mapPod` uses a field index on `TarantoolCluster` instance (fallback full NS list if index unavailable).
 - `--max-concurrent-reconciles` (chart `maxConcurrentReconciles`, default **10** — same idea as CNPG). Throughput for many CRs; raise with lifecycle CPU/RAM.
 - Lifecycle `replicaCount` ≥2 = **HA only** (leader election); not horizontal reconcile scale.
 - Instance Manager (`tdb-im`): local child restart, kubelet probes, `GET /role` + `/status`. Primaries come from the discover step and the `vshard-role` label.
@@ -64,10 +64,10 @@ Annotation override: `allow-scale-down=true` on the cluster object (same effect 
 
 | `spec.pvcRetention` | Behavior |
 |---------------------|----------|
-| `retain` (default) | Before the TdbCluster finalizer is removed, strip all ownerRefs from the cluster PVCs (`data-<pod>`, `wal-<pod>`). They survive and a new cluster with the same name and topology reuses them |
+| `retain` (default) | Before the TarantoolCluster finalizer is removed, strip all ownerRefs from the cluster PVCs (`data-<pod>`, `wal-<pod>`). They survive and a new cluster with the same name and topology reuses them |
 | `delete` | Keep ownerRefs. GC deletes the PVCs with the cluster |
 
-The policy is read from the `tarantool.example.org/pvc-retention` annotation on the TdbCluster. If PVC retention fails, the finalizer stays and the next reconcile retries. To remove retained PVCs by hand, run `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<name>`.
+The policy is read from the `tarantool.example.org/pvc-retention` annotation on the TarantoolCluster. If PVC retention fails, the finalizer stays and the next reconcile retries. To remove retained PVCs by hand, run `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<name>`.
 
 ## Rolling upgrade / switchover
 
@@ -110,15 +110,15 @@ metadata:
     tarantool.example.org/reconciliationLoop: disabled
 ```
 
-Annotate the cluster CR (`TdbCluster`). The operator copies the annotation to the platform `TtCluster`.
+Annotate the cluster CR (`TarantoolCluster`). The operator copies the annotation to the platform `TtCluster`.
 
 While it is set:
 
 - `status.phase` is `ReconcilePaused` and `status.ready` is false.
 - The pipeline does not run: no config publish, bootstrap, rebalance, upgrade or backup steps.
 - Pods, PVCs and Services are not reconciled, so nothing is created, rolled or deleted.
-- Edits to `TdbStorage` and `TdbRouters` still sync into the platform CRs, but they take effect only after the pause ends.
-- `TdbBackup` and `TdbRestore` for that cluster create no Jobs. They report `ReconcilePaused` and wait. The annotation on the backup or restore CR itself pauses only that CR.
+- Edits to `TarantoolStorage` and `TarantoolRouters` still sync into the platform CRs, but they take effect only after the pause ends.
+- `TarantoolBackup` and `TarantoolRestore` for that cluster create no Jobs. They report `ReconcilePaused` and wait. The annotation on the backup or restore CR itself pauses only that CR.
 - Deleting the cluster still works, including the PVC retention step.
 
 Remove the annotation to resume. The replicasets are requeued at once.

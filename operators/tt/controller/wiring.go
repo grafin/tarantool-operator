@@ -37,8 +37,8 @@ type ReplicasetWiring struct {
 	Build func(ctx context.Context, c client.Client, cluster *ttv2alpha1.TtCluster, rs *ttv2alpha1.TtReplicaset) (*sdkcluster.Handle, string, workload.ReplicasetPersistence, error)
 }
 
-// ManagedProduct limits reconciliation to clusters of this product (tdb).
-// TDB operator also manages clusters with no product annotation (plain TDB/TNT).
+// ManagedProduct limits reconciliation to clusters of this product (tarantool).
+// The Tarantool operator also manages clusters with no product annotation.
 
 func clusterManagedBy(cluster *ttv2alpha1.TtCluster, managedProduct string) bool {
 	if managedProduct == "" {
@@ -46,8 +46,8 @@ func clusterManagedBy(cluster *ttv2alpha1.TtCluster, managedProduct string) bool
 	}
 	pid := productID(cluster)
 	switch managedProduct {
-	case "tdb":
-		return pid == "" || pid == "tdb"
+	case "tarantool":
+		return pid == "" || pid == "tarantool"
 	default:
 		return pid == managedProduct
 	}

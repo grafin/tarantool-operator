@@ -3,13 +3,13 @@
 #
 # Safe defaults: small cluster, most optional features OFF.
 # Enable knobs as needed; see examples/ for overlays.
-# CR mapping: templates/multicr.yaml (TdbCluster + TdbStorage + TdbRouters).
+# CR mapping: templates/multicr.yaml (TarantoolCluster + TarantoolStorage + TarantoolRouters).
 ##############################################################################
 
 app:
   name: tarantool-sample
 
-# --- Config delivery (TdbCluster.configStorage) ------------------------------
+# --- Config delivery (TarantoolCluster.configStorage) ------------------------------
 configDelivery:
   type: file
 

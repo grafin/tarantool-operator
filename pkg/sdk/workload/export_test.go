@@ -5,18 +5,18 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
-	"tarantool-operator/operators/tdb/hooks"
+	tarantoolv1alpha1 "tarantool-operator/operators/tarantool/api/v1alpha1"
+	"tarantool-operator/operators/tarantool/hooks"
 )
 
 func TestExportWrappers(t *testing.T) {
 	t.Parallel()
 	h := testHandle()
-	product := &tdbv1alpha1.TdbCluster{
+	product := &tarantoolv1alpha1.TarantoolCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "demo"},
-		Spec: tdbv1alpha1.TdbClusterSpec{
-			ExternalReplication: &tdbv1alpha1.ExternalReplicationSpec{
-				Enabled: true, Strategy: tdbv1alpha1.ExtReplStrategySideGroup, Endpoints: []string{"r:3301"},
+		Spec: tarantoolv1alpha1.TarantoolClusterSpec{
+			ExternalReplication: &tarantoolv1alpha1.ExternalReplicationSpec{
+				Enabled: true, Strategy: tarantoolv1alpha1.ExtReplStrategySideGroup, Endpoints: []string{"r:3301"},
 			},
 		},
 	}

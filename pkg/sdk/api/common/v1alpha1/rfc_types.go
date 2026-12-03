@@ -23,7 +23,7 @@ type ConfigDeliverySpec struct {
 	Type string `json:"type"`
 }
 
-// ConfigStorageSpec selects where the cluster config is stored (TdbCluster).
+// ConfigStorageSpec selects where the cluster config is stored (TarantoolCluster).
 type ConfigStorageSpec struct {
 	File *FileConfigStorageSpec `json:"file,omitempty"`
 }

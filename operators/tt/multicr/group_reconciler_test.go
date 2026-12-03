@@ -11,7 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
+	tarantoolv1alpha1 "tarantool-operator/operators/tarantool/api/v1alpha1"
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdknaming "tarantool-operator/pkg/sdk/naming"
@@ -26,7 +26,7 @@ func productScheme(t *testing.T) *runtime.Scheme {
 	if err := ttv2alpha1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	if err := tdbv1alpha1.AddToScheme(scheme); err != nil {
+	if err := tarantoolv1alpha1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
 	return scheme
@@ -34,9 +34,9 @@ func productScheme(t *testing.T) *runtime.Scheme {
 
 func TestReconcileStorageGroup_WaitsForTtCluster(t *testing.T) {
 	ctx := context.Background()
-	storage := &tdbv1alpha1.TdbStorage{
+	storage := &tarantoolv1alpha1.TarantoolStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: "storages", Namespace: "ns"},
-		Spec: tdbv1alpha1.TdbStorageSpec{
+		Spec: tarantoolv1alpha1.TarantoolStorageSpec{
 			ClusterRef:      commonv1.ClusterRef{ClusterName: "c1"},
 			StorageTopology: commonv1.StorageTopology{Replicasets: 1, Replicas: 1},
 		},
@@ -56,9 +56,9 @@ func TestReconcileStorageGroup_EnsuresReplicasets(t *testing.T) {
 	scheme := productScheme(t)
 	labels := PlatformLabels()
 
-	storage := &tdbv1alpha1.TdbStorage{
+	storage := &tarantoolv1alpha1.TarantoolStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: "storages", Namespace: "ns"},
-		Spec: tdbv1alpha1.TdbStorageSpec{
+		Spec: tarantoolv1alpha1.TarantoolStorageSpec{
 			ClusterRef:      commonv1.ClusterRef{ClusterName: "c1"},
 			StorageTopology: commonv1.StorageTopology{Replicasets: 2, Replicas: 1},
 		},
@@ -93,9 +93,9 @@ func TestReconcileRouterGroup_EnsuresReplicas(t *testing.T) {
 	scheme := productScheme(t)
 	labels := PlatformLabels()
 
-	routers := &tdbv1alpha1.TdbRouters{
+	routers := &tarantoolv1alpha1.TarantoolRouters{
 		ObjectMeta: metav1.ObjectMeta{Name: "routers", Namespace: "ns"},
-		Spec: tdbv1alpha1.TdbRoutersSpec{
+		Spec: tarantoolv1alpha1.TarantoolRoutersSpec{
 			ClusterRef:   commonv1.ClusterRef{ClusterName: "c1"},
 			RoleTopology: commonv1.RoleTopology{Replicas: 2},
 		},
@@ -126,35 +126,35 @@ func testStorageHooks(t *testing.T) StorageGroupHooks {
 	t.Helper()
 	return StorageGroupHooks{
 		ClusterName: func(obj client.Object) string {
-			storage, ok := ObjectAs[*tdbv1alpha1.TdbStorage](obj)
+			storage, ok := ObjectAs[*tarantoolv1alpha1.TarantoolStorage](obj)
 			if !ok {
 				return ""
 			}
 			return storage.Spec.ClusterName
 		},
 		Replicasets: func(obj client.Object) int32 {
-			storage, ok := ObjectAs[*tdbv1alpha1.TdbStorage](obj)
+			storage, ok := ObjectAs[*tarantoolv1alpha1.TarantoolStorage](obj)
 			if !ok {
 				return 0
 			}
 			return storage.Spec.Replicasets
 		},
 		Replicas: func(obj client.Object) int32 {
-			storage, ok := ObjectAs[*tdbv1alpha1.TdbStorage](obj)
+			storage, ok := ObjectAs[*tarantoolv1alpha1.TarantoolStorage](obj)
 			if !ok {
 				return 0
 			}
 			return storage.Spec.Replicas
 		},
 		ScaleDownPolicy: func(obj client.Object) commonv1.ScaleDownPolicy {
-			storage, ok := ObjectAs[*tdbv1alpha1.TdbStorage](obj)
+			storage, ok := ObjectAs[*tarantoolv1alpha1.TarantoolStorage](obj)
 			if !ok {
 				return ""
 			}
 			return storage.Spec.ScaleDownPolicy
 		},
 		ReplicasetSpec: func(group client.Object, rsName string) ttv2alpha1.TtReplicasetSpec {
-			s, ok := ObjectAs[*tdbv1alpha1.TdbStorage](group)
+			s, ok := ObjectAs[*tarantoolv1alpha1.TarantoolStorage](group)
 			if !ok {
 				return ttv2alpha1.TtReplicasetSpec{}
 			}
@@ -169,21 +169,21 @@ func testRouterHooks(t *testing.T) RouterGroupHooks {
 	t.Helper()
 	return RouterGroupHooks{
 		ClusterName: func(obj client.Object) string {
-			r, ok := ObjectAs[*tdbv1alpha1.TdbRouters](obj)
+			r, ok := ObjectAs[*tarantoolv1alpha1.TarantoolRouters](obj)
 			if !ok {
 				return ""
 			}
 			return r.Spec.ClusterName
 		},
 		Replicas: func(obj client.Object) int32 {
-			r, ok := ObjectAs[*tdbv1alpha1.TdbRouters](obj)
+			r, ok := ObjectAs[*tarantoolv1alpha1.TarantoolRouters](obj)
 			if !ok {
 				return 0
 			}
 			return r.Spec.Replicas
 		},
 		ReplicasetSpec: func(group client.Object, rsName string) ttv2alpha1.TtReplicasetSpec {
-			r, ok := ObjectAs[*tdbv1alpha1.TdbRouters](group)
+			r, ok := ObjectAs[*tarantoolv1alpha1.TarantoolRouters](group)
 			if !ok {
 				return ttv2alpha1.TtReplicasetSpec{}
 			}

@@ -1,5 +1,5 @@
 {{/*
-  Product CR manifests (TdbCluster + TdbStorage + TdbRouters + optional ops CRs).
+  Product CR manifests (TarantoolCluster + TarantoolStorage + TarantoolRouters + optional ops CRs).
 */}}
 {{- define "tarantool-base-app.multicrObjectMeta" -}}
 {{- $name := include "tarantool-base-app.name" . -}}
@@ -47,7 +47,7 @@ persistence:
 {{- $passSecret := include "tarantool-base-app.clientPasswordSecretName" $root -}}
 {{- $scaleDown := .Values.scaleDownPolicy | default "Forbid" -}}
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbCluster
+kind: TarantoolCluster
 metadata:
   {{- include "tarantool-base-app.multicrObjectMeta" $root | nindent 2 }}
 spec:
@@ -82,7 +82,7 @@ spec:
   {{- include "tarantool-base-app.multicrBackupSpec" $root | nindent 2 }}
 ---
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbStorage
+kind: TarantoolStorage
 metadata:
   name: storages
   namespace: {{ include "tarantool-base-app.namespace" $root | quote }}
@@ -97,7 +97,7 @@ spec:
   {{- include "tarantool-base-app.rolePodTemplate" (dict "v" $v "role" "storage") | nindent 2 }}
 ---
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbRouters
+kind: TarantoolRouters
 metadata:
   name: routers
   namespace: {{ include "tarantool-base-app.namespace" $root | quote }}
@@ -118,5 +118,5 @@ spec:
   {{- end }}
   {{- end }}
   {{- include "tarantool-base-app.rolePodTemplate" (dict "v" $v "role" "router") | nindent 2 }}
-{{- include "tarantool-base-app.multicrOpsManifests" (dict "root" $root "name" $name "apiGroup" "tarantool.example.org/v1alpha1" "restoreKind" "TdbRestore") }}
+{{- include "tarantool-base-app.multicrOpsManifests" (dict "root" $root "name" $name "apiGroup" "tarantool.example.org/v1alpha1" "restoreKind" "TarantoolRestore") }}
 {{- end -}}

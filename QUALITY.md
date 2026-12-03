@@ -10,7 +10,7 @@ quality is a property of the verification loop, not of who wrote the line.
 make check              # generate + vet + test + glint + lint + verify-crd
 make vulncheck          # govulncheck ./... (stdlib + deps CVE graph)
 make glint-readability  # advisory: glint -s medium (debt scan)
-make cover              # ./operators/tdb/... + ./pkg/sdk/... ≥95%
+make cover              # ./operators/tarantool/... + ./pkg/sdk/... ≥95%
 make e2e                # fake-client operator contracts
 ```
 
@@ -30,7 +30,7 @@ After SDK split, domain code lives in:
 
 | Path | Role |
 |------|------|
-| `operators/tdb/` | TDB product: adapt, controller, addons (spaces/extrepl), webhook |
+| `operators/tarantool/` | TDB product: adapt, controller, addons (spaces/extrepl), webhook |
 | `pkg/sdk/` | Kind-free platform: workload, config, backup, lifecycle, pipeline, k8scheck, … |
 | `cmd/manager` | Process entrypoints (soft-excluded from cover bar) |
 
@@ -44,7 +44,7 @@ Legacy `internal/` is removed; do not reintroduce parallel copies.
 | **No duplicates (DRY)** | Нет copy-paste блоков / магических строк | **glint** `duplicate-block` / `cross-file-duplicate`; **golangci** `dupl` / `goconst`; glint `reimplemented-stdlib` | CI (high for cross-file; dupl threshold 80) |
 | **Clarity (понятность кода)** | Имена, пустые блоки, shadowing, error masking | **glint** `naming-convention` / `shadow-variable` / `empty-block` / `error-masking` / `log-and-return-zero`; **golangci** `revive` (subset) | CI high+; revive на prod code |
 | **Failure clarity** | On-call/portal: Reason + Fix без чтения Go | Не статический «стиль», а **API + tests** (`status.failure`, `fixCatalog`, `TestFixCatalog_*`) + [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Tests + review contract |
-| **Coverage** | Доменные пакеты покрыты | `go test -cover` / `make cover` | ≥95% `./operators/tdb/...` + `./pkg/sdk/...` |
+| **Coverage** | Доменные пакеты покрыты | `go test -cover` / `make cover` | ≥95% `./operators/tarantool/...` + `./pkg/sdk/...` |
 
 ### Готовые решения (что использовать, а не изобретать)
 
@@ -138,7 +138,7 @@ Staticcheck cannot know TarantoolDB semantics. Encoded as tests + runtime guards
 
 ## Coverage bar
 
-Aim for **≥95%** statement coverage on `./operators/tdb/...` and `./pkg/sdk/...` (enforced by `make cover`). Prefer **100%** on domain packages.
+Aim for **≥95%** statement coverage on `./operators/tarantool/...` and `./pkg/sdk/...` (enforced by `make cover`). Prefer **100%** on domain packages.
 
 Honest exclusions that do not block the bar:
 
@@ -148,14 +148,14 @@ Honest exclusions that do not block the bar:
   (field indexers / mapFuncs / predicates; soft-excluded in `make cover` via awk
   for lines ≥600)
 
-`make cover` uses `-coverpkg=./operators/tdb/...,./pkg/sdk/...` so leaf packages exercised via facades
+`make cover` uses `-coverpkg=./operators/tarantool/...,./pkg/sdk/...` so leaf packages exercised via facades
 (`network`, `recovery`, `meta`) count toward the total. Do not soft-exclude domain
 reconcile code or add tests whose only purpose is raising the percentage.
 
 ```bash
 make cover   # sdk+tdb total; fails if < 95%
 # per package: go test ./pkg/sdk/PACKAGE -cover
-#              go test ./operators/tdb/PACKAGE -cover
+#              go test ./operators/tarantool/PACKAGE -cover
 ```
 
 Literal 100% including manager wiring / generated deepcopy is not a goal.

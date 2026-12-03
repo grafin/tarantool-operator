@@ -9,7 +9,7 @@
 
 This document describes the **platform SDK** (`pkg/sdk`): how multi-product operators (TDB today) share one
 control loop without importing each other's Kind. Product-specific CRDs, webhooks, and addons live under
-`operators/tdb`.
+`operators/tarantool`.
 
 ## Design Philosophy
 
@@ -28,7 +28,7 @@ Use this before browsing all of `pkg/sdk/`:
 | Change Pod / PVC / Service / labels | [`workload/`](workload/README.md) |
 | Change config.yml / publish / bootstrap / restart | [`config/`](config/README.md) |
 | Change reconcile **order** or status phases | [`pipeline/`](pipeline/README.md) |
-| Map product CR → runtime state | `operators/tdb/adapt` + [`adapt/`](adapt/multicr_common.go) |
+| Map product CR → runtime state | `operators/tarantool/adapt` + [`adapt/`](adapt/multicr_common.go) |
 | Sync TtCluster ↔ group CRs | [`operators/tt/multicr/`](../../operators/tt/multicr/) |
 | Product-only behavior (spaces, gRPC, scheduler) | `operators/*/addons`, `hooks`, `Handle.Product` |
 | Shared CRD field shapes | [`api/common/v1alpha1/`](api/common/v1alpha1/types.go) |
@@ -40,8 +40,8 @@ Use this before browsing all of `pkg/sdk/`:
 
 ```mermaid
 graph TD
-    subgraph Product["Product layer (operators/tdb)"]
-        PC[Product CRs<br/>TdbCluster]
+    subgraph Product["Product layer (operators/tarantool)"]
+        PC[Product CRs<br/>TarantoolCluster]
         PG[Group CRs<br/>Storage / Routers]
         ADAPT[adapt.AggregateMultiCR]
     end
@@ -170,9 +170,9 @@ Product code owns Kind, admission, adapt, hooks, and addons. It **must not** imp
 
 | Category | Product | Product CRDs (types) | Controller / adapt | Addons |
 | --- | --- | --- | --- | --- |
-| **Core** | TDB | [`TdbCluster`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbStorage`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbRouters`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tdb/adapt/multi_cr.go), [`controller/tdbcluster_controller.go`](../../operators/tdb/controller/tdbcluster_controller.go) | [`addons/`](../../operators/tdb/addons/), [`spaces/`](../../operators/tdb/spaces/), [`extrepl/`](../../operators/tdb/extrepl/) |
+| **Core** | TDB | [`TarantoolCluster`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolStorage`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRouters`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tarantool/adapt/multi_cr.go), [`controller/tdbcluster_controller.go`](../../operators/tarantool/controller/tdbcluster_controller.go) | [`addons/`](../../operators/tarantool/addons/), [`spaces/`](../../operators/tarantool/spaces/), [`extrepl/`](../../operators/tarantool/extrepl/) |
 | **Platform** | TT | [`TtCluster`](../../operators/tt/api/v2alpha1/ttcluster_types.go), [`TtReplicaset`](../../operators/tt/api/v2alpha1/ttreplicaset_types.go) | [`controller/ttcluster_controller.go`](../../operators/tt/controller/ttcluster_controller.go), [`multicr/`](../../operators/tt/multicr/) | — |
-| **Backup** | TDB | [`TdbCluster.spec.backup`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbBackup`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go), [`TdbRestore`](../../operators/tdb/api/v1alpha1/tdb_multi_cr_types.go) | [`controller/tdbbackup_controller.go`](../../operators/tdb/controller/tdbbackup_controller.go), [`tdbrestore_controller.go`](../../operators/tdb/controller/tdbrestore_controller.go), pipeline post-step | SDK: [`backup/`](backup/) |
+| **Backup** | TDB | [`TarantoolCluster.spec.backup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolBackup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRestore`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`controller/tdbbackup_controller.go`](../../operators/tarantool/controller/tdbbackup_controller.go), [`tdbrestore_controller.go`](../../operators/tarantool/controller/tdbrestore_controller.go), pipeline post-step | SDK: [`backup/`](backup/) |
 
 ### Operand binary
 
@@ -187,10 +187,10 @@ Use these instead of adding product `if` branches inside SDK packages.
 | Hook | Interface | Product implements in |
 | --- | --- | --- |
 | Config roles / defaults | `types.ProductHooks` | `operators/*/hooks/` |
-| Config overlay | `types.ConfigAugmenter` | e.g. [`operators/tdb/hooks/extrepl_aug.go`](../../operators/tdb/hooks/extrepl_aug.go) |
+| Config overlay | `types.ConfigAugmenter` | e.g. [`operators/tarantool/hooks/extrepl_aug.go`](../../operators/tarantool/hooks/extrepl_aug.go) |
 | Pod patches | `types.PodMutator` | `types.NopMutator` by default or product-specific in `operators/*/adapt/` |
 | Pipeline step 5 | `types.Addons` | `operators/*/addons/` |
-| Private product state | `Handle.Product` | e.g. [`operators/tdb/product/`](../../operators/tdb/product/) |
+| Private product state | `Handle.Product` | e.g. [`operators/tarantool/product/`](../../operators/tarantool/product/) |
 
 ## Large Packages — Internal Map
 

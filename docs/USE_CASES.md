@@ -4,7 +4,7 @@
 
 > **Охват:** §1–16 — **TarantoolDB** и plain Tarantool. Установка — [COOKBOOK.md](COOKBOOK.md). Навигация — [README.md](README.md).
 
-Оператор приводит **желаемое состояние** `TdbCluster` CR к фактическому в Kubernetes: создаёт и чинит кластер, а не только «ставит Helm chart».
+Оператор приводит **желаемое состояние** `TarantoolCluster` CR к фактическому в Kubernetes: создаёт и чинит кластер, а не только «ставит Helm chart».
 
 ### Как читать values
 
@@ -503,7 +503,7 @@ managedServices:
 
 **Проблема:** нужен cntdb-платформенный кластер без ролей TarantoolDB (CRUD/dictionary/vshard bootstrapper).
 
-**Use case:** тот же `TdbCluster` Kind и `tdb-operator`, chart с пустыми application roles.
+**Use case:** тот же `TarantoolCluster` Kind и `tdb-operator`, chart с пустыми application roles.
 
 | | TDB | Plain Tarantool |
 |--|-----|-----------------|

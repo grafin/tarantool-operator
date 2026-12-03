@@ -39,7 +39,7 @@ Some SDK helpers must read TT platform fields (`TtCluster.spec.config`, `TtRepli
 ### Layer sketch
 
 ```text
-operators/tdb/adapt     ──► pkg/sdk/adapt ──► pkg/sdk/{config,cluster,types}
+operators/tarantool/adapt     ──► pkg/sdk/adapt ──► pkg/sdk/{config,cluster,types}
 operators/tt/{adapt,multicr,ctrl} ──► pkg/sdk/adapt ──► pkg/sdk/pipeline
 pkg/sdk/workload                  ──► pkg/sdk/config   (facade re-exports only)
 ```

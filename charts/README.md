@@ -5,7 +5,7 @@ Charts for smoke-testing operator capabilities on kind or any kube:
 | Chart | Installs |
 |-------|----------|
 | [`tdb-operator`](tdb-operator/) | CRD + lifecycle Deployment + RBAC (TDB / plain Tarantool) |
-| [`tarantooldb`](tarantooldb/) | TDB multi-CR chart (`TdbCluster` + `TdbStorage` + `TdbRouters`) |
+| [`tarantooldb`](tarantooldb/) | TDB multi-CR chart (`TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters`) |
 | [`tarantool-sample`](tarantool-sample/) | Same CR Kind with **plain Tarantool** sample defaults (empty roles in `config.groups`) |
 
 ## Library charts (shared templates)
@@ -84,7 +84,7 @@ Safe defaults keep optional features **off**. Overlays: `examples/`. Install wal
 
 CRDs are applied from `files/crds/` via `templates/crd.yaml` (values `crds.install`, default `true`). That way **`helm upgrade` updates the CRD**, unlike Helm’s special `crds/` folder (install-only).
 
-`crds.keep: true` sets `helm.sh/resource-policy: keep` so `helm uninstall` does not delete the CRDs (and wipe all `TdbCluster` / `TtCluster` CRs).
+`crds.keep: true` sets `helm.sh/resource-policy: keep` so `helm uninstall` does not delete the CRDs (and wipe all `TarantoolCluster` / `TtCluster` CRs).
 
 After `make generate` (emits TDB CRDs):
 
@@ -105,10 +105,10 @@ If the CRD was installed by Helm’s install-only `crds/` path, the first upgrad
 ```bash
 RELEASE=tdb-op
 NS=tdb-system
-kubectl annotate crd tdbclusters.tarantool.example.org \
+kubectl annotate crd tarantoolclusters.tarantool.example.org \
   meta.helm.sh/release-name="$RELEASE" \
   meta.helm.sh/release-namespace="$NS" --overwrite
-kubectl label crd tdbclusters.tarantool.example.org \
+kubectl label crd tarantoolclusters.tarantool.example.org \
   app.kubernetes.io/managed-by=Helm --overwrite
 helm upgrade "$RELEASE" ./charts/tdb-operator -n "$NS"
 ```

@@ -459,7 +459,7 @@ type OneShotResult struct {
 	Done    bool
 }
 
-// ReconcileOneShot creates or observes a one-shot box backup Job (TdbBackup).
+// ReconcileOneShot creates or observes a one-shot box backup Job (TarantoolBackup).
 func (m *Manager) ReconcileOneShot(ctx context.Context, h *cluster.Handle, image, jobName string, target Target) (OneShotResult, error) {
 	res := OneShotResult{JobName: jobName, Phase: PhasePending}
 	spec := h.Ops.Backup

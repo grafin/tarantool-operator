@@ -60,8 +60,8 @@ flowchart TB
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager |
 |---------|---------|----------------|---------------|---------|
-| **TarantoolDB** | `TdbCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` |
-| **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
+| **TarantoolDB** | `TarantoolCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` |
+| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
 
 TDB и plain — **один operator**, разные chart defaults.
 
@@ -245,7 +245,7 @@ cluster.Handle
 └── Product — opaque; SDK не type-assert (addons читают сами)
 ```
 
-Adapt: `operators/tdb/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/SDK_SPEC.md).
+Adapt: `operators/tarantool/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/SDK_SPEC.md).
 
 ### Инварианты и блокировки Ready
 
@@ -262,13 +262,13 @@ Adapt: `operators/tdb/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/S
 
 ```bash
 # фаза / причина
-kubectl -n tdb-demo get tdbcluster demo -o jsonpath='{.status.phase}{"\n"}{.status.conditions}{"\n"}'
+kubectl -n tdb-demo get tarantoolcluster demo -o jsonpath='{.status.phase}{"\n"}{.status.conditions}{"\n"}'
 
 # активные Jobs pipeline
 kubectl -n tdb-demo get jobs -l app.kubernetes.io/instance=demo
 
 # failure + fix hint
-kubectl -n tdb-demo get tdbcluster demo -o jsonpath='{.status.failure}'
+kubectl -n tdb-demo get tarantoolcluster demo -o jsonpath='{.status.failure}'
 ```
 
 | `status` reason (примеры) | Объект |
@@ -340,7 +340,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operat
 helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb \
   -n tdb-demo --create-namespace -f my-tdb.yaml
 
-kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=15m
+kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
 ```
 
 HA + backup overlay: `charts/tarantooldb/examples/full-features.yaml`.
@@ -456,7 +456,7 @@ restore:
 
 ```mermaid
 sequenceDiagram
-  participant CR as TdbCluster CR
+  participant CR as TarantoolCluster CR
   participant Op as Operator
   participant Job as restore member Jobs
   participant Creds as restore-creds Job
@@ -508,7 +508,7 @@ pvcRetention: retain    # retain | delete
 kubectl -n tdb-demo get pvc -l app.kubernetes.io/instance=demo
 
 # annotate CR — оператор: delete pod → delete PVC → recreate empty volume
-kubectl -n tdb-demo annotate tdbcluster demo \
+kubectl -n tdb-demo annotate tarantoolcluster demo \
   tarantool.example.org/pvc-replace=data-demo-storage-0-1 --overwrite
 ```
 
@@ -552,7 +552,7 @@ clientPasswordSecret:
 
 Оператор копирует в owned `{instance}-tdb-credentials` для Jobs и pods.
 
-**Extra users** (warehouse и т.д.) — `credentials.users` на product CR (`TdbCluster`):
+**Extra users** (warehouse и т.д.) — `credentials.users` на product CR (`TarantoolCluster`):
 
 ```yaml
 credentials:

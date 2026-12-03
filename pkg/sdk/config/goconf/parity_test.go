@@ -144,13 +144,13 @@ func tntFixtureHandle() *cluster.Handle {
 	}
 }
 
-type tdbParityHooks struct {
+type tarantoolParityHooks struct {
 	bootstrap bool
 }
 
-func (tdbParityHooks) RolesCfg() map[string]any              { return sdkconfig.MetricsExportRolesCfg() }
-func (tdbParityHooks) ExtraUsers() []sdktypes.CredentialUser { return nil }
-func (tdbParityHooks) ShardingRoles(group string) []string {
+func (tarantoolParityHooks) RolesCfg() map[string]any              { return sdkconfig.MetricsExportRolesCfg() }
+func (tarantoolParityHooks) ExtraUsers() []sdktypes.CredentialUser { return nil }
+func (tarantoolParityHooks) ShardingRoles(group string) []string {
 	switch group {
 	case sdktypes.GroupRouters:
 		return []string{"router"}
@@ -160,9 +160,9 @@ func (tdbParityHooks) ShardingRoles(group string) []string {
 		return nil
 	}
 }
-func (h tdbParityHooks) BootstrapEnabled() bool              { return h.bootstrap }
-func (tdbParityHooks) ProductConfigDefaults() map[string]any { return nil }
-func (tdbParityHooks) ConfigFingerprintExtra() string        { return "tdb-parity" }
+func (h tarantoolParityHooks) BootstrapEnabled() bool              { return h.bootstrap }
+func (tarantoolParityHooks) ProductConfigDefaults() map[string]any { return nil }
+func (tarantoolParityHooks) ConfigFingerprintExtra() string        { return "tdb-parity" }
 
 func tdbFixtureHandle() *cluster.Handle {
 	obj := &unstructured.Unstructured{}
@@ -192,7 +192,7 @@ func tdbFixtureHandle() *cluster.Handle {
 		BootstrapStrategy: "auto",
 		Failover:          sdktypes.FailoverElection,
 	}
-	hooks := tdbParityHooks{bootstrap: true}
+	hooks := tarantoolParityHooks{bootstrap: true}
 	return &cluster.Handle{
 		Object:  obj,
 		Plat:    plat,
@@ -203,7 +203,7 @@ func tdbFixtureHandle() *cluster.Handle {
 	}
 }
 
-var _ sdktypes.ProductHooks = tdbParityHooks{}
+var _ sdktypes.ProductHooks = tarantoolParityHooks{}
 
 func yamlToMap(t *testing.T, s string) map[string]any {
 	t.Helper()

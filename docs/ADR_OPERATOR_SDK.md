@@ -47,7 +47,7 @@ A0 sdk/api/common  A1 sdk/types
 
 - Config roles become **hooks/Spec**, not hardcoded strings in SDK render.
 - ExtRepl side groups / peer-in-shard stay TDB-specific (augmenter or product hook extra).
-- Monorepo `operators/tdb` is the target layout; interim work uses `pkg/sdk` inside this module.
+- Monorepo `operators/tarantool` is the target layout; interim work uses `pkg/sdk` inside this module.
 - Detailed checklist: [SDK_SPEC.md](SDK_SPEC.md).
 
 ## Non-goals

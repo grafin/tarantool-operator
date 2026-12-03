@@ -97,8 +97,8 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install "$APP_RELEASE" ./charts/ta
   --set image.tag=3.2.0 \
   --set storage.persistence.storageClassName=standard    # если нет default SC
 
-kubectl --context "$KUBE_CONTEXT" -n "$APP_NS" wait --for=condition=Ready tdbcluster/"$APP_RELEASE" --timeout=20m
-kubectl --context "$KUBE_CONTEXT" -n "$APP_NS" get tdbcluster,pods,pvc
+kubectl --context "$KUBE_CONTEXT" -n "$APP_NS" wait --for=condition=Ready tarantoolcluster/"$APP_RELEASE" --timeout=20m
+kubectl --context "$KUBE_CONTEXT" -n "$APP_NS" get tarantoolcluster,pods,pvc
 ```
 
 Скрипт-обёртка (использует **текущий** context из kubeconfig — перед запуском сделайте `kubectl config use-context`):
@@ -146,7 +146,7 @@ helm --kube-context "$KUBE_CONTEXT" uninstall "$OP_RELEASE" -n "$OP_NS"
 | Chart | Что ставит |
 |-------|------------|
 | [`charts/tdb-operator`](../charts/tdb-operator/) | CRD + lifecycle Deployment + RBAC (**TDB** и plain Tarantool) |
-| [`charts/tarantooldb`](../charts/tarantooldb/) | `TdbCluster` + group CRs (роли CRUD/dictionary) |
+| [`charts/tarantooldb`](../charts/tarantooldb/) | `TarantoolCluster` + group CRs (роли CRUD/dictionary) |
 | [`charts/tarantool-sample`](../charts/tarantool-sample/) | тот же Kind, defaults plain Tarantool (`/tnt`, пустые roles) |
 
 Библиотеки `tarantool-base-operator` / `tarantool-base-app` отдельно не ставятся — подтягиваются как Helm dependencies.
@@ -157,12 +157,12 @@ helm --kube-context "$KUBE_CONTEXT" uninstall "$OP_RELEASE" -n "$OP_NS"
 
 ## Все приложения
 
-В репозитории одна продуктовая линейка (TDB и plain Tarantool). Она использует общий **SDK** (`pkg/sdk/pipeline`): workloads, config publish, backup, recovery. Продуктовая логика — в `operators/tdb` (hooks, addons, CRD).
+В репозитории одна продуктовая линейка (TDB и plain Tarantool). Она использует общий **SDK** (`pkg/sdk/pipeline`): workloads, config publish, backup, recovery. Продуктовая логика — в `operators/tarantool` (hooks, addons, CRD).
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager binary |
 |---------|---------|----------------|---------------|----------------|
-| **TarantoolDB** | `TdbCluster` | `tdb-operator` | `tarantooldb` | `cmd/manager` (`tdb-operator`) |
-| **Plain Tarantool** | `TdbCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
+| **TarantoolDB** | `TarantoolCluster` | `tdb-operator` | `tarantooldb` | `cmd/manager` (`tdb-operator`) |
+| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
 
 TDB и plain Tarantool — **один operator**, различаются chart defaults (roles).
 
@@ -185,7 +185,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operat
 
 helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb -n tdb-demo --create-namespace
 
-kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=15m
+kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
 ```
 
 CE file config overlay:
@@ -194,8 +194,8 @@ CE file config overlay:
 helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb -n tdb-demo \
   --create-namespace -f charts/tarantooldb/examples/ce.yaml
 
-kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=20m
-kubectl --context "$KUBE_CONTEXT" -n tdb-demo get tdbcluster,tdbstorage,tdbrouters,pods
+kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=20m
+kubectl --context "$KUBE_CONTEXT" -n tdb-demo get tarantoolcluster,tarantoolstorage,tarantoolrouters,pods
 ```
 
 Release criteria: [RELEASE_GATE.md](RELEASE_GATE.md).
@@ -206,13 +206,13 @@ Runtime knobs (log/memtx/wal/…) — только `config.global` в values/CR;
 
 ### Plain Tarantool (`tarantool-sample`)
 
-Тот же CR `TdbCluster` и тот же `tdb-operator`, но без продуктовых ролей TDB:
+Тот же CR `TarantoolCluster` и тот же `tdb-operator`, но без продуктовых ролей TDB:
 
 | | TDB | plain TNT |
 |--|--|--|
 | Отличия от TDB | product roles в `config.groups` | пустые roles |
 | Topology SSOT | `config.groups.*.replicasets/instances` | то же |
-| Group CR sync | `TdbCluster` → `TdbStorage`/`TdbRouters` | то же |
+| Group CR sync | `TarantoolCluster` → `TarantoolStorage`/`TarantoolRouters` | то же |
 
 ```bash
 helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operator \
@@ -221,7 +221,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operat
 
 helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-sample -n tnt-demo --create-namespace
 
-kubectl --context "$KUBE_CONTEXT" -n tnt-demo wait --for=condition=Ready tdbcluster/demo --timeout=15m
+kubectl --context "$KUBE_CONTEXT" -n tnt-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
 ```
 
 ### Общее для всех приложений
@@ -466,7 +466,7 @@ Adopt со старых релизов и out-of-band apply — [charts/README.m
 
 ```bash
 export KUBE_CONTEXT=…   # ваш context
-NS=tdb-demo; KIND=tdbcluster; NAME=demo
+NS=tdb-demo; KIND=tarantoolcluster; NAME=demo
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get "$KIND" -o wide
 kubectl --context "$KUBE_CONTEXT" -n "$NS" describe "$KIND" "$NAME"
 kubectl --context "$KUBE_CONTEXT" -n "$NS" get pods,job,cronjob,pvc
@@ -475,7 +475,7 @@ kubectl --context "$KUBE_CONTEXT" -n tdb-system logs deploy/tdb-operator-lifecyc
 
 | Сигнал | Где смотреть |
 |--------|--------------|
-| Phase / Ready / Step | `kubectl get tdbcluster`, printcolumns |
+| Phase / Ready / Step | `kubectl get tarantoolcluster`, printcolumns |
 | Причина поломки | `status.failure.{reason,message,fix}` |
 | Текущий шаг | `status.lastOperation` |
 | Jobs | `*-config-publish-*`, `*-bootstrap-*`, `*-rebalance-*`, `*-backup-*`, `*-restore-*` |
@@ -515,8 +515,8 @@ make e2e-matrix-one PKG=tdb RUN=Test_TLS_3x1
 
 | PKG | Operator | Cluster chart | CR Kind |
 |-----|----------|---------------|---------|
-| `tdb` | `tdb-operator` | `tarantooldb` | `TdbCluster` |
-| `tnt` | `tdb-operator` (shared) | `tarantool-sample` | `TdbCluster` |
+| `tdb` | `tdb-operator` | `tarantooldb` | `TarantoolCluster` |
+| `tnt` | `tdb-operator` (shared) | `tarantool-sample` | `TarantoolCluster` |
 
 TDB/TNT делят один `tdb-operator`; harness обновляет `rbac.secretNamespaces` под mutex по мере регистрации NS кейсов ([`test/matrix/harness/setup.go`](../test/matrix/harness/setup.go)).
 
@@ -569,7 +569,7 @@ make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 | `verify-cookbook` | COOKBOOK ссылается на существующие файлы; `deploy/tdb-operator-lifecycle` |
 | `e2e-matrix` | pull образов + helm install + Ready + scale/backup/TLS/… |
 
-`kubectl wait --for=condition=Ready tdbcluster/…` работает, когда operator выставил condition `Ready` в status (может занять 10–20 мин на первом старте).
+`kubectl wait --for=condition=Ready tarantoolcluster/…` работает, когда operator выставил condition `Ready` в status (может занять 10–20 мин на первом старте).
 
 ---
 
@@ -578,7 +578,7 @@ make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
 | Path | Назначение |
 |------|------------|
 | `charts/tdb-operator/values.yaml` | TDB/plain operator |
-| `charts/tarantooldb/values.yaml` | TdbCluster CR reference |
+| `charts/tarantooldb/values.yaml` | TarantoolCluster CR reference |
 | `charts/tarantool-sample/values.yaml` | plain Tarantool CR reference |
 | `charts/tarantooldb/examples/backup-box-only.yaml` | S3 + box CronJob |
 | `charts/tarantooldb/examples/full-features.yaml` | HA + backup + spaces |

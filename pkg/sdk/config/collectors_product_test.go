@@ -8,13 +8,13 @@ import (
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
-type tdbLikeHooks struct {
+type tarantoolLikeHooks struct {
 	testHooks
 }
 
-func (tdbLikeHooks) RolesCfg() map[string]any { return MetricsExportRolesCfg() }
+func (tarantoolLikeHooks) RolesCfg() map[string]any { return MetricsExportRolesCfg() }
 
-func (tdbLikeHooks) ShardingRoles(group string) []string {
+func (tarantoolLikeHooks) ShardingRoles(group string) []string {
 	switch group {
 	case sdktypes.GroupRouters:
 		return []string{"router"}
@@ -101,7 +101,7 @@ func TestCollectProductDefaults_appRolesAndStorageOnly(t *testing.T) {
 func TestCollectTopology_productRolesCfg(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
 
-	tdb := CollectTopology(h, tdbLikeHooks{})
+	tdb := CollectTopology(h, tarantoolLikeHooks{})
 	groups, _ := tdb["groups"].(map[string]any)
 	routers, _ := groups["routers"].(map[string]any)
 	if routers["roles_cfg"] == nil || routers["sharding"] == nil {
@@ -131,7 +131,7 @@ func TestCollectTopology_productRolesCfg(t *testing.T) {
 func TestCollectProductAugment_externalGroup(t *testing.T) {
 	h := fixtureHandle("demo", false, 1, 1, 0, 0)
 	h.Augmenter = augmentExternalGroup{}
-	aug, err := CollectProductAugment(h, tdbLikeHooks{})
+	aug, err := CollectProductAugment(h, tarantoolLikeHooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestConfigCollectors_productLayers(t *testing.T) {
 func TestBuildDocumentMap_matchesCollectorMerge(t *testing.T) {
 	h := fixtureHandle("demo", true, 1, 1, 1, 1)
 	h.Augmenter = augmentExternalGroup{}
-	hooks := tdbLikeHooks{}
+	hooks := tarantoolLikeHooks{}
 	doc, err := buildDocumentMap(h, hooks)
 	if err != nil {
 		t.Fatal(err)

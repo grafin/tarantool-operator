@@ -23,10 +23,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	tdbadapt "tarantool-operator/operators/tdb/adapt"
-	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
-	"tarantool-operator/operators/tdb/controller"
-	tdbwebhook "tarantool-operator/operators/tdb/webhook"
+	tarantooladapt "tarantool-operator/operators/tarantool/adapt"
+	tarantoolv1alpha1 "tarantool-operator/operators/tarantool/api/v1alpha1"
+	"tarantool-operator/operators/tarantool/controller"
+	tarantoolwebhook "tarantool-operator/operators/tarantool/webhook"
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	ttcontroller "tarantool-operator/operators/tt/controller"
 	ttwebhook "tarantool-operator/operators/tt/webhook"
@@ -39,7 +39,7 @@ var (
 
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
-	utilruntime.Must(tdbv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(tarantoolv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(ttv2alpha1.AddToScheme(scheme))
 }
 
@@ -170,7 +170,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 		return fmt.Errorf("TtReplicaset index: %w", err)
 	}
 	wiring := ttcontroller.MergeWiring(ttcontroller.ProductWiring{
-		ID:     tdbadapt.ProductTDB,
+		ID:     tarantooladapt.ProductTarantool,
 		Wiring: controller.TtClusterWiring(),
 	})
 	pipeline := ttcontroller.ClusterPipelineRunner{
@@ -180,33 +180,33 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
 	}
-	if err := (&controller.TdbClusterReconciler{
+	if err := (&controller.TarantoolClusterReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(ctx, mgr); err != nil {
-		return fmt.Errorf("TdbCluster: %w", err)
+		return fmt.Errorf("TarantoolCluster: %w", err)
 	}
-	if err := (&controller.TdbStorageReconciler{
+	if err := (&controller.TarantoolStorageReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(ctx, mgr); err != nil {
-		return fmt.Errorf("TdbStorage: %w", err)
+		return fmt.Errorf("TarantoolStorage: %w", err)
 	}
-	if err := (&controller.TdbRoutersReconciler{
+	if err := (&controller.TarantoolRoutersReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(ctx, mgr); err != nil {
-		return fmt.Errorf("TdbRouters: %w", err)
+		return fmt.Errorf("TarantoolRouters: %w", err)
 	}
-	if err := (&controller.TdbBackupReconciler{
+	if err := (&controller.TarantoolBackupReconciler{
 		OpsReconciler: controller.NewOpsReconciler(mgr, f.jobsImage),
 	}).SetupWithManager(ctx, mgr); err != nil {
-		return fmt.Errorf("TdbBackup: %w", err)
+		return fmt.Errorf("TarantoolBackup: %w", err)
 	}
-	if err := (&controller.TdbRestoreReconciler{
+	if err := (&controller.TarantoolRestoreReconciler{
 		OpsReconciler: controller.NewOpsReconciler(mgr, f.jobsImage),
 	}).SetupWithManager(ctx, mgr); err != nil {
-		return fmt.Errorf("TdbRestore: %w", err)
+		return fmt.Errorf("TarantoolRestore: %w", err)
 	}
 	if err := (&ttcontroller.TtClusterReconciler{
 		Client:                      mgr.GetClient(),
@@ -215,7 +215,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 		Pipeline:                    pipeline,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
-		ManagedProduct:              "tdb",
+		ManagedProduct:              "tarantool",
 	}).SetupWithManager(ctx, mgr); err != nil {
 		return fmt.Errorf("TtCluster: %w", err)
 	}
@@ -223,7 +223,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
 		DefaultInstanceManagerImage: f.imImage,
-		ManagedProduct:              "tdb",
+		ManagedProduct:              "tarantool",
 		Wiring:                      controller.TtReplicasetWiring(),
 	}).SetupWithManager(ctx, mgr); err != nil {
 		return fmt.Errorf("TtReplicaset: %w", err)
@@ -234,14 +234,14 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerF
 func registerWebhooks(mgr ctrl.Manager) {
 	dec := admission.NewDecoder(mgr.GetScheme())
 	cli := mgr.GetClient()
-	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tdbcluster", &admission.Webhook{
-		Handler: tdbwebhook.NewTdbClusterValidator(dec),
+	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tarantoolcluster", &admission.Webhook{
+		Handler: tarantoolwebhook.NewTarantoolClusterValidator(dec),
 	})
-	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tdbstorage", &admission.Webhook{
-		Handler: tdbwebhook.NewTdbStorageValidator(cli, dec),
+	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tarantoolstorage", &admission.Webhook{
+		Handler: tarantoolwebhook.NewTarantoolStorageValidator(cli, dec),
 	})
-	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tdbrouters", &admission.Webhook{
-		Handler: tdbwebhook.NewTdbRoutersValidator(cli, dec),
+	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v1alpha1-tarantoolrouters", &admission.Webhook{
+		Handler: tarantoolwebhook.NewTarantoolRoutersValidator(cli, dec),
 	})
 	mgr.GetWebhookServer().Register("/validate-tarantool-example-org-v2alpha1-ttcluster", &admission.Webhook{
 		Handler: ttwebhook.NewTtClusterValidator(dec),

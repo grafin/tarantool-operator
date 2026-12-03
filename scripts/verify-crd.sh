@@ -7,11 +7,11 @@ cd "$ROOT"
 MULTI_CRDS=(
   config/crd/bases/tarantool.example.org_ttclusters.yaml
   config/crd/bases/tarantool.example.org_ttreplicasets.yaml
-  config/crd/bases/tarantool.example.org_tdbclusters.yaml
-  config/crd/bases/tarantool.example.org_tdbstorages.yaml
-  config/crd/bases/tarantool.example.org_tdbrouters.yaml
-  config/crd/bases/tarantool.example.org_tdbbackups.yaml
-  config/crd/bases/tarantool.example.org_tdbrestores.yaml
+  config/crd/bases/tarantool.example.org_tarantoolclusters.yaml
+  config/crd/bases/tarantool.example.org_tarantoolstorages.yaml
+  config/crd/bases/tarantool.example.org_tarantoolrouters.yaml
+  config/crd/bases/tarantool.example.org_tarantoolbackups.yaml
+  config/crd/bases/tarantool.example.org_tarantoolrestores.yaml
 )
 EXT_DEFAULT="${EXTERNAL_CRD:-${STARS_CRD:-}}"
 

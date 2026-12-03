@@ -21,7 +21,7 @@ func metricTt(name, product string, paused bool) *ttv2alpha1.TtCluster {
 	if tt.Annotations == nil {
 		tt.Annotations = map[string]string{}
 	}
-	tt.Annotations[annProductTDB] = product
+	tt.Annotations[annProductTarantool] = product
 	return tt
 }
 

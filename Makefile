@@ -23,24 +23,24 @@ tidy:
 generate:
 	$(CONTROLLER_GEN) object paths="./pkg/sdk/api/common/..."
 	$(CONTROLLER_GEN) object paths="./operators/tt/api/..."
-	$(CONTROLLER_GEN) object paths="./operators/tdb/api/..."
+	$(CONTROLLER_GEN) object paths="./operators/tarantool/api/..."
 	$(CONTROLLER_GEN) crd:crdVersions=v1,generateEmbeddedObjectMeta=true paths="./operators/tt/api/..." output:crd:artifacts:config=config/crd/bases
-	$(CONTROLLER_GEN) crd:crdVersions=v1,generateEmbeddedObjectMeta=true paths="./operators/tdb/api/..." output:crd:artifacts:config=config/crd/bases
+	$(CONTROLLER_GEN) crd:crdVersions=v1,generateEmbeddedObjectMeta=true paths="./operators/tarantool/api/..." output:crd:artifacts:config=config/crd/bases
 	$(MAKE) charts-sync-crd
 	@echo "NOTE: run make verify-crd after API changes (optional EXTERNAL_CRD=…)."
 
 charts-sync-crd:
 	mkdir -p charts/tdb-operator/files/crds
-	cp config/crd/bases/tarantool.example.org_tdbclusters.yaml \
-		charts/tdb-operator/files/crds/tdbcluster.yaml
-	cp config/crd/bases/tarantool.example.org_tdbstorages.yaml \
-		charts/tdb-operator/files/crds/tdbstorage.yaml
-	cp config/crd/bases/tarantool.example.org_tdbrouters.yaml \
-		charts/tdb-operator/files/crds/tdbrouters.yaml
-	cp config/crd/bases/tarantool.example.org_tdbbackups.yaml \
-		charts/tdb-operator/files/crds/tdbbackup.yaml
-	cp config/crd/bases/tarantool.example.org_tdbrestores.yaml \
-		charts/tdb-operator/files/crds/tdbrestore.yaml
+	cp config/crd/bases/tarantool.example.org_tarantoolclusters.yaml \
+		charts/tdb-operator/files/crds/tarantoolcluster.yaml
+	cp config/crd/bases/tarantool.example.org_tarantoolstorages.yaml \
+		charts/tdb-operator/files/crds/tarantoolstorage.yaml
+	cp config/crd/bases/tarantool.example.org_tarantoolrouters.yaml \
+		charts/tdb-operator/files/crds/tarantoolrouters.yaml
+	cp config/crd/bases/tarantool.example.org_tarantoolbackups.yaml \
+		charts/tdb-operator/files/crds/tarantoolbackup.yaml
+	cp config/crd/bases/tarantool.example.org_tarantoolrestores.yaml \
+		charts/tdb-operator/files/crds/tarantoolrestore.yaml
 	cp config/crd/bases/tarantool.example.org_ttclusters.yaml \
 		charts/tdb-operator/files/crds/ttcluster.yaml
 	cp config/crd/bases/tarantool.example.org_ttreplicasets.yaml \
@@ -74,8 +74,8 @@ charts-lint-ci:
 	helm lint ./charts/tdb-operator ./charts/tarantooldb ./charts/tarantool-sample
 	helm template smoke ./charts/tarantooldb -n tdb-demo >/dev/null
 	helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
-	@if ! helm template smoke ./charts/tarantooldb -n tdb-demo | grep -q 'kind: TdbCluster'; then \
-		echo "ERROR: chart must render TdbCluster" >&2; exit 1; fi
+	@if ! helm template smoke ./charts/tarantooldb -n tdb-demo | grep -q 'kind: TarantoolCluster'; then \
+		echo "ERROR: chart must render TarantoolCluster" >&2; exit 1; fi
 	@out=$$(helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/ci/pod-extras-values.yaml); \
 	for want in 'name: init-perm' 'mountPath: /extra' 'name: FOO' 'name: sidecar' 'disk: ssd'; do \
 		echo "$$out" | grep -q "$$want" || { echo "ERROR: pod extras not rendered: $$want" >&2; exit 1; }; done
@@ -148,11 +148,11 @@ build-strict: vet
 	CGO_ENABLED=0 go build -trimpath -a -o bin/manager ./cmd/manager
 	CGO_ENABLED=0 go build -trimpath -a -o bin/tdb-im ./cmd/instance-manager
 
-# Domain coverage bar: ./operators/tdb/... ./pkg/sdk/... ≥95% (see QUALITY.md).
+# Domain coverage bar: ./operators/tarantool/... ./pkg/sdk/... ≥95% (see QUALITY.md).
 # Soft-excludes: zz_generated*.go, SetupWithManager / watch wiring (tarantooldb_controller.go lines ≥600).
 cover:
 	@# -coverpkg so leaf packages (network/recovery/meta) exercised via facades count.
-	go test ./operators/tdb/... ./pkg/sdk/... -coverpkg=./operators/tdb/...,./pkg/sdk/... -coverprofile=coverage.raw -covermode=atomic
+	go test ./operators/tarantool/... ./pkg/sdk/... -coverpkg=./operators/tarantool/...,./pkg/sdk/... -coverprofile=coverage.raw -covermode=atomic
 	@# Exclude generated deepcopy and manager wiring (module path contains ":" — match by filename regex).
 	@python3 -c 'import re; p=re.compile(r"tarantooldb_controller\.go:(\d+)"); f=open("coverage.raw"); out=open("coverage.out","w"); \
 exec("for i,l in enumerate(f):\n" \

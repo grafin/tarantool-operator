@@ -41,7 +41,7 @@ export KUBE_CONTEXT=… USE_LOCAL_OPERATOR=1
 make e2e-matrix   # tdb + tnt
 ```
 
-Matrix waits on product cluster CR kinds: `TdbCluster`.
+Matrix waits on product cluster CR kinds: `TarantoolCluster`.
 
 ---
 
@@ -52,12 +52,12 @@ Helm overlay с file delivery:
 ```bash
 helm upgrade --install demo ./charts/tarantooldb -n tdb-demo \
   --create-namespace -f charts/tarantooldb/examples/ce.yaml
-kubectl -n tdb-demo wait --for=condition=Ready tdbcluster/demo --timeout=20m
+kubectl -n tdb-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=20m
 ```
 
 Проверки в `make charts-lint`:
 
-- рендерится `TdbCluster` + group CRs;
+- рендерится `TarantoolCluster` + group CRs;
 - `configDelivery.type: file`.
 
 Оператор: `charts/tdb-operator` → `cmd/manager`; webhook отклоняет `configDelivery.type` кроме `file` на `TtCluster`.

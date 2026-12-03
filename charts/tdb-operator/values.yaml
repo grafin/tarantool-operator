@@ -21,7 +21,7 @@
 crds:
   # Set false if you manage the CRD out-of-band (`make charts-apply-crd`).
   install: true
-  # Keep CRD on helm uninstall so existing TdbCluster / TtCluster objects are not deleted.
+  # Keep CRD on helm uninstall so existing TarantoolCluster / TtCluster objects are not deleted.
   keep: true
 
 operator:
@@ -32,9 +32,9 @@ operator:
   webhook:
     validateName: vtdbcluster.kb.io
     mutateName: mtdbcluster.kb.io
-    resource: tdbclusters
-    validatePath: /validate-tarantool-example-org-v1alpha1-tdbcluster
-    mutatePath: /validate-tarantool-example-org-v1alpha1-tdbcluster
+    resource: tarantoolclusters
+    validatePath: /validate-tarantool-example-org-v1alpha1-tarantoolcluster
+    mutatePath: /validate-tarantool-example-org-v1alpha1-tarantoolcluster
 
 # --- Helm naming -------------------------------------------------------------
 nameOverride: ""

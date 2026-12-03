@@ -1,10 +1,10 @@
-# Architecture layers for tdb-operator (fe3dback/go-arch-lint v3).
+# Architecture layers for tarantool-operator (fe3dback/go-arch-lint v3).
 # Run: make archlint
 #
 # Repo topology:
 #   cmd/internal/test — wiring and e2e
 #   tt                — platform CR/controllers (TtCluster, TtReplicaset)
-#   tdb               — product operator
+#   tarantool         — product operator
 #
 # SDK (pkg/sdk, ADR_OPERATOR_SDK.md):
 #   sdk        — platform engine (pipeline, workload, config, …); import anywhere
@@ -36,8 +36,8 @@ components:
     in: operators/tt/multicr/**
   tt-ctrl:
     in: operators/tt/controller/**
-  tdb:
-    in: operators/tdb/**
+  tarantool:
+    in: operators/tarantool/**
   test:
     in: test/**
   sdk:
@@ -64,9 +64,9 @@ deps:
       - tt-ctrl
       - sdk-adapt
 
-  tdb:
+  tarantool:
     mayDependOn:
-      - tdb
+      - tarantool
       - tt
       - tt-multicr
       - tt-ctrl
@@ -75,14 +75,14 @@ deps:
   cmd:
     mayDependOn:
       - internal
-      - tdb
+      - tarantool
       - tt
       - sdk-adapt
 
   internal:
     mayDependOn:
       - internal
-      - tdb
+      - tarantool
       - tt
       - sdk-adapt
 
@@ -90,7 +90,7 @@ deps:
     mayDependOn:
       - cmd
       - internal
-      - tdb
+      - tarantool
       - tt
       - sdk-adapt
       - test

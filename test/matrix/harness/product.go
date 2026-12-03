@@ -76,7 +76,7 @@ func platformProductFields() (domain, roleLabel, pvcReplace, restoreFP string) {
 	return domain, domain + "/role", domain + "/pvc-replace", domain + "/restore-fingerprint"
 }
 
-func ProductTDB() Product {
+func ProductTarantool() Product {
 	operatorRepo := envOr("OPERATOR_REPO", prefix+"/tarantooldb-operator-0.1.0-redos8")
 	operatorTag := envOr("OPERATOR_TAG", "v0.1.0")
 	operatorImage := envOr("OPERATOR_IMAGE", img(registry, operatorRepo, operatorTag))
@@ -99,8 +99,8 @@ func ProductTDB() Product {
 		},
 		Entrypoint:             "/manager",
 		ExtraDockerCopy:        nil,
-		CRKind:                 "tdbcluster",
-		RestoreCRKind:          "tdbrestore",
+		CRKind:                 "tarantoolcluster",
+		RestoreCRKind:          "tarantoolrestore",
 		RoleLabel:              roleLabel,
 		AnnotationDomain:       domain,
 		PVCReplaceAnn:          pvcReplace,
@@ -122,9 +122,9 @@ func ProductTDB() Product {
 }
 
 // ProductTNT returns the plain Tarantool matrix product (charts/tarantool-sample).
-// Same Kind + tdb-operator as ProductTDB; empty application roles.
+// Same Kind + tdb-operator as ProductTarantool; empty application roles.
 func ProductTNT() Product {
-	p := ProductTDB()
+	p := ProductTarantool()
 	p.Name = "tnt"
 	p.NSPrefix = "tnt-mx"
 	p.ClusterChart = "charts/tarantool-sample"

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	annProductTDB = "tarantool.example.org/product"
+	annProductTarantool = "tarantool.example.org/product"
 )
 
 // ProductWiring is one product operator's cluster pipeline wiring.
@@ -69,11 +69,11 @@ func productID(cluster *ttv2alpha1.TtCluster) string {
 	}
 	a := cluster.Annotations
 	for _, pair := range []struct{ key, id string }{
-		{annProductTDB, "tdb"},
+		{annProductTarantool, "tarantool"},
 	} {
 		if strings.TrimSpace(a[pair.key]) == pair.id {
 			return pair.id
 		}
 	}
-	return strings.TrimSpace(a[annProductTDB])
+	return strings.TrimSpace(a[annProductTarantool])
 }

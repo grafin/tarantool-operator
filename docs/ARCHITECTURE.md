@@ -56,14 +56,14 @@ Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → st
 
 | Package | Responsibility |
 |---------|----------------|
-| `operators/tdb/api/v1alpha1` | TDB CRD types (`TdbCluster`, group CRs); public product contract |
-| `cmd/manager` | flags, manager, webhook registration (wires `operators/tdb`) |
+| `operators/tarantool/api/v1alpha1` | TDB CRD types (`TarantoolCluster`, group CRs); public product contract |
+| `cmd/manager` | flags, manager, webhook registration (wires `operators/tarantool`) |
 | `cmd/instance-manager` | in-pod PID 1 binary |
-| `operators/tdb/controller` | TDB reconcile entry: validate, status, failure catalog, watches → `pipeline` |
-| `operators/tdb/adapt` | TDB CR graph → `cluster.Handle` (`Plat` / `Config` / `Ops` / hooks) |
-| `operators/tdb/hooks` | TDB ProductHooks + ExtRepl ConfigAugmenter |
-| `operators/tdb/validate` | CR Spec validation (webhook + reconcile guard) |
-| `operators/tdb/{webhook,spaces,extrepl}` | Product admission + TDB addons |
+| `operators/tarantool/controller` | TDB reconcile entry: validate, status, failure catalog, watches → `pipeline` |
+| `operators/tarantool/adapt` | TDB CR graph → `cluster.Handle` (`Plat` / `Config` / `Ops` / hooks) |
+| `operators/tarantool/hooks` | TDB ProductHooks + ExtRepl ConfigAugmenter |
+| `operators/tarantool/validate` | CR Spec validation (webhook + reconcile guard) |
+| `operators/tarantool/{webhook,spaces,extrepl}` | Product admission + TDB addons |
 | `pkg/sdk/pipeline` | Shared platform control loop (restore → workloads → config → post → addons) |
 | `pkg/sdk/workload` | Materialize workloads via `*cluster.Handle` (`ReconcileAll` / Ensurer) |
 | `pkg/sdk/config` | Config render/publish/bootstrap/restart (hooks-injected) |
@@ -122,7 +122,7 @@ managed Services (`spec.managedServices`: router access / headless / metrics / a
 **Shipped:**
 
 - Single lifecycle mode (`cntdb`).
-- Multi-product SDK (`pkg/sdk`) + `operators/tdb`; TDB calls `pkg/sdk/pipeline`.
+- Multi-product SDK (`pkg/sdk`) + `operators/tarantool`; TDB calls `pkg/sdk/pipeline`.
 - Full-only scheduled backup (`boxBackup`); legacy hot-memtx / replica-cold / walContinuous modes removed from reconcile.
 
 **Still thick (intentional product surface):**
@@ -138,7 +138,7 @@ Product clusters are a **CR graph** synced into platform `TtCluster` + `TtReplic
 
 ```text
 Helm cluster chart
-  → Product CRs     TdbCluster  (+ group CRs)
+  → Product CRs     TarantoolCluster  (+ group CRs)
   → Platform CRs    TtCluster + TtReplicaset (same name / group)
   → pkg/sdk/pipeline on aggregated cluster.Handle
 ```
@@ -148,10 +148,10 @@ Helm cluster chart
 | **L0** Helm | `charts/tarantool-*` | values → product + group manifests |
 | **L1** API | `operators/{tdb,tt}/api` | product + platform Kind'ы |
 | **L2** Admission | webhooks + `pkg/sdk/config/validate_ce.go` | file-only delivery, config schema |
-| **L3** Product ctrl | `TdbClusterReconciler`, … | product → `TtCluster` + **pipeline** |
+| **L3** Product ctrl | `TarantoolClusterReconciler`, … | product → `TtCluster` + **pipeline** |
 | **L4** Platform | `TtClusterReconciler` (status mirror), `TtReplicasetReconciler` | aggregate status; Pods/PVC/Svc via replicaset |
 | **L5–L7** Config | `pkg/sdk/config/goconf`, `delivery/*` | build, publish |
 | **L8** Runtime | `iproto`, `observe` | reload, pod role labels |
-| **L9–L10** Ops | `TdbBackup*`, `pkg/sdk/backup` | backup/restore Jobs |
+| **L9–L10** Ops | `TarantoolBackup*`, `pkg/sdk/backup` | backup/restore Jobs |
 
 **Release:** [RELEASE_GATE.md](RELEASE_GATE.md).

@@ -34,8 +34,8 @@ printf '==> matrix image defaults (product.go)\n'
 rg -q 'tarantool/tdb/tarantooldb/tarantooldb' test/matrix/harness/product.go && ok 'TDB APP repo'
 
 printf '==> kubectl CR resource names (optional; needs CRDs in cluster)\n'
-if kubectl api-resources -o name 2>/dev/null | rg -q 'tdbclusters.tarantooldb'; then
-  for r in tdbclusters ttclusters; do
+if kubectl api-resources -o name 2>/dev/null | rg -q 'tarantoolclusters.tarantooldb'; then
+  for r in tarantoolclusters ttclusters; do
     kubectl api-resources -o name 2>/dev/null | rg -q "^${r}\." && ok "api-resources: $r" \
       || bad "missing api-resource $r"
   done

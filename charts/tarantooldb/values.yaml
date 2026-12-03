@@ -3,13 +3,13 @@
 #
 # Safe defaults: small cluster, most optional features OFF.
 # Enable knobs as needed; see examples/ for overlays.
-# CR mapping: templates/multicr.yaml (TdbCluster + TdbStorage + TdbRouters).
+# CR mapping: templates/multicr.yaml (TarantoolCluster + TarantoolStorage + TarantoolRouters).
 ##############################################################################
 
 app:
   name: tarantooldb
 
-# --- Config delivery (TdbCluster.configStorage) ------------------------------
+# --- Config delivery (TarantoolCluster.configStorage) ------------------------------
 # File-backed config Secret and ConfigMap. This is the only supported type.
 configDelivery:
   type: file
@@ -47,7 +47,7 @@ global:
 jobsImage: ""
 #   registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
 
-# Client password Secret (chart-managed). Extra Tarantool users → credentials.users on TdbCluster.
+# Client password Secret (chart-managed). Extra Tarantool users → credentials.users on TarantoolCluster.
 clientPasswordSecret:
   create: true
   # name: ""          # default: {name}-client-password

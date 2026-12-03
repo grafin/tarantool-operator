@@ -2,23 +2,23 @@
 
 **Canonical product model: full-only** — `box.backup` on storage masters → one S3 run (CSI-safe via pod exec / stop-then-mount).
 
-Shared fields: `destination`, `s3SecretRef`. Full backup lives on `TdbCluster.spec.backup`; one-shot backup and restore use ops CRs (same SDK backup pipeline via `TtCluster` aggregate).
+Shared fields: `destination`, `s3SecretRef`. Full backup lives on `TarantoolCluster.spec.backup`; one-shot backup and restore use ops CRs (same SDK backup pipeline via `TtCluster` aggregate).
 
 ## Ops CR kinds
 
-Helm cluster charts render restore (and ad-hoc backup) as separate CRs; scheduled full backup is on `TdbCluster.spec.backup`:
+Helm cluster charts render restore (and ad-hoc backup) as separate CRs; scheduled full backup is on `TarantoolCluster.spec.backup`:
 
 | Capability | Kind | Notes |
 |------------|------|--------|
-| Full backup (scheduled) | `TdbCluster.spec.backup` | CronJob via pipeline post-step |
-| One-shot backup | `TdbBackup` | ad-hoc Job |
-| Restore | `TdbRestore` | fingerprint annotations on `TtCluster` |
+| Full backup (scheduled) | `TarantoolCluster.spec.backup` | CronJob via pipeline post-step |
+| One-shot backup | `TarantoolBackup` | ad-hoc Job |
+| Restore | `TarantoolRestore` | fingerprint annotations on `TtCluster` |
 
-Example (Helm-generated `spec.backup` on `TdbCluster`):
+Example (Helm-generated `spec.backup` on `TarantoolCluster`):
 
 ```yaml
 apiVersion: tarantool.example.org/v1alpha1
-kind: TdbCluster
+kind: TarantoolCluster
 metadata:
   name: demo
 spec:
@@ -30,7 +30,7 @@ spec:
     retention: 7
 ```
 
-Chart values map into `TdbCluster.spec.backup` / `TdbRestore` via `backup` / `restore` keys in cluster chart values.
+Chart values map into `TarantoolCluster.spec.backup` / `TarantoolRestore` via `backup` / `restore` keys in cluster chart values.
 
 Legacy top-level `enabled` / `schedule` / `retentionCount` still work when `boxBackup` is unset (they map to `boxBackup`). Fields `hotMemtx`, `replicaCold`, `walContinuous` are ignored — operator deletes any old CronJobs for those modes.
 
@@ -163,5 +163,5 @@ Same `--jobs-image` as bootstrap/publish (tt + rclone + kubectl).
 
 ## Related
 
-- Operator API: `BackupSpec` / `RestoreSpec` in `operators/tdb/api/v1alpha1`
+- Operator API: `BackupSpec` / `RestoreSpec` in `operators/tarantool/api/v1alpha1`
 - SDK: `pkg/sdk/backup`, `pkg/sdk/ops` (restore early)

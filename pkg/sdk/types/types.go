@@ -240,7 +240,7 @@ type ConfigDesire struct {
 	BootstrapStrategy string
 	BootstrapEnabled  bool
 	Hierarchy         ConfigHierarchy
-	// Publish selects config delivery target (TtCluster / TdbCluster).
+	// Publish selects config delivery target (TtCluster / TarantoolCluster).
 	Publish PublishTarget
 }
 

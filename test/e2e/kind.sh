@@ -52,9 +52,9 @@ kubectl config use-context "kind-${CLUSTER}" >/dev/null
 log "apply CRDs from ${CRD_DIR}"
 kubectl apply -f "$CRD_DIR"
 for crd in \
-  tdbclusters.tarantool.example.org \
-  tdbstorages.tarantool.example.org \
-  tdbrouters.tarantool.example.org \
+  tarantoolclusters.tarantool.example.org \
+  tarantoolstorages.tarantool.example.org \
+  tarantoolrouters.tarantool.example.org \
   ttclusters.tarantool.example.org \
   ttreplicasets.tarantool.example.org; do
   kubectl wait --for=condition=Established "crd/${crd}" --timeout=120s
@@ -77,7 +77,7 @@ if ! kill -0 "$MGR_PID" 2>/dev/null; then
   exit 1
 fi
 
-log "apply sample TdbCluster graph"
+log "apply sample TarantoolCluster graph"
 kubectl apply -f "$SAMPLE"
 
 log "wait for platform TtCluster"
@@ -90,7 +90,7 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 if [[ "$ok" != "1" ]]; then
-  kubectl get tdbcluster demo -n "$NS" -o yaml || true
+  kubectl get tarantoolcluster demo -n "$NS" -o yaml || true
   echo "--- manager log ---" >&2
   tail -n 80 "${TMPDIR:-/tmp}/tdb-e2e-manager.log" >&2 || true
   exit 1

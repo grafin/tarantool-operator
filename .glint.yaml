@@ -38,8 +38,8 @@ categories:
       duplicate-block: {}
       cross-file-duplicate:
         exceptions:
-          - files: "operators/tdb/controller/tdbrestore_controller.go"
-            reason: ops controllers share import scaffold with tdbbackup
+          - files: "operators/tarantool/controller/tdbrestore_controller.go"
+            reason: ops controllers share import scaffold with tarantoolbackup
 
   patterns:
     rules:

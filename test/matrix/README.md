@@ -5,8 +5,8 @@ Real kube + Helm. Multi-product layout:
 | Path | Role |
 |------|------|
 | `harness/` | Shared `Product` + helpers (`//go:build matrix`) |
-| `tdb/` | TDB multi-CR matrix (`TdbCluster`) + `values/` |
-| `tnt/` | Plain Tarantool (`tarantool-sample`, `TdbCluster`) + `values/` |
+| `tdb/` | TDB multi-CR matrix (`TarantoolCluster`) + `values/` |
+| `tnt/` | Plain Tarantool (`tarantool-sample`, `TarantoolCluster`) + `values/` |
 | `charts/` | MinIO + fixtures (shared) |
 
 Live stdout:
@@ -63,7 +63,7 @@ Plain Tarantool via `charts/tarantool-sample` (same Kind + `tdb-operator` as TDB
 
 App image defaults same as TDB (`APP_*` / `TNT_APP_*` overrides).
 
-Matrix waits on product cluster CR kind: `tdbcluster`.
+Matrix waits on product cluster CR kind: `tarantoolcluster`.
 
 ## App images (GitLab Container Registry)
 
