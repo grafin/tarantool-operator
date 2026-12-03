@@ -33,9 +33,8 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 	if v := roleAnnotationsFingerprint(h); v != "" {
 		fp += ";ann=" + v
 	}
-	tlsName := ServerTLSSecretName(h)
-	if tlsName != "" {
-		fp += ";tls=" + tlsName
+	if h.Plat.TLS.Enabled {
+		fp += ";tls=" + ServerTLSSecretName(h)
 	}
 	if pwd := passwordSecretName(h); pwd != "" {
 		fp += ";pwd=" + pwd

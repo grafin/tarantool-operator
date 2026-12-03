@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -624,6 +625,13 @@ func TestReconcileReplicaset_WalStorageClassFallback(t *testing.T) {
 			want: "data-fast",
 		},
 		{
+			// An explicit WAL class at any level beats an inherited data class.
+			name:      "cluster wal class beats replicaset data class",
+			rw:        ReplicasetPersistence{DataStorageClass: "data-fast"},
+			clusterWC: "cluster-wal",
+			want:      "cluster-wal",
+		},
+		{
 			name:      "falls back to cluster wal class",
 			clusterWC: "cluster-wal",
 			want:      "cluster-wal",
@@ -656,11 +664,14 @@ func TestReconcileReplicaset_WalSizeFallback(t *testing.T) {
 	cases := []struct {
 		name      string
 		walSize   string
+		dataSize  string
 		clusterWS string
 		want      string
 	}{
 		{name: "replicaset wal size wins", walSize: "5Gi", clusterWS: "6Gi", want: "5Gi"},
 		{name: "cluster wal size", clusterWS: "6Gi", want: "6Gi"},
+		{name: "replicaset data size", dataSize: "20Gi", want: "20Gi"},
+		{name: "cluster wal size beats replicaset data size", dataSize: "20Gi", clusterWS: "6Gi", want: "6Gi"},
 		{name: "cluster data size", want: "8Gi"},
 	}
 	for _, tc := range cases {
@@ -669,7 +680,7 @@ func TestReconcileReplicaset_WalSizeFallback(t *testing.T) {
 			h := testHandle()
 			h.Plat.Persistence.WALSize = tc.clusterWS
 			f := newRSFixture(t, h, RoleStorage, 1)
-			f.rw.Persistence = ReplicasetPersistence{WalEnabled: true, WalSize: tc.walSize}
+			f.rw.Persistence = ReplicasetPersistence{WalEnabled: true, WalSize: tc.walSize, DataSize: tc.dataSize}
 			f.mustReconcile()
 			rsRequireQty(t, f.pvc("wal-rs-a-0").Spec.Resources.Requests[corev1.ResourceStorage], tc.want)
 		})
@@ -697,8 +708,8 @@ func TestReconcileReplicaset_UnusablePVCBlocksPod(t *testing.T) {
 			if err == nil {
 				t.Fatal("want error for unusable PVC")
 			}
-			if want := "pvc " + tc.pvc.Name + " is unusable"; len(err.Error()) < len(want) || err.Error()[:len(want)] != want {
-				t.Fatalf("err = %q, want prefix %q", err.Error(), want)
+			if want := "pvc " + tc.pvc.Name + " is unusable"; !strings.Contains(err.Error(), want) {
+				t.Fatalf("err = %q, want it to contain %q", err.Error(), want)
 			}
 			if names := f.podNames(); len(names) != 0 {
 				t.Fatalf("pods = %v, want none", names)

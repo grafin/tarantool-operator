@@ -43,6 +43,12 @@ func AppendServerTLS(
 	vols []corev1.Volume,
 	mounts []corev1.VolumeMount,
 ) ([]corev1.Volume, []corev1.VolumeMount, error) {
+	// Enabled is the only switch. The config renderer turns TLS on from it, so
+	// the pod must never mount a certificate that the config does not use, and
+	// must never start without one that the config requires.
+	if !h.Plat.TLS.Enabled {
+		return vols, mounts, nil
+	}
 	name := ServerTLSSecretName(h)
 	byo := strings.TrimSpace(h.Plat.TLS.ExistingSecret) != ""
 
@@ -52,7 +58,7 @@ func AppendServerTLS(
 		if byo {
 			return vols, mounts, fmt.Errorf("tls.existingSecret %q not found", name)
 		}
-		return vols, mounts, nil
+		return vols, mounts, fmt.Errorf("tls is enabled but certificate secret %q not found; fix: create it or let cert-manager issue it", name)
 	}
 	if err != nil {
 		return vols, mounts, err

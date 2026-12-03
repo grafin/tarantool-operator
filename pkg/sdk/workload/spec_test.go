@@ -118,7 +118,7 @@ func coverHandleOpts(h *cluster.Handle) {
 	h.Plat.Router = sdktypes.RolePodSpec{Resources: corev1.ResourceRequirements{
 		Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("10m")},
 	}}
-	h.Plat.TLS = sdktypes.TLSSpec{Enabled: false}
+	h.Plat.TLS = sdktypes.TLSSpec{Enabled: true}
 	h.Plat.Credentials.ClientSecretName = "custom-pwd"
 	h.Plat.Credentials.ClientSecretKey = "password"
 }

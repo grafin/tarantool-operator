@@ -50,24 +50,24 @@ func (r *Reconciler) ReconcileReplicaset(ctx context.Context, rw ReplicasetWorkl
 	if rw.Name == "" || rw.Replicas < 0 {
 		return fmt.Errorf("reconcile replicaset: invalid name/replicas")
 	}
-	role := rw.Role
-	if role == "" {
-		role = RoleStorage
+	if rw.Role == "" {
+		rw.Role = RoleStorage
 	}
+	role := rw.Role
 	instance := ClusterInstance(rw.Cluster)
 	wantTrust, err := TrustBundleFingerprint(ctx, r.Client, rw.Cluster)
 	if err != nil {
-		return err
+		return fmt.Errorf("replicaset %s: trust bundle: %w", rw.Name, err)
 	}
 	wantFP := r.wantWorkloadsFP(rw.Cluster)
 
 	if err := r.ensureReplicasetHeadless(ctx, rw, instance, role); err != nil {
-		return err
+		return fmt.Errorf("replicaset %s: headless service: %w", rw.Name, err)
 	}
 
 	existing, err := r.listReplicasetPods(ctx, rw)
 	if err != nil {
-		return err
+		return fmt.Errorf("replicaset %s: list pods: %w", rw.Name, err)
 	}
 	wanted := map[string]struct{}{}
 	ordinals := replicaOrdinals(int(rw.Replicas))
@@ -77,14 +77,17 @@ func (r *Reconciler) ReconcileReplicaset(ctx context.Context, rw ReplicasetWorkl
 		cached := existing[podName]
 		if role == RoleStorage {
 			if err := r.ensureReplicasetStoragePVCs(ctx, rw, podName, instance); err != nil {
-				return err
+				return fmt.Errorf("replicaset %s: PVCs for %s: %w", rw.Name, podName, err)
 			}
 		}
 		if err := r.ensureReplicasetPod(ctx, rw, instance, role, ord, podName, cached, wantTrust, wantFP); err != nil {
-			return err
+			return fmt.Errorf("replicaset %s: pod %s: %w", rw.Name, podName, err)
 		}
 	}
-	return r.deleteReplicasetOrphans(ctx, rw, role, wanted)
+	if err := r.deleteReplicasetOrphans(ctx, rw, role, wanted); err != nil {
+		return fmt.Errorf("replicaset %s: surplus pods: %w", rw.Name, err)
+	}
+	return nil
 }
 
 func replicaOrdinals(replicas int) []int {
@@ -166,18 +169,21 @@ func (r *Reconciler) ensureReplicasetStoragePVCs(ctx context.Context, rw Replica
 	if !walOn {
 		return nil
 	}
-	walSize := rw.Persistence.WalSize
-	if walSize == "" {
-		walSize = walVolumeSize(rw.Cluster)
-	}
-	walSC := rw.Persistence.WalStorageClass
-	if walSC == "" {
-		walSC = rw.Persistence.DataStorageClass
-	}
-	if walSC == "" {
-		walSC = walStorageClass(rw.Cluster)
-	}
+	// An explicit WAL setting at any level beats an inherited data setting.
+	// Within one kind, the replicaset beats the cluster.
+	pp := rw.Cluster.Plat.Persistence
+	walSize := firstNonEmpty(rw.Persistence.WalSize, pp.WALSize, rw.Persistence.DataSize, storageVolumeSize(rw.Cluster))
+	walSC := firstNonEmpty(rw.Persistence.WalStorageClass, pp.WALStorageClass, rw.Persistence.DataStorageClass, storageStorageClass(rw.Cluster))
 	return r.ensureReplicasetSizedPVC(ctx, rw, walPVCName(podName), walSize, walSC, labels)
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func (r *Reconciler) ensureReplicasetSizedPVC(

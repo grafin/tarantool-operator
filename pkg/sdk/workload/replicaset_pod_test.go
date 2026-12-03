@@ -330,6 +330,47 @@ func TestReconcileReplicaset_ServerTLS(t *testing.T) {
 			t.Fatalf("tls mount = %+v", m)
 		}
 	})
+	t.Run("disabled ignores an existing secret", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		sec := rsSecret(TLSCertificateSecretName(h), map[string][]byte{"tls.crt": []byte("c"), "tls.key": []byte("k"), "ca.crt": []byte("ca")})
+		f := newRSFixture(t, h, RoleStorage, 1, sec)
+		f.mustReconcile()
+		if vol := rsVolume(f.pod("rs-a-0"), "tdb-tls"); vol != nil {
+			t.Fatalf("tls volume mounted while tls is disabled: %+v", vol)
+		}
+	})
+	t.Run("disabling rolls a pod that mounts the secret", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		h.Plat.TLS.Enabled = true
+		sec := rsSecret(TLSCertificateSecretName(h), map[string][]byte{"tls.crt": []byte("c"), "tls.key": []byte("k"), "ca.crt": []byte("ca")})
+		f := newRSFixture(t, h, RoleStorage, 1, sec)
+		f.mustReconcile()
+		h.Plat.TLS.Enabled = false
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod"); n != 1 {
+			t.Fatalf("pod deletes = %d, want 1", n)
+		}
+		f.mustReconcile()
+		if vol := rsVolume(f.pod("rs-a-0"), "tdb-tls"); vol != nil {
+			t.Fatalf("tls volume still mounted: %+v", vol)
+		}
+	})
+	t.Run("enabled with a missing managed secret", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		h.Plat.TLS.Enabled = true
+		f := newRSFixture(t, h, RoleStorage, 1)
+		err := f.reconcile()
+		if err == nil || !strings.Contains(err.Error(), TLSCertificateSecretName(h)) || !strings.Contains(err.Error(), "not found") {
+			t.Fatalf("err = %v", err)
+		}
+		if names := f.podNames(); len(names) != 0 {
+			t.Fatalf("pods = %v, want none", names)
+		}
+	})
 	t.Run("BYO secret missing", func(t *testing.T) {
 		t.Parallel()
 		h := testHandle()
@@ -1473,5 +1514,39 @@ func TestReconcileReplicaset_FingerprintRestampedWhenPodStays(t *testing.T) {
 	f.mustReconcile()
 	if n := f.writes(); n != 0 {
 		t.Fatalf("writes on the next pass = %d, want 0: %+v", n, f.calls)
+	}
+}
+
+func TestReconcileReplicaset_EmptyRoleMeansStorageEverywhere(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.rw.Role = ""
+	f.mustReconcile()
+	if got := f.pod("rs-a-0").Labels[LabelRole]; got != RoleStorage {
+		t.Fatalf("pod role label = %q, want %q", got, RoleStorage)
+	}
+	// The list selector must match the label, or every pass would look like a first pass.
+	f.resetCalls()
+	f.mustReconcile()
+	if n := f.writes(); n != 0 {
+		t.Fatalf("second pass wrote %d objects: %+v", n, f.calls)
+	}
+}
+
+func TestReconcileReplicaset_ErrorsNameTheObject(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 2)
+	f.inject = func(verb, kind string) error {
+		if verb == "create" && kind == "Pod" {
+			return errRSBoom
+		}
+		return nil
+	}
+	err := f.reconcile()
+	if !errors.Is(err, errRSBoom) {
+		t.Fatalf("err = %v, want errRSBoom", err)
+	}
+	if msg := err.Error(); !strings.Contains(msg, "replicaset "+rsName) || !strings.Contains(msg, "pod rs-a-") {
+		t.Fatalf("error lacks the replicaset and pod name: %q", msg)
 	}
 }

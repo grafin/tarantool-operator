@@ -64,6 +64,7 @@ func TestAppendServerTLSAndTrust(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	tlsSec := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "demo-tls-certificate", Namespace: "ns"},
 		Data:       map[string][]byte{"tls.crt": []byte("c"), "tls.key": []byte("k"), "ca.crt": []byte("ca")},
@@ -110,6 +111,7 @@ func TestAppendServerTLSExistingSecret(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.TLS.ExistingSecret = "my-byo-tls"
 	byo := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-byo-tls", Namespace: "ns"},
@@ -139,6 +141,7 @@ func TestAppendServerTLS_GetError(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.TLS.ExistingSecret = "my-tls"
 	boom := fmt.Errorf("get boom")
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).
@@ -160,6 +163,7 @@ func TestAppendServerTLS_CustomMountPath(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.TLS.MountPath = "/custom/tls"
 	sec := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "demo-tls-certificate", Namespace: "ns"},

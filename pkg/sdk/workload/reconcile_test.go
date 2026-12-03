@@ -222,6 +222,7 @@ func TestReconcileStorage_TLSGetErrorAndUnusablePVC(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.TLS.ExistingSecret = "missing-tls"
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
@@ -252,6 +253,7 @@ func TestReconcileStorage_WithTLSAndTrust(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	objs := append([]client.Object{h.Object}, tlsAndTrustSecrets(h)...)
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 	r := &Reconciler{Client: c, Scheme: scheme}
@@ -434,6 +436,7 @@ func TestEnsureRouterPod_TLSAndSchemeError(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.Topology.RouterShards, h.Plat.Topology.RouterReplicas = 1, 1
 	h.Plat.Topology.RouterEnabled, h.Plat.RouterEnabled = true, true
 	objs := append([]client.Object{h.Object}, tlsAndTrustSecrets(h)...)
@@ -569,6 +572,7 @@ func TestEnsureRouterPod_TLSMissingSecret(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
 	h := testHandle()
+	h.Plat.TLS.Enabled = true
 	h.Plat.Topology.RouterShards, h.Plat.Topology.RouterReplicas = 1, 1
 	h.Plat.Topology.RouterEnabled, h.Plat.RouterEnabled = true, true
 	h.Plat.TLS.ExistingSecret = "router-tls"

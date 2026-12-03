@@ -80,17 +80,14 @@ func (r *Reconciler) lookupAppPod(
 }
 
 // serverTLSSecretNeedsRecreate is true when the pod mounts a different server
-// TLS Secret than the cluster names now. A pod without the volume is not
-// judged here: the Secret may legitimately not exist yet.
+// TLS Secret than the cluster names now, or mounts one while TLS is disabled.
+// A pod without the volume is not judged here. Deleting it before the Secret
+// exists would leave the replicaset with no pod and no way to create one.
 func serverTLSSecretNeedsRecreate(pod *corev1.Pod, h *cluster.Handle) bool {
-	want := ServerTLSSecretName(h)
-	if want == "" {
-		return false
-	}
 	for i := range pod.Spec.Volumes {
 		v := &pod.Spec.Volumes[i]
 		if v.Name == tlsVolumeName && v.Secret != nil {
-			return v.Secret.SecretName != want
+			return !h.Plat.TLS.Enabled || v.Secret.SecretName != ServerTLSSecretName(h)
 		}
 	}
 	return false
