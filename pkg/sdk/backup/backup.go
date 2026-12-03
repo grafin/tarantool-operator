@@ -36,7 +36,7 @@ const (
 	scriptCMSuffix = "-backup-scripts"
 
 	jobLabelKey   = platform.AnnJob
-	tlsVolumeName = "tdb-tls"
+	tlsVolumeName = "tarantool-tls"
 )
 
 // Mode identifiers (CronJob / script key suffixes).
@@ -433,7 +433,7 @@ func hasEnv(env []corev1.EnvVar, name string) bool {
 }
 
 const trustBundleVolumeName = "ca-trust-bundle"
-const trustBundleMountPath = "/etc/ssl/tdb-trust"
+const trustBundleMountPath = "/etc/ssl/tarantool-trust"
 const trustBundleFileName = "ca-bundle.crt"
 
 func appendTrustBundle(

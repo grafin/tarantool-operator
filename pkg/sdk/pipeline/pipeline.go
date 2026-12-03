@@ -18,7 +18,7 @@ type Reconciler struct {
 
 // Reconcile executes the platform control loop for a prepared Handle.
 //
-// Order (TDB cntdb parity):
+// Order (platform order):
 //  1. restore early (scaffold → member Jobs; blocks while Jobs run)
 //  2. workloads ReconcileAll + recovery gates
 //  3. config publish → restore-creds → bootstrap

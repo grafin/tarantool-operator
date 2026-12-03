@@ -10,7 +10,7 @@ Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only
 
 ## Credentials
 
-`spec.tarantool.credentials.clientUser` must use **passwordSecretRef** (Secret key). Plaintext `password` in Spec is rejected. The controller copies into owned `{instance}-tdb-credentials` for Jobs (`TT_USER` / `TT_PASSWORD` / `routerUri`). ConfigMap `config.yml` keeps only `{{ context.*_password }}` placeholders (pod env from Secrets).
+`spec.tarantool.credentials.clientUser` must use **passwordSecretRef** (Secret key). Plaintext `password` in Spec is rejected. The controller copies into owned `{instance}-tarantool-credentials` for Jobs (`TT_USER` / `TT_PASSWORD` / `routerUri`). ConfigMap `config.yml` keeps only `{{ context.*_password }}` placeholders (pod env from Secrets).
 
 ## Scale (CNPG-aligned)
 
@@ -28,7 +28,7 @@ Target architecture mirrors CloudNativePG:
 - `mapPod` uses a field index on `TarantoolCluster` instance (fallback full NS list if index unavailable).
 - `--max-concurrent-reconciles` (chart `maxConcurrentReconciles`, default **10** — same idea as CNPG). Throughput for many CRs; raise with lifecycle CPU/RAM.
 - Lifecycle `replicaCount` ≥2 = **HA only** (leader election); not horizontal reconcile scale.
-- Instance Manager (`tdb-im`): local child restart, kubelet probes, `GET /role` + `/status`. Primaries come from the discover step and the `vshard-role` label.
+- Instance Manager (`tarantool-im`): local child restart, kubelet probes, `GET /role` + `/status`. Primaries come from the discover step and the `vshard-role` label.
 - Spec recreates stay budgeted (1 delete/pass). No operator hard-cap on clusters/shards/RF.
 
 ## Reconcile mode

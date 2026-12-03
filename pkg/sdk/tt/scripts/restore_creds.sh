@@ -14,7 +14,9 @@ TT_CONTAINER="${TT_CONTAINER:-tarantool}"
 CLIENT_USER="${CLIENT_USER:-client}"
 EXTRA_USER_BINDINGS="${EXTRA_USER_BINDINGS-}"
 POD="${INSTANCE}-storage-0-0"
-SOCK="/app/tarantooldb/var/run/${POD}/tarantool.control"
+TT_BIN="${TT_BIN:-tt}"
+RUN_DIR="${TARANTOOL_RUN_DIR:-/var/run/tarantool}"
+SOCK="${RUN_DIR}/${POD}/tarantool.control"
 
 if ! command -v kubectl >/dev/null 2>&1; then
   echo "kubectl required in jobs image" >&2
@@ -94,7 +96,7 @@ set -eu
 SOCK='$SOCK'
 test -n \"\$TT_ADMIN_CRED\" || { echo 'TT_ADMIN_CRED empty in storage pod' >&2; exit 2; }
 cat > /tmp/restore-creds.lua
-/app/tarantooldb/tt connect \"unix:///\${SOCK}\" -f /tmp/restore-creds.lua
+${TT_BIN} connect \"unix:///\${SOCK}\" -f /tmp/restore-creds.lua
 " < "$LUA_FILE"
 
 echo "restore credentials applied"

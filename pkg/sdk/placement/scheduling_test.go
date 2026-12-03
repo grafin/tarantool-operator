@@ -52,14 +52,14 @@ func TestOpsJobSchedYAML(t *testing.T) {
 	t.Parallel()
 	plat := sdktypes.PlatformSpec{
 		Placement: sdktypes.PlacementSpec{
-			NodeSelector: map[string]string{"data.vkcs.cloud/schedule": "true"},
+			NodeSelector: map[string]string{"tarantool.example.org/schedule": "true"},
 			Tolerations: []corev1.Toleration{{
-				Key: "data.vkcs.cloud/nodegroup", Operator: "equal", Value: "standalone", Effect: corev1.TaintEffectNoSchedule,
+				Key: "tarantool.example.org/nodegroup", Operator: "equal", Value: "standalone", Effect: corev1.TaintEffectNoSchedule,
 			}},
 		},
 	}
 	y := placement.OpsJobSchedYAML(plat)
-	if !strings.Contains(y, "nodeSelector:") || !strings.Contains(y, "data.vkcs.cloud/schedule") {
+	if !strings.Contains(y, "nodeSelector:") || !strings.Contains(y, "tarantool.example.org/schedule") {
 		t.Fatalf("want nodeSelector, got %q", y)
 	}
 	if !strings.Contains(y, "tolerations:") || !strings.Contains(y, `"Equal"`) || !strings.Contains(y, "standalone") {

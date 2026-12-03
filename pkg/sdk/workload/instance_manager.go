@@ -8,12 +8,12 @@ import (
 )
 
 const (
-	imVolumeName           = "tdb-im"
+	imVolumeName           = "tarantool-im"
 	imMountPath            = "/im"
-	imBinaryPath           = "/im/tdb-im"
+	imBinaryPath           = "/im/tarantool-im"
 	imProbePort            = int32(8083)
-	defaultIMChild         = "/app/tarantooldb/tarantool"
-	imInitName             = "install-tdb-im"
+	defaultIMChild         = "/usr/local/bin/tarantool"
+	imInitName             = "install-tarantool-im"
 	containerNameTarantool = "tarantool"
 )
 
@@ -57,7 +57,7 @@ func instanceManagerPodNeedsRecreate(pod *corev1.Pod, imImage string) bool {
 	return true
 }
 
-// applyInstanceManager wraps the tarantool container with tdb-im (how storage/router pods run).
+// applyInstanceManager wraps the tarantool container with tarantool-im (how storage/router pods run).
 // No-op when imImage is empty (unit tests without a configured operator image).
 func applyInstanceManager(pod *corev1.Pod, imImage string) {
 	if pod == nil {
@@ -77,7 +77,7 @@ func applyInstanceManager(pod *corev1.Pod, imImage string) {
 		Name:            imInitName,
 		Image:           img,
 		ImagePullPolicy: corev1.PullIfNotPresent,
-		Command:         []string{"cp", "/tdb-im", imBinaryPath},
+		Command:         []string{"cp", "/tarantool-im", imBinaryPath},
 		VolumeMounts: []corev1.VolumeMount{{
 			Name: imVolumeName, MountPath: imMountPath,
 		}},

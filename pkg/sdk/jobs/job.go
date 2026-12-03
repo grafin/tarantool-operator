@@ -26,7 +26,7 @@ const (
 	// .status.succeeded before the TTL controller deletes them (TTL=0 races
 	// with reconcile and recreates rebalance/discover Jobs forever).
 	TTLAfterFinished int32 = 120
-	tlsVolumeName          = "tdb-tls"
+	tlsVolumeName          = "tarantool-tls"
 )
 
 // AnnotationJobsServiceAccount is the platform jobs ServiceAccount override on cluster CRs.

@@ -1,4 +1,4 @@
-# Tarantool data platform operators (Go / cntdb)
+# Tarantool operator
 
 Kubernetes lifecycle operators для коммерческих продуктов Tarantool: один общий SDK (`pkg/sdk`) и продуктовые линейки.
 
@@ -185,7 +185,7 @@ credentials → ConfigMap (config.yml placeholders)
 
 | Компонент | Создаёт |
 |-----------|---------|
-| credentials | owned `{instance}-tdb-credentials` из `passwordSecretRef` |
+| credentials | owned `{instance}-tarantool-credentials` из `passwordSecretRef` |
 | ConfigMap | `config.yml` (placeholders; publish позже) |
 | storage/router | pods + PVC (data/wal), Instance Manager PID 1 |
 | Services/PDB | headless DNS, access/metrics, disruption budget |
@@ -281,7 +281,7 @@ kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.failur
 
 Полная матрица: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · сценарии: [USE_CASES.md](docs/USE_CASES.md) · контракт: [ARCHITECTURE.md §3](docs/ARCHITECTURE.md#3-reconcile-pipeline).
 
-Jobs image (tt+kubectl+rclone): `--jobs-image` / `TDB_JOBS_IMAGE` / `spec.jobsImage` / annotation `…/jobs-image`.  
+Jobs image (tt+kubectl+rclone): `--jobs-image` / `TARANTOOL_JOBS_IMAGE` / `spec.jobsImage` / annotation `…/jobs-image`.  
 Default: `…/tarantool-tt-2.14.0-redos8:v0.1.0` (chart `jobsImage`).
 
 ## Примеры: от values до Ready
@@ -550,7 +550,7 @@ clientPasswordSecret:
 # create: false + name: my-precreated-secret  # BYO
 ```
 
-Оператор копирует в owned `{instance}-tdb-credentials` для Jobs и pods.
+Оператор копирует в owned `{instance}-tarantool-credentials` для Jobs и pods.
 
 **Extra users** (warehouse и т.д.) — `credentials.users` на product CR (`TarantoolCluster`):
 
@@ -567,14 +567,6 @@ credentials:
 **S3 для backup/restore** — отдельный Secret (`s3SecretRef` / `s3SecretName` в chart), keys: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RCLONE_S3_ENDPOINT`, …
 
 **После restore** пароли в box ≠ Secrets в kube до успеха `restore-creds` — не паниковать при первом `auth failed`, смотреть Job выше.
-
-## Reconcile mode
-
-| Mode | Behavior |
-|------|----------|
-| `cntdb` (**default**) | Go owns Pod/PVC/Service/Job lifecycle |
-
-Flag: `--reconcile-mode` / chart `reconcileMode`.
 
 ## Docs
 

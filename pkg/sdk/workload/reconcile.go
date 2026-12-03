@@ -26,7 +26,7 @@ const (
 type Reconciler struct {
 	Client client.Client
 	Scheme *runtime.Scheme
-	// DefaultInstanceManagerImage is the image with /tdb-im (operator image in product installs).
+	// DefaultInstanceManagerImage is the image with /tarantool-im (operator image in product installs).
 	DefaultInstanceManagerImage string
 	// MaxPodDeletesPerReconcile caps Spec-driven pod recreates per ReconcileAll (default 1).
 	// Scale-up creates are unlimited. Zero means DefaultMaxPodDeletesPerReconcile.
@@ -49,7 +49,7 @@ func baseLabels(instance, role string) map[string]string {
 	return meta.BaseLabels(instance, role)
 }
 
-// platformLabelsForRole returns optional track labels (e.g. data.vkcs.cloud/*) from the CR.
+// platformLabelsForRole returns optional track labels (e.g. tarantool.example.org/*) from the CR.
 func platformLabelsForRole(h *cluster.Handle, role string) map[string]string {
 	if h == nil {
 		return nil

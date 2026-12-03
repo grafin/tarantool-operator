@@ -81,7 +81,7 @@ func TestCredentialEnv(t *testing.T) {
 	t.Parallel()
 	h := testHandle("demo")
 	env := jobs.CredentialEnv(h)
-	wantSecret := "demo-tdb-credentials" // #nosec G101 -- test fixture secret name
+	wantSecret := "demo-tarantool-credentials" // #nosec G101 -- test fixture secret name
 	wantKeys := map[string]string{
 		"ROUTER_URI":  "routerUri",
 		"TT_USER":     "username",

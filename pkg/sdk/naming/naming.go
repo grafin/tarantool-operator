@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	CredentialsSecretSuffix    = "-tdb-credentials"
+	CredentialsSecretSuffix    = "-tarantool-credentials"
 	TLSCertificateSecretSuffix = "-tls-certificate"
 )
 
@@ -31,7 +31,7 @@ func ClusterInstance(obj metav1.Object, instanceLabelKey, partOfLabelKey string)
 	return obj.GetName()
 }
 
-// CredentialsSecretName is {instance}-tdb-credentials.
+// CredentialsSecretName is {instance}-tarantool-credentials.
 func CredentialsSecretName(instance string) string {
 	return instance + CredentialsSecretSuffix
 }

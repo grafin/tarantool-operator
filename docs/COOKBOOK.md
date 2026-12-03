@@ -253,7 +253,7 @@ kubectl config use-context "$KUBE_CONTEXT"
 
 | Продукт | Локальная сборка | Бинарь в образе | Chart `image.repository:tag` |
 |---------|------------------|-----------------|------------------------------|
-| TDB / plain Tarantool | `docker build -t tarantool-operator:dev .` | `/manager`, `/tdb-im` | `tarantool-operator:dev` — [`charts/tarantool-operator/values.yaml`](../charts/tarantool-operator/values.yaml) |
+| TDB / plain Tarantool | `docker build -t tarantool-operator:dev .` | `/manager`, `/tarantool-im` | `tarantool-operator:dev` — [`charts/tarantool-operator/values.yaml`](../charts/tarantool-operator/values.yaml) |
 
 Matrix e2e (corp registry, если не `USE_LOCAL_OPERATOR=1`):
 

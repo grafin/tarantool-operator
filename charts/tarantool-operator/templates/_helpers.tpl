@@ -70,7 +70,7 @@ If repository already looks like host/path (contains '.' or ':' before first '/'
 ) -}}
 {{- end -}}
 
-{{/* Image with /tdb-im; empty Values → same as operator image (default-on IM). */}}
+{{/* Image with /tarantool-im; empty Values → same as operator image (default-on IM). */}}
 {{- define "tarantool-operator.instanceManagerImage" -}}
 {{- if and .Values.instanceManager .Values.instanceManager.image .Values.instanceManager.image.full -}}
 {{- .Values.instanceManager.image.full -}}

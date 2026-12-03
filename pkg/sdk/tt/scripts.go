@@ -13,7 +13,7 @@ import (
 
 const DefaultAppPort = int32(3301)
 
-// DefaultTLSMountPath matches cntdb server TLS mount (cert-manager / BYO Secret).
+// DefaultTLSMountPath matches the server TLS mount (cert-manager / BYO Secret).
 const DefaultTLSMountPath = "/etc/tarantool/tls"
 
 //go:embed scripts/*.sh

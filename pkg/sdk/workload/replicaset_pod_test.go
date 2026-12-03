@@ -305,11 +305,11 @@ func TestReconcileReplicaset_ServerTLS(t *testing.T) {
 		f.mustReconcile()
 
 		pod := f.pod("rs-a-0")
-		vol := rsVolume(pod, "tdb-tls")
+		vol := rsVolume(pod, "tarantool-tls")
 		if vol == nil || vol.Secret == nil || vol.Secret.SecretName != sec.Name {
 			t.Fatalf("tls volume = %+v", vol)
 		}
-		m := rsMount(rsAppContainer(t, pod), "tdb-tls")
+		m := rsMount(rsAppContainer(t, pod), "tarantool-tls")
 		if m == nil || m.MountPath != meta.TLSMountPath || !m.ReadOnly {
 			t.Fatalf("tls mount = %+v", m)
 		}
@@ -323,11 +323,11 @@ func TestReconcileReplicaset_ServerTLS(t *testing.T) {
 		f.mustReconcile()
 
 		pod := f.pod("rs-a-0")
-		vol := rsVolume(pod, "tdb-tls")
+		vol := rsVolume(pod, "tarantool-tls")
 		if vol == nil || vol.Secret == nil || vol.Secret.SecretName != "byo-tls" {
 			t.Fatalf("tls volume = %+v", vol)
 		}
-		if m := rsMount(rsAppContainer(t, pod), "tdb-tls"); m == nil || m.MountPath != "/custom/tls" {
+		if m := rsMount(rsAppContainer(t, pod), "tarantool-tls"); m == nil || m.MountPath != "/custom/tls" {
 			t.Fatalf("tls mount = %+v", m)
 		}
 	})
@@ -337,7 +337,7 @@ func TestReconcileReplicaset_ServerTLS(t *testing.T) {
 		sec := rsSecret(TLSCertificateSecretName(h), map[string][]byte{"tls.crt": []byte("c"), "tls.key": []byte("k"), "ca.crt": []byte("ca")})
 		f := newRSFixture(t, h, RoleStorage, 1, sec)
 		f.mustReconcile()
-		if vol := rsVolume(f.pod("rs-a-0"), "tdb-tls"); vol != nil {
+		if vol := rsVolume(f.pod("rs-a-0"), "tarantool-tls"); vol != nil {
 			t.Fatalf("tls volume mounted while tls is disabled: %+v", vol)
 		}
 	})
@@ -355,7 +355,7 @@ func TestReconcileReplicaset_ServerTLS(t *testing.T) {
 			t.Fatalf("pod deletes = %d, want 1", n)
 		}
 		f.mustReconcile()
-		if vol := rsVolume(f.pod("rs-a-0"), "tdb-tls"); vol != nil {
+		if vol := rsVolume(f.pod("rs-a-0"), "tarantool-tls"); vol != nil {
 			t.Fatalf("tls volume still mounted: %+v", vol)
 		}
 	})
@@ -553,7 +553,7 @@ func TestReconcileReplicaset_OverlayMerged(t *testing.T) {
 	for _, c := range pod.Spec.InitContainers {
 		initNames = append(initNames, c.Name)
 	}
-	if !reflect.DeepEqual(initNames, []string{"user-init", "install-tdb-im"}) {
+	if !reflect.DeepEqual(initNames, []string{"user-init", "install-tarantool-im"}) {
 		t.Fatalf("init containers = %v", initNames)
 	}
 	names := []string{}
@@ -571,7 +571,7 @@ func TestReconcileReplicaset_OverlayMerged(t *testing.T) {
 	if env["USER_ENV"].Value != "u" || env["TT_INSTANCE_NAME"].Value != "rs-a-0" {
 		t.Fatalf("env = %+v", app.Env)
 	}
-	for _, v := range []string{"user-vol", "data", "tdb-im"} {
+	for _, v := range []string{"user-vol", "data", "tarantool-im"} {
 		if rsVolume(pod, v) == nil {
 			t.Fatalf("volume %q missing from %+v", v, pod.Spec.Volumes)
 		}
@@ -863,7 +863,7 @@ func TestReconcileReplicaset_RecreateReasons(t *testing.T) {
 			name:   "instance manager",
 			mutate: func(f *rsFixture, _ *corev1.Pod) { f.r.DefaultInstanceManagerImage = "reg/im:1" },
 			verify: func(t *testing.T, pod *corev1.Pod) {
-				if len(pod.Spec.InitContainers) != 1 || pod.Spec.InitContainers[0].Name != "install-tdb-im" {
+				if len(pod.Spec.InitContainers) != 1 || pod.Spec.InitContainers[0].Name != "install-tarantool-im" {
 					t.Fatalf("init containers = %+v", pod.Spec.InitContainers)
 				}
 			},
@@ -1471,7 +1471,7 @@ func TestReconcileReplicaset_SecretSwitchRecreates(t *testing.T) {
 			t.Fatalf("pod deletes = %d, want 1", n)
 		}
 		f.mustReconcile()
-		vol := rsVolume(f.pod("rs-a-0"), "tdb-tls")
+		vol := rsVolume(f.pod("rs-a-0"), "tarantool-tls")
 		if vol == nil || vol.Secret == nil || vol.Secret.SecretName != "tls-b" {
 			t.Fatalf("tls volume = %+v", vol)
 		}

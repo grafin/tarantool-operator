@@ -10,12 +10,12 @@ Operational how-to lives in [OPERATOR.md](OPERATOR.md). Product scenarios live i
 | Layer | Owns |
 |-------|------|
 | **Operator** (`cmd/manager`) | Desired-state orchestration: Pod / PVC / Service / Job / CronJob / ConfigMap / Secret (owned), status, webhooks |
-| **Instance Manager** (`cmd/instance-manager`, `/tdb-im`) | PID 1 in **storage** and **router** pods: supervise Tarantool, kubelet probes (`:8083`) — see [ADR_INSTANCE_MANAGER.md](ADR_INSTANCE_MANAGER.md) |
+| **Instance Manager** (`cmd/instance-manager`, `/tarantool-im`) | PID 1 in **storage** and **router** pods: supervise Tarantool, kubelet probes (`:8083`) — see [ADR_INSTANCE_MANAGER.md](ADR_INSTANCE_MANAGER.md) |
 | **Tarantool** | Data plane + failover brain (election); operator does **not** invent promote/fence/drain Jobs |
 
 **Object model:** no StatefulSet as source of truth. Workloads are individual Pods with stable identity via labels (`instance`, `role`, `shard`, `replica`).
 
-**Product path:** one lifecycle mode — `cntdb`.
+**Product path:** the operator owns Pod, PVC, Service and Job lifecycle. There is no StatefulSet and no mode switch.
 
 ## 2. Non-goals (platform / kube, not product)
 
@@ -121,7 +121,7 @@ managed Services (`spec.managedServices`: router access / headless / metrics / a
 
 **Shipped:**
 
-- Single lifecycle mode (`cntdb`).
+- One lifecycle model: the operator owns pods directly.
 - Multi-product SDK (`pkg/sdk`) + `operators/tarantool`; TDB calls `pkg/sdk/pipeline`.
 - Full-only scheduled backup (`boxBackup`); legacy hot-memtx / replica-cold / walContinuous modes removed from reconcile.
 

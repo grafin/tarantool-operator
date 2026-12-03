@@ -75,7 +75,7 @@ jobsImage:
   pullPolicy: IfNotPresent
   # full: registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
 
-# Instance Manager image for storage/router pods (contains /tdb-im).
+# Instance Manager image for storage/router pods (contains /tarantool-im).
 # Empty → same as operator image.
 instanceManager:
   image:
@@ -85,8 +85,6 @@ instanceManager:
 
 # --- Controller runtime ------------------------------------------------------
 replicaCount: 1
-
-reconcileMode: cntdb
 
 leaderElect: true
 
@@ -128,9 +126,7 @@ extraArgs: []
 
 # Env injected into the manager container (in addition to flags).
 env: []
-#   - name: TDB_RECONCILE_MODE
-#     value: cntdb
-#   - name: TDB_JOBS_IMAGE
+#   - name: TARANTOOL_JOBS_IMAGE
 #     value: registry.example/…/tarantool-tt:v0.1.0
 
 envFrom: []
@@ -190,7 +186,7 @@ rbac:
 
 # --- Pod template ------------------------------------------------------------
 podLabels: {}
-#   data.vkcs.cloud/component: tarantool-operator
+#   tarantool.example.org/component: tarantool-operator
 
 podAnnotations:
   kubectl.kubernetes.io/default-container: manager

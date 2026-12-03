@@ -16,7 +16,7 @@ COPY . ./
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
   go build -trimpath -ldflags="-s -w" -o /out/manager ./cmd/manager && \
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-  go build -trimpath -ldflags="-s -w" -o /out/tdb-im ./cmd/instance-manager
+  go build -trimpath -ldflags="-s -w" -o /out/tarantool-im ./cmd/instance-manager
 
 ARG DOCKER_REGISTRY_EXTERNAL=stage-registry.infra.devmail.ru/external
 FROM ${DOCKER_REGISTRY_EXTERNAL}/redos:8.0c
@@ -40,7 +40,7 @@ RUN set -eux; \
   rm -rf /var/cache/yum
 
 COPY --from=builder /out/manager /manager
-COPY --from=builder /out/tdb-im /tdb-im
+COPY --from=builder /out/tarantool-im /tarantool-im
 RUN ln -sf "${ENTRYPOINT}" /run-manager
 
 USER 65532:65532

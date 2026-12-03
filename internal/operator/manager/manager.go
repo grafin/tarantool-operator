@@ -47,10 +47,10 @@ func init() {
 type Config struct{}
 
 type managerFlags struct {
-	metricsAddr, probeAddr, mode, jobsImage, imImage, secretNamespaces string
-	secureMetrics, enableHTTP2, enableLeaderElection, enableWebhook    bool
-	maxConcurrent                                                      int
-	zapOpts                                                            zap.Options
+	metricsAddr, probeAddr, jobsImage, imImage, secretNamespaces    string
+	secureMetrics, enableHTTP2, enableLeaderElection, enableWebhook bool
+	maxConcurrent                                                   int
+	zapOpts                                                         zap.Options
 }
 
 // Run starts the lifecycle operator manager process.
@@ -58,19 +58,13 @@ func Run(cfg Config) {
 	f := parseManagerFlags()
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&f.zapOpts)))
 
-	reconcileMode, err := ResolveMode(f.mode, os.Getenv("TDB_RECONCILE_MODE"))
-	if err != nil {
-		setupLog.Error(err, "invalid reconcile mode")
-		os.Exit(1)
-	}
-
 	mgr, err := newManager(f)
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
 		os.Exit(1)
 	}
 	ctx := ctrl.SetupSignalHandler()
-	if err := setupReconciler(ctx, mgr, reconcileMode, f); err != nil {
+	if err := setupReconciler(ctx, mgr, f); err != nil {
 		setupLog.Error(err, "unable to create controllers")
 		os.Exit(1)
 	}
@@ -86,7 +80,7 @@ func Run(cfg Config) {
 		os.Exit(1)
 	}
 
-	setupLog.Info("starting manager", "mode", reconcileMode, "webhook", f.enableWebhook,
+	setupLog.Info("starting manager", "webhook", f.enableWebhook,
 		"metricsSecure", f.secureMetrics, "maxConcurrentReconciles", f.maxConcurrent,
 		"instanceManagerImage", f.imImage != "")
 	if err := mgr.Start(ctx); err != nil {
@@ -105,10 +99,9 @@ func parseManagerFlags() managerFlags {
 	flag.StringVar(&f.probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to")
 	flag.BoolVar(&f.enableLeaderElection, "leader-elect", true, "Enable leader election for controller manager")
 	flag.BoolVar(&f.enableWebhook, "webhook-enabled", false, "Enable validating+mutating admission webhook server")
-	flag.StringVar(&f.mode, "reconcile-mode", "", "Reconcile mode: cntdb (default cntdb; env TDB_RECONCILE_MODE overrides if flag empty)")
-	flag.StringVar(&f.jobsImage, "jobs-image", "", "Default image for tt Jobs (env TDB_JOBS_IMAGE if flag empty)")
+	flag.StringVar(&f.jobsImage, "jobs-image", "", "Default image for tt Jobs (env TARANTOOL_JOBS_IMAGE if flag empty)")
 	flag.StringVar(&f.imImage, "instance-manager-image", "",
-		"Image containing /tdb-im for storage/router pods (env TDB_INSTANCE_MANAGER_IMAGE; chart defaults to operator image).")
+		"Image containing /tarantool-im for storage/router pods (env TARANTOOL_INSTANCE_MANAGER_IMAGE; chart defaults to operator image).")
 	flag.StringVar(&f.secretNamespaces, "secret-namespaces", "",
 		"Comma-separated namespaces for Secret informers (must match namespaced Secrets Roles). Empty = all namespaces (requires cluster-wide Secret RBAC).")
 	flag.IntVar(&f.maxConcurrent, "max-concurrent-reconciles", 10,
@@ -117,10 +110,10 @@ func parseManagerFlags() managerFlags {
 	f.zapOpts.BindFlags(flag.CommandLine)
 	flag.Parse()
 	if strings.TrimSpace(f.jobsImage) == "" {
-		f.jobsImage = strings.TrimSpace(os.Getenv("TDB_JOBS_IMAGE"))
+		f.jobsImage = strings.TrimSpace(os.Getenv("TARANTOOL_JOBS_IMAGE"))
 	}
 	if strings.TrimSpace(f.imImage) == "" {
-		f.imImage = strings.TrimSpace(os.Getenv("TDB_INSTANCE_MANAGER_IMAGE"))
+		f.imImage = strings.TrimSpace(os.Getenv("TARANTOOL_INSTANCE_MANAGER_IMAGE"))
 	}
 	return f
 }
@@ -163,9 +156,7 @@ func newManager(f managerFlags) (ctrl.Manager, error) {
 	return ctrl.NewManager(ctrl.GetConfigOrDie(), mgrOpts)
 }
 
-const reconcileModeCNTDB = "cntdb"
-
-func setupReconciler(ctx context.Context, mgr ctrl.Manager, _ string, f managerFlags) error {
+func setupReconciler(ctx context.Context, mgr ctrl.Manager, f managerFlags) error {
 	if err := ttcontroller.EnsureTtReplicasetClusterIndex(ctx, mgr); err != nil {
 		return fmt.Errorf("TtReplicaset index: %w", err)
 	}
@@ -250,23 +241,6 @@ func registerWebhooks(mgr ctrl.Manager) {
 		Handler: ttwebhook.NewTtReplicasetValidator(cli, dec),
 	})
 	setupLog.Info("validating webhooks registered")
-}
-
-// ResolveMode normalizes reconcile mode from flag/env (default cntdb).
-func ResolveMode(flagValue, envValue string) (string, error) {
-	mode := strings.TrimSpace(flagValue)
-	if mode == "" {
-		mode = strings.TrimSpace(envValue)
-	}
-	if mode == "" {
-		mode = reconcileModeCNTDB
-	}
-	switch mode {
-	case reconcileModeCNTDB:
-		return mode, nil
-	default:
-		return "", fmt.Errorf("unsupported reconcile mode %q (want cntdb)", mode)
-	}
 }
 
 // SecretNamespaceCache builds ByObject namespace map for Secret informers.

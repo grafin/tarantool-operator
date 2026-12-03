@@ -106,7 +106,7 @@ func TestRestoreCredsScript(t *testing.T) {
 func TestBackupOrchestrateMountsTLSOnMemberJobs(t *testing.T) {
 	t.Parallel()
 	s := BackupOrchestrateScript()
-	if !strings.Contains(s, "TLS_SECRET") || !strings.Contains(s, "tdb-tls") {
+	if !strings.Contains(s, "TLS_SECRET") || !strings.Contains(s, "tarantool-tls") {
 		t.Fatal("orchestrate must mount TLS secret on member Jobs when TT_SSL_CA is set")
 	}
 	if !strings.Contains(s, "MEMBER_SCHED_YAML") || !strings.Contains(s, "sched_block") {

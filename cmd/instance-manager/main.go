@@ -112,7 +112,7 @@ func main() {
 	flag.Parse()
 	childArgs := flag.Args()
 	if len(childArgs) == 0 {
-		fmt.Fprintln(os.Stderr, "usage: tdb-im [flags] -- <tarantool command...>")
+		fmt.Fprintln(os.Stderr, "usage: tarantool-im [flags] -- <tarantool command...>")
 		os.Exit(2)
 	}
 
@@ -178,7 +178,7 @@ func main() {
 			"child":   child.snapshot(),
 			"command": childArgs,
 			"ready":   child.aliveSnapshot() && snap.Role != roleUnknown,
-			"version": "tdb-im",
+			"version": "tarantool-im",
 		}
 		w.Header().Set("Content-Type", "application/json")
 		encodeProbeJSON(w, out)
@@ -190,7 +190,7 @@ func main() {
 		}
 	}()
 
-	fmt.Fprintf(os.Stderr, "tdb-im: supervising %v (readyz→%s role-interval=%s)\n", childArgs, dialAddr, *roleEvery)
+	fmt.Fprintf(os.Stderr, "tarantool-im: supervising %v (readyz→%s role-interval=%s)\n", childArgs, dialAddr, *roleEvery)
 
 	code := superviseChild(ctx, child, childArgs, *restartBackoff, *restartBackoffMax)
 	if err := srv.Shutdown(context.Background()); err != nil {
@@ -253,7 +253,7 @@ func superviseChild(ctx context.Context, st *childState, childArgs []string, bac
 		}
 		st.exited(err, true)
 		n := restarts.Add(1)
-		fmt.Fprintf(os.Stderr, "tdb-im: child exited (%v); restart #%d in %s\n", err, n, delay)
+		fmt.Fprintf(os.Stderr, "tarantool-im: child exited (%v); restart #%d in %s\n", err, n, delay)
 		if !sleepInterruptible(ctx, delay) {
 			return 0
 		}

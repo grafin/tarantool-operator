@@ -63,7 +63,7 @@ const (
 	LabelAppName    = "app.kubernetes.io/name"
 	LabelAppNameVal = "tarantool"
 	LabelInstance   = "app.kubernetes.io/instance"
-	LabelPartOf     = "data.vkcs.cloud/part-of"
+	LabelPartOf     = "tarantool.example.org/part-of"
 
 	// LabelTrustBundle marks a BYO CA bundle Secret for auto-reload watches.
 	LabelTrustBundle    = "tarantool.example.org/trust-bundle"

@@ -134,7 +134,7 @@ vulncheck:
 # Go has no GCC-style -werror: vet + full rebuild (-a) is the strict build gate.
 build-strict: vet
 	CGO_ENABLED=0 go build -trimpath -a -o bin/manager ./cmd/manager
-	CGO_ENABLED=0 go build -trimpath -a -o bin/tdb-im ./cmd/instance-manager
+	CGO_ENABLED=0 go build -trimpath -a -o bin/tarantool-im ./cmd/instance-manager
 
 # Domain coverage bar: ./operators/tarantool/... ./pkg/sdk/... ≥95% (see QUALITY.md).
 # Soft-excludes: zz_generated*.go, SetupWithManager / watch wiring (tarantoolcluster_controller.go lines ≥600).

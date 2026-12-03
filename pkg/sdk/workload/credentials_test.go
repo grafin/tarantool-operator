@@ -27,7 +27,7 @@ func TestReconcileCredentialsFromSecretRef(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got corev1.Secret
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-tdb-credentials"}, &got); err != nil {
+	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-tarantool-credentials"}, &got); err != nil {
 		t.Fatal(err)
 	}
 	if string(got.Data["username"]) != "app" || string(got.Data["password"]) != "s3cret" {

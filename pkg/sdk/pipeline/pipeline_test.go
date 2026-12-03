@@ -185,7 +185,7 @@ func coverHandle(bootstrap bool) *cluster.Handle {
 			RouterEnabled: true,
 			Images:        sdktypes.ImagesSpec{App: "app:1", Jobs: "jobs:1"},
 			Credentials: sdktypes.CredentialsRuntime{
-				ClientUser: "client", ClientSecretName: "demo-tdb-credentials", ClientSecretKey: "password", // #nosec G101 -- test fixture
+				ClientUser: "client", ClientSecretName: "demo-tarantool-credentials", ClientSecretKey: "password", // #nosec G101 -- test fixture
 			},
 		},
 	}
@@ -193,7 +193,7 @@ func coverHandle(bootstrap bool) *cluster.Handle {
 
 func coverCredentialsSecret() *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "demo-tdb-credentials", Namespace: "ns"}, // #nosec G101 -- test fixture
+		ObjectMeta: metav1.ObjectMeta{Name: "demo-tarantool-credentials", Namespace: "ns"}, // #nosec G101 -- test fixture
 		Data:       map[string][]byte{"username": []byte("client"), "password": []byte("secret")}, // #nosec G101 -- test fixture
 	}
 }

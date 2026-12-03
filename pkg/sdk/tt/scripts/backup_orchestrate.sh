@@ -110,11 +110,11 @@ EOF
       tls_secret="${INSTANCE}-tls-certificate"
     fi
     vol_yaml="${vol_yaml}
-        - name: tdb-tls
+        - name: tarantool-tls
           secret:
             secretName: ${tls_secret}"
     mount_yaml="${mount_yaml}
-            - name: tdb-tls
+            - name: tarantool-tls
               mountPath: ${tls_mount}
               readOnly: true"
   fi

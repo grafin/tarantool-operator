@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	tlsVolumeName = "tdb-tls"
+	tlsVolumeName = "tarantool-tls"
 )
 
 var tlsMountPath = meta.TLSMountPath

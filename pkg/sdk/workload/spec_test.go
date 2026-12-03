@@ -119,7 +119,7 @@ func TestWorkloadsFingerprint_FullDigest(t *testing.T) {
 		t.Fatalf("fp=%q", fp)
 	}
 	h.Plat.Credentials.ClientSecretName = ""
-	if fp := WorkloadsFingerprint(h, ""); !contains(fp, "pwd=demo-tdb-credentials") {
+	if fp := WorkloadsFingerprint(h, ""); !contains(fp, "pwd=demo-tarantool-credentials") {
 		t.Fatalf("default pwd secret: %q", fp)
 	}
 }

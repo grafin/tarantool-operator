@@ -145,7 +145,7 @@ VolumeSnapshot (CSI) is a future optional mode for cloud StorageClasses with sna
 | PVCs | `data-…` (+ `wal-…` when enabled) |
 | Mount | backup member Job: none (exec into storage); restore member Job: PVC after stop |
 | Archive dirs | `runs/<id>/storage-{shard}-{replica}` (+ `…-wal`); legacy tar `storage-{shard}-{replica}` |
-| Auth | `{instance}-tdb-credentials` (`TT_USER`/`TT_PASSWORD`) |
+| Auth | `{instance}-tarantool-credentials` (`TT_USER`/`TT_PASSWORD`) |
 | Restore stop | operator deletes storage pods before member Jobs |
 | Ownership | Go lifecycle CronJobs + member Jobs |
 

@@ -55,7 +55,6 @@ spec:
             {{- else }}
             - --leader-elect=false
             {{- end }}
-            - --reconcile-mode={{ .Values.reconcileMode }}
             - --jobs-image={{ include "tarantool-operator.jobsImage" . }}
             - --instance-manager-image={{ include "tarantool-operator.instanceManagerImage" . }}
             - --max-concurrent-reconciles={{ .Values.maxConcurrentReconciles | default 10 }}

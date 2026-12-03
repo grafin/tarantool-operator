@@ -43,7 +43,7 @@ global:
   imageRegistry: ""
 
 # Override jobs image on the CR (bootstrap/publish/backup/restore).
-# Empty → operator flag --jobs-image / TDB_JOBS_IMAGE.
+# Empty → operator flag --jobs-image / TARANTOOL_JOBS_IMAGE.
 jobsImage: ""
 #   registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
 
@@ -82,15 +82,15 @@ storage:
   tolerations: []
   affinity: {}
   templateLabels: {}
-  #   data.vkcs.cloud/component: storage
+  #   tarantool.example.org/component: storage
   templateAnnotations: {}
   #   prometheus.io/scrape: "true"
   #   vault.hashicorp.com/agent-inject: "true"
   shardTemplateLabels: {}
   #   "0":
-  #     data.vkcs.cloud/component: storage
+  #     tarantool.example.org/component: storage
   #   "1":
-  #     data.vkcs.cloud/component: storage-1
+  #     tarantool.example.org/component: storage-1
   shardTemplateAnnotations: {}
   # initContainers: []     # rendered into the replicaset podTemplate
   # containers: []        # sidecars; set resources per container

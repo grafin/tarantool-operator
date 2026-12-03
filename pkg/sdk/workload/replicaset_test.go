@@ -889,22 +889,22 @@ func TestReconcileReplicaset_InstanceManager(t *testing.T) {
 		pod := f.pod("rs-a-0")
 		var init *corev1.Container
 		for i := range pod.Spec.InitContainers {
-			if pod.Spec.InitContainers[i].Name == "install-tdb-im" {
+			if pod.Spec.InitContainers[i].Name == "install-tarantool-im" {
 				init = &pod.Spec.InitContainers[i]
 			}
 		}
-		if init == nil || init.Image != "reg/im:1" || !reflect.DeepEqual(init.Command, []string{"cp", "/tdb-im", "/im/tdb-im"}) {
+		if init == nil || init.Image != "reg/im:1" || !reflect.DeepEqual(init.Command, []string{"cp", "/tarantool-im", "/im/tarantool-im"}) {
 			t.Fatalf("init container = %+v", init)
 		}
-		if v := rsVolume(pod, "tdb-im"); v == nil || v.EmptyDir == nil {
-			t.Fatalf("tdb-im volume = %+v", v)
+		if v := rsVolume(pod, "tarantool-im"); v == nil || v.EmptyDir == nil {
+			t.Fatalf("tarantool-im volume = %+v", v)
 		}
 		app := rsAppContainer(t, pod)
-		if m := rsMount(app, "tdb-im"); m == nil || m.MountPath != "/im" {
-			t.Fatalf("tdb-im mount = %+v", m)
+		if m := rsMount(app, "tarantool-im"); m == nil || m.MountPath != "/im" {
+			t.Fatalf("tarantool-im mount = %+v", m)
 		}
 		wantCmd := []string{
-			"/im/tdb-im", "--probe-addr", ":8083", "--iproto-addr", "auto",
+			"/im/tarantool-im", "--probe-addr", ":8083", "--iproto-addr", "auto",
 			"--role-interval", "5s", "--", defaultIMChild,
 		}
 		if !reflect.DeepEqual(app.Command, wantCmd) {
@@ -938,7 +938,7 @@ func TestReconcileReplicaset_InstanceManager(t *testing.T) {
 		f.mustReconcile()
 
 		pod := f.pod("rs-a-0")
-		if len(pod.Spec.InitContainers) != 0 || rsVolume(pod, "tdb-im") != nil {
+		if len(pod.Spec.InitContainers) != 0 || rsVolume(pod, "tarantool-im") != nil {
 			t.Fatalf("instance manager wiring present without image: %+v", pod.Spec.InitContainers)
 		}
 		app := rsAppContainer(t, pod)

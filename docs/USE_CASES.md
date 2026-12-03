@@ -326,7 +326,7 @@ hostNetwork: false
 
 **Проблема:** пароль в Spec → утечка в audit; Jobs без единого Secret.
 
-**Use case:** platform Secret → owned `{instance}-tdb-credentials` для TT Jobs / router.
+**Use case:** platform Secret → owned `{instance}-tarantool-credentials` для TT Jobs / router.
 
 **Как:** Spec только `passwordSecretRef`; plaintext отвергается. В Helm chart — не класть пароль/S3 keys в values (только имя Secret).
 
