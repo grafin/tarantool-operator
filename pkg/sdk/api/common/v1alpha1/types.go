@@ -181,13 +181,3 @@ type PlacementSpec struct {
 	Tolerations  []corev1.Toleration `json:"tolerations,omitempty"`
 	Affinity     *corev1.Affinity    `json:"affinity,omitempty"`
 }
-
-// PodExtrasSpec adds init containers, sidecars, volumes, and extra env to a role pod.
-// Embed with `json:",inline"` on role structs. CPU/RAM for sidecars: containers[].resources.
-type PodExtrasSpec struct {
-	InitContainers []corev1.Container   `json:"initContainers,omitempty"`
-	Containers     []corev1.Container   `json:"containers,omitempty"`
-	Volumes        []corev1.Volume      `json:"volumes,omitempty"`
-	VolumeMounts   []corev1.VolumeMount `json:"volumeMounts,omitempty"`
-	Env            []corev1.EnvVar      `json:"env,omitempty"`
-}

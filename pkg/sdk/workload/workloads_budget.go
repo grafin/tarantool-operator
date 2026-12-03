@@ -55,14 +55,6 @@ func (r *Reconciler) IsWorkloadsIncomplete() bool {
 	return r.WorkloadsIncomplete
 }
 
-func shardParallelism(r *Reconciler) int {
-	n := DefaultShardParallelism
-	if r != nil && r.ShardParallelism > 0 {
-		n = r.ShardParallelism
-	}
-	return n
-}
-
 func instanceWorkloadsMatch(pod *corev1.Pod, wantFP string) bool {
 	if pod == nil || wantFP == "" || pod.Annotations == nil {
 		return false

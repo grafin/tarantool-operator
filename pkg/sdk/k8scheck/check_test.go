@@ -96,37 +96,6 @@ func TestJob_validatesPodTemplate(t *testing.T) {
 	}
 }
 
-func TestObject_Dispatches(t *testing.T) {
-	t.Parallel()
-	sc := "standard"
-	qty := resource.MustParse("1Gi")
-	cases := []metav1.Object{
-		&corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{Name: "p", Namespace: "ns"},
-			Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "c", Image: "img:1"}}},
-		},
-		&corev1.PersistentVolumeClaim{
-			ObjectMeta: metav1.ObjectMeta{Name: "pvc", Namespace: "ns"},
-			Spec: corev1.PersistentVolumeClaimSpec{
-				AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
-				StorageClassName: &sc,
-				Resources: corev1.VolumeResourceRequirements{
-					Requests: corev1.ResourceList{corev1.ResourceStorage: qty},
-				},
-			},
-		},
-		&corev1.Service{
-			ObjectMeta: metav1.ObjectMeta{Name: "svc", Namespace: "ns"},
-			Spec:       corev1.ServiceSpec{Ports: []corev1.ServicePort{{Port: 80}}},
-		},
-	}
-	for _, o := range cases {
-		if err := k8scheck.Object(o); err != nil {
-			t.Fatalf("%T: %v", o, err)
-		}
-	}
-}
-
 func TestService_rejectsBadPorts(t *testing.T) {
 	t.Parallel()
 	svc := &corev1.Service{
@@ -180,18 +149,18 @@ func TestJob_rejectsLowercaseEqual(t *testing.T) {
 	}
 }
 
-func TestObject_ConfigMapUsesNameMeta(t *testing.T) {
+func TestNameMeta_RejectsBadNameAndNamespace(t *testing.T) {
 	t.Parallel()
 	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "cfg", Namespace: "ns"}}
-	if err := k8scheck.Object(cm); err != nil {
+	if err := k8scheck.NameMeta(cm); err != nil {
 		t.Fatal(err)
 	}
 	bad := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "BAD_NAME", Namespace: "ns"}}
-	if err := k8scheck.Object(bad); err == nil || !strings.Contains(err.Error(), "metadata.name") {
+	if err := k8scheck.NameMeta(bad); err == nil || !strings.Contains(err.Error(), "metadata.name") {
 		t.Fatalf("want name error, got %v", err)
 	}
 	badNS := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "ok", Namespace: "Bad_NS"}}
-	if err := k8scheck.Object(badNS); err == nil || !strings.Contains(err.Error(), "namespace") {
+	if err := k8scheck.NameMeta(badNS); err == nil || !strings.Contains(err.Error(), "namespace") {
 		t.Fatalf("want ns error, got %v", err)
 	}
 }
@@ -209,7 +178,7 @@ func TestObject_JobAndUnknown(t *testing.T) {
 			},
 		},
 	}
-	if err := k8scheck.Object(job); err != nil {
+	if err := k8scheck.NameMeta(job); err != nil {
 		t.Fatal(err)
 	}
 }

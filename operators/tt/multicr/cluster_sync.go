@@ -30,11 +30,6 @@ func MapTtClusterToProduct(_ context.Context, obj client.Object) []reconcile.Req
 	}}}
 }
 
-// ReconcileFinalizer adds or removes finalizer. proceed=false when the object was patched and reconcile should stop.
-func ReconcileFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string) (bool, error) {
-	return ReconcileFinalizerWith(ctx, c, obj, finalizer, nil)
-}
-
 // ReconcileFinalizerWith is ReconcileFinalizer with a cleanup step. onDelete
 // runs while the object is being deleted and still holds the finalizer. When it
 // fails, the finalizer stays and the error is returned, so the next reconcile

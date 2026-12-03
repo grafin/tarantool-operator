@@ -1689,3 +1689,19 @@ func TestReconcileReplicaset_RollWaitsForReplacementReady(t *testing.T) {
 		t.Fatalf("pod deletes = %d after the replacement is ready, want 2", n)
 	}
 }
+
+func TestReplicasetEnsurer_DelegatesAndRejectsNil(t *testing.T) {
+	t.Parallel()
+	var nilEnsurer *ReplicasetEnsurer
+	if err := nilEnsurer.Reconcile(context.Background(), ReplicasetWorkload{}); err == nil {
+		t.Fatal("want an error for a nil ensurer")
+	}
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	e := &ReplicasetEnsurer{Reconciler: f.r}
+	if err := e.Reconcile(context.Background(), f.rw); err != nil {
+		t.Fatal(err)
+	}
+	if names := f.podNames(); len(names) != 1 {
+		t.Fatalf("pods = %v, want one", names)
+	}
+}

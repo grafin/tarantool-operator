@@ -73,7 +73,7 @@ func TestReconcile_Integration_MinimalCluster(t *testing.T) {
 	s := &coverSink{}
 	r := &Reconciler{Options: sdktypes.PipelineOptions{
 		Client: c, Scheme: scheme, Hooks: integrationHooks{}, Sink: s,
-		Workloads: wr, JobsImage: "jobs:1", Labels: h.Labels,
+		Workloads: &workload.ClusterEnsurer{Reconciler: wr}, JobsImage: "jobs:1", Labels: h.Labels,
 		DisableUpgrade: true, DisableRebalance: true,
 	}}
 	res, err := r.Reconcile(context.Background(), h)
@@ -85,7 +85,6 @@ func TestReconcile_Integration_MinimalCluster(t *testing.T) {
 		t.Fatalf("unexpected failure: %q", s.failed)
 	}
 
-	assertObjectExists(t, c, &corev1.Pod{}, "demo-storage-0-0", "ns")
 	assertObjectExists(t, c, &corev1.Secret{}, workload.CredentialsSecretName(h), "ns")
 	assertObjectExists(t, c, &corev1.ConfigMap{}, config.ConfigMapName(h), "ns")
 

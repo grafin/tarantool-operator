@@ -41,47 +41,6 @@ func TestMapTtClusterToProduct(t *testing.T) {
 	}
 }
 
-func TestReconcileFinalizer(t *testing.T) {
-	ctx := context.Background()
-	const fin = "test.example/finalizer"
-
-	tt := &ttv2alpha1.TtCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: "c1", Namespace: "ns1"},
-	}
-	c := fake.NewClientBuilder().WithScheme(testScheme(t)).WithObjects(tt).Build()
-
-	proceed, err := ReconcileFinalizer(ctx, c, tt, fin)
-	if err != nil || proceed {
-		t.Fatalf("add finalizer: proceed=%v err=%v", proceed, err)
-	}
-	if !controllerutil.ContainsFinalizer(tt, fin) {
-		t.Fatal("finalizer not on object")
-	}
-
-	var live ttv2alpha1.TtCluster
-	if err := c.Get(ctx, client.ObjectKeyFromObject(tt), &live); err != nil {
-		t.Fatal(err)
-	}
-	proceed, err = ReconcileFinalizer(ctx, c, &live, fin)
-	if err != nil || !proceed {
-		t.Fatalf("existing finalizer: proceed=%v err=%v", proceed, err)
-	}
-
-	if err := c.Delete(ctx, &live); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Get(ctx, client.ObjectKeyFromObject(tt), &live); err != nil {
-		t.Fatal(err)
-	}
-	proceed, err = ReconcileFinalizer(ctx, c, &live, fin)
-	if err != nil || proceed {
-		t.Fatalf("delete: proceed=%v err=%v", proceed, err)
-	}
-	if controllerutil.ContainsFinalizer(&live, fin) {
-		t.Fatal("finalizer should be removed")
-	}
-}
-
 func TestMirrorTtClusterStatus(t *testing.T) {
 	tt := &ttv2alpha1.TtCluster{
 		ObjectMeta: metav1.ObjectMeta{

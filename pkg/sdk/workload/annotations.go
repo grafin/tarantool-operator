@@ -1,16 +1,13 @@
 package workload
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
@@ -56,27 +53,6 @@ func filterUserAnnotations(in map[string]string) map[string]string {
 	return out
 }
 
-func storageAnnotations(h *cluster.Handle, shard int) map[string]string {
-	out := map[string]string{}
-	for k, v := range platformAnnotationsForRole(h, RoleStorage) {
-		out[k] = v
-	}
-	applyStorageShardTemplateAnnotations(out, h, shard)
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func applyStorageShardTemplateAnnotations(dst map[string]string, h *cluster.Handle, shard int) {
-	if h == nil || len(h.Plat.Storage.ShardTemplateAnnots) == 0 {
-		return
-	}
-	for k, v := range filterUserAnnotations(h.Plat.Storage.ShardTemplateAnnots[fmt.Sprintf("%d", shard)]) {
-		dst[k] = v
-	}
-}
-
 func applyPodTemplateAnnotations(pod *corev1.Pod, anns map[string]string) {
 	if pod == nil || len(anns) == 0 {
 		return
@@ -87,30 +63,6 @@ func applyPodTemplateAnnotations(pod *corev1.Pod, anns map[string]string) {
 	for k, v := range anns {
 		pod.Annotations[k] = v
 	}
-}
-
-func (r *Reconciler) syncPodAnnotations(ctx context.Context, pod *corev1.Pod, want map[string]string) error {
-	if len(want) == 0 {
-		return nil
-	}
-	needPatch := false
-	for k, v := range want {
-		if pod.Annotations[k] != v {
-			needPatch = true
-			break
-		}
-	}
-	if !needPatch {
-		return nil
-	}
-	base := pod.DeepCopy()
-	if pod.Annotations == nil {
-		pod.Annotations = map[string]string{}
-	}
-	for k, v := range want {
-		pod.Annotations[k] = v
-	}
-	return r.Client.Patch(ctx, pod, client.MergeFrom(base))
 }
 
 func annotationsFingerprint(anns map[string]string) string {
@@ -141,18 +93,6 @@ func roleAnnotationsFingerprint(h *cluster.Handle) string {
 	parts := []string{}
 	if v := annotationsFingerprint(platformAnnotationsForRole(h, RoleStorage)); v != "" {
 		parts = append(parts, "s="+v)
-	}
-	if byShard := h.Plat.Storage.ShardTemplateAnnots; len(byShard) > 0 {
-		keys := make([]string, 0, len(byShard))
-		for k := range byShard {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if v := annotationsFingerprint(filterUserAnnotations(byShard[k])); v != "" {
-				parts = append(parts, "s"+k+"="+v)
-			}
-		}
 	}
 	if v := annotationsFingerprint(platformAnnotationsForRole(h, RoleRouter)); v != "" {
 		parts = append(parts, "r="+v)

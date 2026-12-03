@@ -293,7 +293,7 @@ func TestReconcileConfig_RestoreAndBootstrap(t *testing.T) {
 		Scheme: scheme,
 	}
 	wr := &workload.Reconciler{Client: opt.Client, Scheme: scheme}
-	opt.Workloads = wr
+	opt.Workloads = &workload.ClusterEnsurer{Reconciler: wr}
 	step, err := reconcileConfig(context.Background(), opt, h, "jobs:1")
 	if err != nil || !step.InProgress || step.Reason != "Restoring" {
 		t.Fatalf("restore defer: step=%+v err=%v", step, err)
@@ -335,7 +335,7 @@ func TestReconcileWorkloadsPhase_GatesAndIncomplete(t *testing.T) {
 	}
 	opt.Client = fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, failed).Build()
 	wr := &workload.Reconciler{Client: opt.Client, Scheme: scheme, MaxPodDeletesPerReconcile: 1}
-	opt.Workloads = wr
+	opt.Workloads = &workload.ClusterEnsurer{Reconciler: wr}
 	_, res, done, err := reconcileWorkloadsPhase(context.Background(), opt, h)
 	if err != nil || !done || !res.Requeue {
 		t.Fatalf("recovery requeue: res=%+v done=%v err=%v", res, done, err)
@@ -374,7 +374,7 @@ func TestReconcileConfigPostPhase_Progressing(t *testing.T) {
 		Hooks:  coverHooks{bootstrap: true},
 	}
 	wr := &workload.Reconciler{Client: opt.Client, Scheme: scheme}
-	opt.Workloads = wr
+	opt.Workloads = &workload.ClusterEnsurer{Reconciler: wr}
 	res, done, err := reconcileConfigPostPhase(context.Background(), opt, h, "jobs:1", wr)
 	if err != nil || !done || res.Requeue != true {
 		t.Fatalf("config in progress: res=%+v done=%v err=%v", res, done, err)
@@ -398,7 +398,7 @@ func TestReconcilePost_UpgradeInProgress(t *testing.T) {
 	s := &coverSink{}
 	opt := sdktypes.PipelineOptions{
 		Client: c, Scheme: scheme, Sink: s,
-		Workloads: &workload.Reconciler{Client: c, Scheme: scheme},
+		Workloads: &workload.ClusterEnsurer{Reconciler: &workload.Reconciler{Client: c, Scheme: scheme}},
 	}
 	h.Plat.Images.App = "new:2"
 	opt.Workloads = nil
@@ -580,7 +580,7 @@ func TestReconcileWorkloadsPhase_RecoveryGateError(t *testing.T) {
 			},
 		}).Build()
 	wr := &workload.Reconciler{Client: c, Scheme: scheme}
-	opt := sdktypes.PipelineOptions{Client: c, Scheme: scheme, Sink: &coverSink{}, Workloads: wr}
+	opt := sdktypes.PipelineOptions{Client: c, Scheme: scheme, Sink: &coverSink{}, Workloads: &workload.ClusterEnsurer{Reconciler: wr}}
 	_, _, done, err := reconcileWorkloadsPhase(context.Background(), opt, h)
 	if err == nil || !done {
 		t.Fatalf("done=%v err=%v", done, err)

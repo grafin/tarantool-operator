@@ -12,5 +12,3 @@ type Ensurer interface {
 	ReconcileAll(ctx context.Context, h *cluster.Handle) error
 	IsWorkloadsIncomplete() bool
 }
-
-var _ Ensurer = (*Reconciler)(nil)

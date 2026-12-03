@@ -6,9 +6,6 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-
-	"tarantool-operator/pkg/sdk/cluster"
 )
 
 const (
@@ -20,22 +17,6 @@ const (
 type RetentionLabels struct {
 	AppNameKey, AppNameVal string
 	InstanceKey, Instance  string
-}
-
-// EnsureFinalizer adds finalizer to obj when missing.
-func EnsureFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string) error {
-	if controllerutil.ContainsFinalizer(obj, finalizer) {
-		return nil
-	}
-	base, err := cluster.DeepCopyForPatch(obj)
-	if err != nil {
-		return err
-	}
-	controllerutil.AddFinalizer(obj, finalizer)
-	if err := c.Patch(ctx, obj, client.MergeFrom(base)); err != nil {
-		return fmt.Errorf("add finalizer: %w", err)
-	}
-	return nil
 }
 
 // ApplyPVCRetentionOnDelete strips all ownerRefs from the cluster's PVCs when
@@ -79,23 +60,4 @@ func ApplyPVCRetentionOnDelete(ctx context.Context, c client.Client, owner clien
 		}
 	}
 	return nil
-}
-
-// HandleDelete runs PVC retention and removes finalizer. Returns true when delete handling finished.
-func HandleDelete(ctx context.Context, c client.Client, obj client.Object, finalizer, policy string, labels RetentionLabels) (bool, error) {
-	if !controllerutil.ContainsFinalizer(obj, finalizer) {
-		return true, nil
-	}
-	if err := ApplyPVCRetentionOnDelete(ctx, c, obj, policy, labels); err != nil {
-		return false, err
-	}
-	base, err := cluster.DeepCopyForPatch(obj)
-	if err != nil {
-		return false, err
-	}
-	controllerutil.RemoveFinalizer(obj, finalizer)
-	if err := c.Patch(ctx, obj, client.MergeFrom(base)); err != nil {
-		return false, fmt.Errorf("remove finalizer: %w", err)
-	}
-	return true, nil
 }

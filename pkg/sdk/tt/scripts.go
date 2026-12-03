@@ -108,34 +108,9 @@ func ShellInlineEvalCommand(scriptBody string) []string {
 	return []string{ShellInterp(scriptBody), "-ec", scriptBody}
 }
 
-func renderScript(name string, repl map[string]string) string {
-	s := mustScript(name)
-	for k, v := range repl {
-		s = strings.ReplaceAll(s, k, v)
-	}
-	return s
-}
-
 // ElectionPreStopScript is the storage preStop demote hook (admin socket, then iproto fallback).
 func ElectionPreStopScript() string {
 	return mustScript("election_pre_stop.sh")
-}
-
-// MatrixAdminEvalScript connects tt with admin creds for matrix e2e stdin Lua eval.
-func MatrixAdminEvalScript(ttPath, host, sslArgs string) string {
-	if strings.TrimSpace(sslArgs) != "" {
-		sslArgs += " "
-	}
-	return renderScript("matrix_admin_eval.sh", map[string]string{
-		"__TT_PATH__":     ttPath,
-		"__TT_SSL_ARGS__": sslArgs,
-		"__HOST__":        host,
-	})
-}
-
-// MatrixTLSCACheckScript returns 0 when the pod TLS mount has ca.crt (matrix harness).
-func MatrixTLSCACheckScript() string {
-	return mustScript("matrix_tls_ca_check.sh")
 }
 
 // withSSL prepends tt_ssl_args helper for iproto TLS jobs (shebang stays first).
@@ -186,7 +161,6 @@ func SpacesScript(spacesJSON string) string {
 	escaped := strings.ReplaceAll(spacesJSON, `'`, `'\''`)
 	return strings.Replace(withSSL("spaces.sh"), "__SPACES_JSON__", escaped, 1)
 }
-
 
 // BackupOrchestrateScript fans out per-member Jobs (one PVC each) and writes a run manifest.
 func BackupOrchestrateScript() string {

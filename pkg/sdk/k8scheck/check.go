@@ -27,22 +27,6 @@ const (
 	fixDNSName      = "use a DNS-1123 subdomain for metadata.name / DNS label for namespace"
 )
 
-// Object dispatches Pod/PVC/Service/Job validation.
-func Object(obj metav1.Object) error {
-	switch o := obj.(type) {
-	case *corev1.Pod:
-		return Pod(o)
-	case *corev1.PersistentVolumeClaim:
-		return PVC(o)
-	case *corev1.Service:
-		return Service(o)
-	case *batchv1.Job:
-		return Job(o)
-	default:
-		return NameMeta(obj)
-	}
-}
-
 func NameMeta(obj metav1.Object) error {
 	name := obj.GetName()
 	ns := obj.GetNamespace()

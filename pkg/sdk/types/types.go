@@ -110,8 +110,6 @@ type RolePodSpec struct {
 	Resources           corev1.ResourceRequirements
 	TemplateLabels      map[string]string
 	TemplateAnnotations map[string]string
-	ShardTemplateLabels map[string]map[string]string
-	ShardTemplateAnnots map[string]map[string]string
 	Placement           PlacementSpec
 	PodExtras           PodExtras
 }

@@ -3,98 +3,15 @@ package workload
 import (
 	"context"
 	"fmt"
+	"tarantool-operator/pkg/sdk/workload/meta"
+	"testing"
+
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
-	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"tarantool-operator/pkg/sdk/platform"
-	"tarantool-operator/pkg/sdk/workload/meta"
-	"testing"
 )
-
-func TestLifecycleFinalizerAndRetention(t *testing.T) {
-	t.Parallel()
-	scheme := runtime.NewScheme()
-	_ = clientgoscheme.AddToScheme(scheme)
-	obj := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "demo", Namespace: "ns", UID: "u"}}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj).Build()
-	fin := platform.Domain + "/finalizer"
-	if err := EnsureFinalizer(context.Background(), c, obj, fin); err != nil {
-		t.Fatal(err)
-	}
-	if !controllerutil.ContainsFinalizer(obj, fin) {
-		t.Fatal("missing finalizer")
-	}
-	if err := EnsureFinalizer(context.Background(), c, obj, fin); err != nil {
-		t.Fatal(err)
-	}
-	trueVal := true
-	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "data-demo-0", Namespace: "ns",
-			Labels: map[string]string{"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo"},
-			OwnerReferences: []metav1.OwnerReference{{
-				APIVersion: "v1", Kind: "ConfigMap", Name: "demo", UID: "u", Controller: &trueVal,
-			}},
-		},
-	}
-	if err := c.Create(context.Background(), pvc); err != nil {
-		t.Fatal(err)
-	}
-	labels := RetentionLabels{
-		AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
-		InstanceKey: "app.kubernetes.io/instance", Instance: "demo",
-	}
-	if err := ApplyPVCRetentionOnDelete(context.Background(), c, obj, PVCRetentionDelete, labels); err != nil {
-		t.Fatal(err)
-	}
-	if err := ApplyPVCRetentionOnDelete(context.Background(), c, obj, "", labels); err != nil {
-		t.Fatal(err)
-	}
-	done, err := HandleDelete(context.Background(), c, obj, fin, PVCRetentionRetain, labels)
-	if err != nil || !done {
-		t.Fatalf("done=%v err=%v", done, err)
-	}
-}
-
-func TestLifecycle_FinalizerAndDelete(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	ctx := context.Background()
-	obj := testOwner("demo", "ns")
-	finalizer := platform.Domain + "/finalizer"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj).Build()
-	if err := EnsureFinalizer(ctx, c, obj, finalizer); err != nil {
-		t.Fatal(err)
-	}
-	if err := EnsureFinalizer(ctx, c, obj, finalizer); err != nil {
-		t.Fatal("idempotent")
-	}
-	pvc := &corev1.PersistentVolumeClaim{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "data-demo-storage-0-0", Namespace: "ns",
-			Labels:          meta.BaseLabels("demo", meta.RoleStorage),
-			OwnerReferences: ownerRefs(testHandle()),
-		},
-	}
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj, pvc).Build()
-	_ = EnsureFinalizer(ctx, c2, obj, finalizer)
-	labels := RetentionLabels{
-		AppNameKey: meta.AppNameKey, AppNameVal: meta.AppNameVal,
-		InstanceKey: meta.InstanceKey, Instance: "demo",
-	}
-	if err := ApplyPVCRetentionOnDelete(ctx, c2, obj, PVCRetentionDelete, labels); err != nil {
-		t.Fatal(err)
-	}
-	done, err := HandleDelete(ctx, c2, obj, finalizer, PVCRetentionRetain, labels)
-	if err != nil || !done {
-		t.Fatalf("delete done=%v err=%v", done, err)
-	}
-}
 
 func TestApplyPVCRetentionOnDelete_RetainStripsOwner(t *testing.T) {
 	t.Parallel()
@@ -131,45 +48,6 @@ func TestApplyPVCRetentionOnDelete_IncompleteLabels(t *testing.T) {
 	if err := ApplyPVCRetentionOnDelete(context.Background(), fake.NewClientBuilder().Build(),
 		testOwner("demo", "ns"), PVCRetentionRetain, RetentionLabels{}); err == nil {
 		t.Fatal("expected label error")
-	}
-}
-
-func TestHandleDelete_PatchFinalizerError(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	ctx := context.Background()
-	obj := testOwner("demo", "ns")
-	finalizer := platform.Domain + "/finalizer"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj).Build()
-	if err := EnsureFinalizer(ctx, c, obj, finalizer); err != nil {
-		t.Fatal(err)
-	}
-	boom := fmt.Errorf("patch finalizer boom")
-	c2 := fake.NewClientBuilder().WithScheme(scheme).WithObjects(obj).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Patch: func(ctx context.Context, cl client.WithWatch, o client.Object, patch client.Patch, opts ...client.PatchOption) error {
-				if _, ok := o.(*corev1.ConfigMap); ok {
-					return boom
-				}
-				return cl.Patch(ctx, o, patch, opts...)
-			},
-		}).Build()
-	labels := RetentionLabels{
-		AppNameKey: meta.AppNameKey, AppNameVal: meta.AppNameVal,
-		InstanceKey: meta.InstanceKey, Instance: "demo",
-	}
-	done, err := HandleDelete(ctx, c2, obj, finalizer, PVCRetentionRetain, labels)
-	if err == nil || done {
-		t.Fatalf("done=%v err=%v", done, err)
-	}
-}
-
-func TestHandleDelete_NoFinalizer(t *testing.T) {
-	t.Parallel()
-	obj := testOwner("demo", "ns")
-	done, err := HandleDelete(context.Background(), fake.NewClientBuilder().Build(), obj, "f", "", RetentionLabels{})
-	if err != nil || !done {
-		t.Fatalf("done=%v err=%v", done, err)
 	}
 }
 

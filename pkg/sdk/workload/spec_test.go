@@ -3,22 +3,20 @@ package workload
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
+
+	"tarantool-operator/pkg/sdk/cluster"
+	"tarantool-operator/pkg/sdk/config"
+	sdktypes "tarantool-operator/pkg/sdk/types"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
-	"tarantool-operator/pkg/sdk/cluster"
-	"tarantool-operator/pkg/sdk/config"
-	sdktypes "tarantool-operator/pkg/sdk/types"
-	"tarantool-operator/pkg/sdk/workload/meta"
 )
 
 // Merged from helpers_cover_test.go
@@ -53,16 +51,6 @@ func TestSpecAndResources_NilGuards(t *testing.T) {
 	}
 	if q := routerResources(h).Requests[corev1.ResourceCPU]; q.Cmp(resource.MustParse("2")) != 0 {
 		t.Fatal("router", q.String())
-	}
-}
-
-func TestAnnotationsSubsetMatch(t *testing.T) {
-	t.Parallel()
-	if !annotationsSubsetMatch(map[string]string{"a": "1", "b": "2"}, map[string]string{"a": "1"}) {
-		t.Fatal("subset")
-	}
-	if annotationsSubsetMatch(map[string]string{"a": "1"}, map[string]string{"a": "1", "b": "2"}) {
-		t.Fatal("not subset")
 	}
 }
 
@@ -238,133 +226,6 @@ func TestResolveJobsImagePaths(t *testing.T) {
 	}
 }
 
-func TestReconcileStorage_WALCreatesWalPVC(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Persistence.WALEnabled = true
-	h.Plat.Persistence.WALSize = "2Gi"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pvc corev1.PersistentVolumeClaim
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "wal-demo-storage-0-0"}, &pvc); err != nil {
-		t.Fatalf("wal pvc: %v", err)
-	}
-	if pvc.Spec.Resources.Requests.Storage().String() != "2Gi" {
-		t.Fatalf("wal size=%s", pvc.Spec.Resources.Requests.Storage().String())
-	}
-	var pod corev1.Pod
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-storage-0-0"}, &pod); err != nil {
-		t.Fatal(err)
-	}
-	foundWal := false
-	for _, v := range pod.Spec.Volumes {
-		if v.Name == "wal" || (v.PersistentVolumeClaim != nil && v.PersistentVolumeClaim.ClaimName == "wal-demo-storage-0-0") {
-			foundWal = true
-		}
-	}
-	if !foundWal {
-		t.Fatalf("expected wal volume on pod: %+v", pod.Spec.Volumes)
-	}
-}
-
-func TestHasSurplusStoragePods_False(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	ok, err := r.HasSurplusStoragePods(context.Background(), h)
-	if err != nil || ok {
-		t.Fatalf("HasSurplus=%v err=%v", ok, err)
-	}
-	// Unowned surplus pod must be ignored.
-	orphan := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "demo-storage-9-9", Namespace: "ns",
-			Labels: map[string]string{
-				meta.AppNameKey: meta.AppNameVal, meta.InstanceKey: "demo",
-				LabelRole: RoleStorage,
-			},
-		},
-	}
-	if err := c.Create(context.Background(), orphan); err != nil {
-		t.Fatal(err)
-	}
-	surplus, err := r.ListSurplusStoragePods(context.Background(), h)
-	if err != nil || len(surplus) != 0 {
-		t.Fatalf("unowned surplus=%v err=%v", surplus, err)
-	}
-}
-
-func TestReconcileStorage_WALFallsBackToDataSize(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Persistence.WALEnabled = true
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pvc corev1.PersistentVolumeClaim
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "wal-demo-storage-0-0"}, &pvc); err != nil {
-		t.Fatal(err)
-	}
-	if pvc.Spec.Resources.Requests.Storage().String() != "8Gi" {
-		t.Fatalf("wal fallback size=%s", pvc.Spec.Resources.Requests.Storage().String())
-	}
-}
-
-func TestReconcileStorage_PatchesExistingLabels(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pod corev1.Pod
-	key := types.NamespacedName{Namespace: "ns", Name: "demo-storage-0-0"}
-	if err := c.Get(context.Background(), key, &pod); err != nil {
-		t.Fatal(err)
-	}
-	pod.Labels[meta.LabelVShardRole] = "wrong"
-	if err := c.Update(context.Background(), &pod); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Get(context.Background(), key, &pod); err != nil {
-		t.Fatal(err)
-	}
-	if pod.Labels[meta.LabelVShardRole] != meta.VShardRolePrimary {
-		t.Fatalf("labels=%v", pod.Labels)
-	}
-}
-
-func TestReconcileAll_CredentialsErrorWrapped(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	// Missing passwordSecretRef Secret → credentials fail.
-	h.Plat.Credentials.ClientSecretName = "missing"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.HasPrefix(err.Error(), "credentials:") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestResolveClientPassword_DefaultKeyAndMissing(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -389,51 +250,6 @@ func TestResolveClientPassword_DefaultKeyAndMissing(t *testing.T) {
 	}
 }
 
-func TestListSurplusStoragePods_ListError(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	boom := fmt.Errorf("list boom")
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).
-		WithInterceptorFuncs(interceptor.Funcs{
-			List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
-				return boom
-			},
-		}).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if _, err := r.ListSurplusStoragePods(context.Background(), h); err == nil {
-		t.Fatal("expected list error")
-	}
-}
-
-func TestReconcileStorage_BadVolumeSize(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	h.Plat.Persistence.Size = "not-a-size"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err == nil {
-		t.Fatal("expected parse size error")
-	}
-}
-
-func TestReconcileAll_StorageErrorWrapped(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	cred := withClientSecret(h)
-	h.Plat.Topology.RouterEnabled = false
-	h.Plat.RouterEnabled = false
-	h.Plat.Persistence.Size = "bad!!"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.Contains(err.Error(), "storage") {
-		t.Fatalf("err=%v", err)
-	}
-}
-
 func TestAppendTrustBundle_GetError(t *testing.T) {
 	t.Parallel()
 	scheme := testScheme(t)
@@ -451,30 +267,5 @@ func TestAppendTrustBundle_GetError(t *testing.T) {
 	_, _, _, err := AppendTrustBundle(context.Background(), c, h, nil, nil, nil)
 	if err == nil {
 		t.Fatal("expected trust bundle get error")
-	}
-}
-
-func TestReconcileAll_ConfigmapErrorWrapped(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle()
-	cred := withClientSecret(h)
-	h.Plat.Topology.RouterEnabled = false
-	h.Plat.RouterEnabled = false
-	// storage 1x1 from testHandle
-	boom := fmt.Errorf("cm boom")
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, cred).
-		WithInterceptorFuncs(interceptor.Funcs{
-			Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
-				if _, ok := obj.(*corev1.ConfigMap); ok {
-					return boom
-				}
-				return c.Create(ctx, obj, opts...)
-			},
-		}).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	err := r.ReconcileAll(context.Background(), h)
-	if err == nil || !strings.Contains(err.Error(), "configmap") {
-		t.Fatalf("err=%v", err)
 	}
 }

@@ -53,7 +53,3 @@ func walVolumeSize(h *cluster.Handle) string {
 func routerDesired(h *cluster.Handle) (int, int, bool) {
 	return topology.RouterDesired(h.Plat.Topology)
 }
-
-func storageDesired(h *cluster.Handle) (int, int) {
-	return topology.StorageShardsRF(h.Plat.Topology)
-}

@@ -8,7 +8,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -19,20 +18,6 @@ const (
 	recreateReasonTLSSecret          = "tls-secret"
 	recreateReasonPodTemplate        = "pod-template"
 )
-
-// listRolePods returns owned pods for instance+role keyed by name (one List).
-func (r *Reconciler) listRolePods(ctx context.Context, h *cluster.Handle, instance, role string) (map[string]*corev1.Pod, error) {
-	var pods corev1.PodList
-	if err := r.Client.List(ctx, &pods, client.InNamespace(h.Namespace()), client.MatchingLabels(baseLabels(instance, role))); err != nil {
-		return nil, err
-	}
-	out := make(map[string]*corev1.Pod, len(pods.Items))
-	for i := range pods.Items {
-		p := &pods.Items[i]
-		out[p.Name] = p
-	}
-	return out, nil
-}
 
 // lookupAppPod returns the existing storage/router pod, or nil if missing / just deleted
 // for recreate (central-config env, trust-bundle, resources, or headless DNS identity drift).

@@ -2,7 +2,6 @@ package workload
 
 import (
 	"context"
-	"fmt"
 	"tarantool-operator/pkg/sdk/cluster"
 
 	"sync"
@@ -39,20 +38,6 @@ type Reconciler struct {
 	WorkloadsIncomplete bool
 	podDeletes          int
 	mutateMu            sync.Mutex
-}
-
-// ReconcileAll runs cluster platform + storage + router workload reconciliation.
-func (r *Reconciler) ReconcileAll(ctx context.Context, h *cluster.Handle) error {
-	if err := r.ReconcileCluster(ctx, h); err != nil {
-		return err
-	}
-	if err := r.ReconcileStorage(ctx, h); err != nil {
-		return fmt.Errorf("storage: %w", err)
-	}
-	if err := r.ReconcileRouter(ctx, h); err != nil {
-		return fmt.Errorf("router: %w", err)
-	}
-	return nil
 }
 
 // ClusterInstance resolves the stable instance label value for a CR.

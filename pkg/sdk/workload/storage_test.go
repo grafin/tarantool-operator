@@ -7,8 +7,8 @@ import (
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/config"
 	sdktypes "tarantool-operator/pkg/sdk/types"
-	"tarantool-operator/pkg/sdk/tt"
 	"tarantool-operator/pkg/sdk/workload/meta"
+
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -20,198 +20,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
-
-func TestReconcileStorageCreatesPodsPVCsServices(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(2, 2))
-	h.Plat.Images.App = "reg/tdb:3.2.0"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatalf("reconcile: %v", err)
-	}
-
-	var pods corev1.PodList
-	if err := c.List(context.Background(), &pods, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	if len(pods.Items) != 4 {
-		t.Fatalf("pods=%d want 4", len(pods.Items))
-	}
-
-	var pvcs corev1.PersistentVolumeClaimList
-	if err := c.List(context.Background(), &pvcs, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	if len(pvcs.Items) != 4 {
-		t.Fatalf("pvcs=%d want 4", len(pvcs.Items))
-	}
-
-	var svcs corev1.ServiceList
-	if err := c.List(context.Background(), &svcs, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	if len(svcs.Items) != 2 {
-		t.Fatalf("services=%d want 2 (one per shard)", len(svcs.Items))
-	}
-
-	if pods.Items[0].Spec.Containers[0].Image != "reg/tdb:3.2.0" {
-		t.Fatalf("image=%s", pods.Items[0].Spec.Containers[0].Image)
-	}
-}
-
-func TestReconcileStorage_ElectionPreStop(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(1, 1))
-	h.Plat.Images.App = "reg/tdb:3.2.0"
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	if err := c.List(context.Background(), &pods, client.InNamespace("ns")); err != nil {
-		t.Fatal(err)
-	}
-	want := tt.ShellInlineCommand(tt.ElectionPreStopScript())
-	for i := range pods.Items {
-		p := &pods.Items[i]
-		if p.Labels[meta.LabelRole] != RoleStorage {
-			continue
-		}
-		c := p.Spec.Containers[0]
-		if c.Lifecycle == nil || c.Lifecycle.PreStop == nil {
-			t.Fatalf("%s: missing preStop", p.Name)
-		}
-		got := c.Lifecycle.PreStop.Exec.Command
-		if len(got) != len(want) {
-			t.Fatalf("%s: preStop command len got=%v want=%v", p.Name, got, want)
-		}
-		for j := range want {
-			if got[j] != want[j] {
-				t.Fatalf("%s: preStop[%d] got=%q want=%q", p.Name, j, got[j], want[j])
-			}
-		}
-		return
-	}
-	t.Fatal("no storage pod")
-}
-
-func TestReconcileStorageDeletesOrphans(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(1, 1))
-	h.Plat.ScaleDownPolicy = meta.ScaleDownPolicyForce
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-
-	orphan := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            "demo-storage-9-9",
-			Namespace:       "ns",
-			Labels:          testBaseLabels("demo", RoleStorage),
-			OwnerReferences: ownerRefs(h),
-		},
-	}
-	if err := c.Create(context.Background(), orphan); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	_ = c.List(context.Background(), &pods, client.InNamespace("ns"))
-	if len(pods.Items) != 1 {
-		t.Fatalf("after orphan cleanup pods=%d want 1", len(pods.Items))
-	}
-}
-
-func TestReconcileStorage_ForbidKeepsOrphan(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(1, 1))
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	orphan := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            "demo-storage-9-9",
-			Namespace:       "ns",
-			Labels:          testBaseLabels("demo", RoleStorage),
-			OwnerReferences: ownerRefs(h),
-		},
-	}
-	if err := c.Create(context.Background(), orphan); err != nil {
-		t.Fatal(err)
-	}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	_ = c.List(context.Background(), &pods, client.InNamespace("ns"))
-	if len(pods.Items) != 2 {
-		t.Fatalf("Forbid should keep orphan: pods=%d", len(pods.Items))
-	}
-}
-
-func TestReconcileStorage_ShardTemplateLabels(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(2, 1))
-	h.Plat.Storage.ShardTemplateLabels = map[string]map[string]string{
-		"0": {"shard-tier": "hot", "": "skip"},
-		"1": {"shard-tier": "cold"},
-	}
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	var pods corev1.PodList
-	if err := c.List(context.Background(), &pods); err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range pods.Items {
-		switch p.Labels[LabelShard] {
-		case "0":
-			if p.Labels["shard-tier"] != "hot" {
-				t.Fatalf("shard 0 labels=%v", p.Labels)
-			}
-		case "1":
-			if p.Labels["shard-tier"] != "cold" {
-				t.Fatalf("shard 1 labels=%v", p.Labels)
-			}
-		}
-	}
-}
-
-func TestReconcileStorage_HeadlessDisabled(t *testing.T) {
-	t.Parallel()
-	scheme := testScheme(t)
-	h := testHandle(withShardsRF(1, 1))
-	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object).Build()
-	r := &Reconciler{Client: c, Scheme: scheme}
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-storage-0"}, &corev1.Service{}); err != nil {
-		t.Fatal("headless service should exist when enabled")
-	}
-	h.Plat.ManagedServices.StorageHeadless.Enabled = false
-	if err := r.ReconcileStorage(context.Background(), h); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Get(context.Background(), types.NamespacedName{Namespace: "ns", Name: "demo-storage-0"}, &corev1.Service{}); err == nil {
-		t.Fatal("headless service should be deleted when disabled")
-	}
-}
 
 type testHooks struct {
 	bootstrap bool
@@ -257,19 +65,6 @@ func testScheme(t *testing.T) *runtime.Scheme {
 }
 
 type handleOpt func(*cluster.Handle)
-
-func withNameNS(name, ns string) handleOpt {
-	return func(h *cluster.Handle) {
-		h.Object = testOwner(name, ns)
-	}
-}
-
-func withShardsRF(shards, rf int) handleOpt {
-	return func(h *cluster.Handle) {
-		h.Plat.Topology.StorageShards = shards
-		h.Plat.Topology.StorageReplicas = rf
-	}
-}
 
 func withRouter(shards, rf int, enabled bool) handleOpt {
 	return func(h *cluster.Handle) {
@@ -339,12 +134,6 @@ func withClientSecret(h *cluster.Handle) *corev1.Secret {
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: h.Namespace()},
 		Data:       map[string][]byte{key: []byte("test-pass")},
 	}
-}
-
-// testObjects returns the cluster owner plus platform credential Secret for fake clients.
-func testObjects(h *cluster.Handle, extra ...client.Object) []client.Object {
-	out := []client.Object{h.Object, withClientSecret(h)}
-	return append(out, extra...)
 }
 
 func ownerRefs(h *cluster.Handle) []metav1.OwnerReference {
