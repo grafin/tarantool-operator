@@ -388,6 +388,29 @@ spec:
                 description: ExternalReplicationReady reports whether endpoints are
                   configured.
                 type: boolean
+              failure:
+                description: 'Failure mirrors the TtCluster failure: reason, message,
+                  fix and the object at fault.'
+                properties:
+                  fix:
+                    description: Fix is one actionable next step.
+                    type: string
+                  message:
+                    description: Message is the error text without the fix hint.
+                    type: string
+                  objectKind:
+                    description: ObjectKind and ObjectName name the Kubernetes object
+                      at fault, when known.
+                    type: string
+                  objectName:
+                    type: string
+                  reason:
+                    description: Reason is a stable CamelCase identifier of the failing
+                      step.
+                    type: string
+                required:
+                - reason
+                type: object
               groups:
                 items:
                   description: GroupStatus is aggregate status per config group.

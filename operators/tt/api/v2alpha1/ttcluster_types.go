@@ -21,6 +21,8 @@ type TtClusterStatus struct {
 	Groups                   []commonv1.GroupStatus        `json:"groups,omitempty"`
 	Replicasets              []commonv1.GroupReplicaStatus `json:"replicasets,omitempty"`
 	Conditions               []metav1.Condition            `json:"conditions,omitempty"`
+	// Failure explains why the cluster is not Ready. It is unset while the pipeline makes progress.
+	Failure *commonv1.FailureStatus `json:"failure,omitempty"`
 }
 
 // +kubebuilder:object:root=true

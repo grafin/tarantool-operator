@@ -9,6 +9,7 @@ import (
 	"tarantool-operator/pkg/sdk/backup"
 	"tarantool-operator/pkg/sdk/cluster"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
+	"tarantool-operator/pkg/sdk/failure"
 	"tarantool-operator/pkg/sdk/ops"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
@@ -58,7 +59,7 @@ func reconcileRestoreEarlyPhase(ctx context.Context, opt sdktypes.PipelineOption
 	}
 	restoreRes, restoreCtrl, restoreErr := ops.ReconcileRestoreEarly(ctx, opt.Client, opt.Scheme, h, img)
 	if restoreErr != nil {
-		_ = opt.Sink.SetFailed("RestoreError", restoreErr.Error())
+		_ = opt.Sink.SetFailed(failure.ReasonRestoreError, restoreErr.Error())
 		return ctrl.Result{}, true, restoreErr
 	}
 	if restoreRes.Blocked {
@@ -92,7 +93,7 @@ func reconcileWorkloadsPhase(ctx context.Context, opt sdktypes.PipelineOptions, 
 	wr := workload.ReconcilerOf(opt.Workloads)
 	if wr != nil {
 		if step, err := reconcileRecoveryGates(ctx, wr, h); err != nil {
-			_ = opt.Sink.SetFailed("RecoveryFailed", err.Error())
+			_ = opt.Sink.SetFailed(failure.ReasonRecoveryFailed, err.Error())
 			return wr, ctrl.Result{}, true, err
 		} else if step.InProgress {
 			setProgressingSink(opt, step.Reason, step.Message)
@@ -100,7 +101,7 @@ func reconcileWorkloadsPhase(ctx context.Context, opt sdktypes.PipelineOptions, 
 		}
 	}
 	if err := ens.ReconcileAll(ctx, h); err != nil {
-		_ = opt.Sink.SetFailed("WorkloadFailed", err.Error())
+		_ = opt.Sink.SetFailed(failure.ReasonWorkloadFailed, err.Error())
 		return wr, ctrl.Result{}, true, err
 	}
 	if ens.IsWorkloadsIncomplete() {
@@ -116,11 +117,11 @@ func reconcileConfigPostPhase(ctx context.Context, opt sdktypes.PipelineOptions,
 	}
 	cfgStep, cfgErr := reconcileConfig(ctx, opt, h, img)
 	if cfgErr != nil {
-		reason := "ConfigError"
+		reason := failure.ReasonConfigError
 		if sdkconfig.IsInvalidConfig(cfgErr) {
-			reason = sdkconfig.InvalidConfigReason
+			reason = failure.ReasonInvalidConfig
 		} else if backup.RestoreNeeded(h) {
-			reason = "RestoreError"
+			reason = failure.ReasonRestoreError
 		}
 		setFailedSink(opt, reason, cfgErr.Error())
 		return ctrl.Result{}, true, cfgErr
@@ -136,7 +137,7 @@ func reconcileConfigPostPhase(ctx context.Context, opt sdktypes.PipelineOptions,
 	}
 	postStep, postErr := reconcilePost(ctx, opt, h, img, ready)
 	if postErr != nil {
-		setFailedSink(opt, "PostConfigError", postErr.Error())
+		setFailedSink(opt, failure.ReasonPostConfig, postErr.Error())
 		return ctrl.Result{}, true, postErr
 	}
 	if postStep.InProgress {
@@ -152,7 +153,7 @@ func reconcileAddonsPhase(ctx context.Context, opt sdktypes.PipelineOptions, h *
 	}
 	res, err := opt.Addons.ReconcileAddons(ctx, h.Object, h.Plat)
 	if err != nil {
-		_ = opt.Sink.SetFailed("AddonFailed", err.Error())
+		_ = opt.Sink.SetFailed(failure.ReasonAddonFailed, err.Error())
 		return res, true, err
 	}
 	if res.Requeue || res.RequeueAfter > 0 {

@@ -64,6 +64,7 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 		return ctrl.Result{}, r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
 			st.Phase = ttPhasePaused
 			st.Ready = false
+			st.Failure = nil
 		})
 	}
 	pipe := r.Pipeline

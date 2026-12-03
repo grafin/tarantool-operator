@@ -12,6 +12,7 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
+	"tarantool-operator/pkg/sdk/failure"
 	"tarantool-operator/pkg/sdk/pipeline"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
@@ -39,6 +40,7 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 		_ = r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
 			st.Phase = ttPhasePending
 			st.Ready = false
+			st.Failure = nil
 		})
 		return ctrl.Result{RequeueAfter: requeueMultiCR}, nil
 	}
@@ -125,16 +127,17 @@ func (s *pipelineStatusSink) SetProgressing(reason, msg string, ready, desired i
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseProgressing
 		st.Ready = false
+		st.Failure = nil
 		st.Replicasets = aggregateReplicaRows(st.Replicasets, ready, desired)
 		setTtCondition(st, "Progressing", metav1.ConditionTrue, reason, msg, s.cluster.Generation)
 	})
 }
 
 func (s *pipelineStatusSink) SetFailed(reason, msg string, refs ...sdktypes.ObjectRef) error {
-	_ = refs
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseFailed
 		st.Ready = false
+		st.Failure = failure.Build(reason, msg, refs...)
 		setTtCondition(st, "Ready", metav1.ConditionFalse, reason, msg, s.cluster.Generation)
 	})
 }
@@ -143,6 +146,7 @@ func (s *pipelineStatusSink) SetReady(msg string, ready, desired int32) error {
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseRunning
 		st.Ready = true
+		st.Failure = nil
 		st.Replicasets = aggregateReplicaRows(st.Replicasets, ready, desired)
 		setTtCondition(st, "Ready", metav1.ConditionTrue, "PodsReady", msg, s.cluster.Generation)
 	})

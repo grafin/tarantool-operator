@@ -94,6 +94,7 @@ type TtStatusFields struct {
 	Groups                   []commonv1.GroupStatus
 	Replicasets              []commonv1.GroupReplicaStatus
 	Conditions               []metav1.Condition
+	Failure                  *commonv1.FailureStatus
 }
 
 // MirrorTtClusterStatus copies aggregate status from TtCluster.
@@ -112,6 +113,7 @@ func MirrorTtClusterStatus(tt *ttv2alpha1.TtCluster) TtStatusFields {
 		Groups:                   tt.Status.Groups,
 		Replicasets:              tt.Status.Replicasets,
 		Conditions:               append([]metav1.Condition(nil), tt.Status.Conditions...),
+		Failure:                  tt.Status.Failure.DeepCopy(),
 	}
 }
 

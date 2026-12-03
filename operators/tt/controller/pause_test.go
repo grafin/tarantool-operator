@@ -14,8 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
+	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
+	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
 )
 
@@ -168,5 +170,83 @@ func TestPauseChangedPredicate(t *testing.T) {
 	}
 	if p.Create(event.CreateEvent{Object: pausedTt("demo", true)}) {
 		t.Fatal("create must not pass")
+	}
+}
+
+func sinkFor(t *testing.T, c client.Client, name string) *pipelineStatusSink {
+	t.Helper()
+	var tt ttv2alpha1.TtCluster
+	if err := c.Get(context.Background(), types.NamespacedName{Namespace: pauseNS, Name: name}, &tt); err != nil {
+		t.Fatal(err)
+	}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pauseNS, Name: name}}
+	runner := &ClusterPipelineRunner{Client: c, Scheme: c.Scheme()}
+	return &pipelineStatusSink{runner: runner, ctx: context.Background(), req: req, cluster: &tt}
+}
+
+func statusOf(t *testing.T, c client.Client, name string) ttv2alpha1.TtClusterStatus {
+	t.Helper()
+	var tt ttv2alpha1.TtCluster
+	if err := c.Get(context.Background(), types.NamespacedName{Namespace: pauseNS, Name: name}, &tt); err != nil {
+		t.Fatal(err)
+	}
+	return tt.Status
+}
+
+func TestSink_SetFailedFillsFailure(t *testing.T) {
+	t.Parallel()
+	c := pauseTtClient(t, pausedTt("demo", false))
+	s := sinkFor(t, c, "demo")
+	if err := s.SetFailed("WorkloadFailed", "create pod: boom", sdktypes.ObjectRef{Kind: "Pod", Name: "s-0-0"}); err != nil {
+		t.Fatal(err)
+	}
+	st := statusOf(t, c, "demo")
+	if st.Failure == nil {
+		t.Fatal("status.failure not set")
+	}
+	f := st.Failure
+	if f.Reason != "WorkloadFailed" || f.Message != "create pod: boom" || f.Fix == "" ||
+		f.ObjectKind != "Pod" || f.ObjectName != "s-0-0" {
+		t.Fatalf("failure = %+v", f)
+	}
+	if st.Phase != ttPhaseFailed {
+		t.Fatalf("phase = %q", st.Phase)
+	}
+}
+
+func TestSink_ProgressAndReadyClearFailure(t *testing.T) {
+	t.Parallel()
+	for name, clear := range map[string]func(*pipelineStatusSink) error{
+		"progressing": func(s *pipelineStatusSink) error { return s.SetProgressing("Rebalancing", "x", 0, 0) },
+		"ready":       func(s *pipelineStatusSink) error { return s.SetReady("ok", 1, 1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := pauseTtClient(t, pausedTt("demo", false))
+			s := sinkFor(t, c, "demo")
+			if err := s.SetFailed("WorkloadFailed", "boom"); err != nil {
+				t.Fatal(err)
+			}
+			if err := clear(s); err != nil {
+				t.Fatal(err)
+			}
+			if st := statusOf(t, c, "demo"); st.Failure != nil {
+				t.Fatalf("failure not cleared: %+v", st.Failure)
+			}
+		})
+	}
+}
+
+func TestTtCluster_PausedClearsFailure(t *testing.T) {
+	t.Parallel()
+	tt := pausedTt("demo", true)
+	tt.Status.Failure = &commonv1.FailureStatus{Reason: "WorkloadFailed", Message: "old"}
+	c := pauseTtClient(t, tt)
+	r := &TtClusterReconciler{Client: c, Scheme: c.Scheme()}
+	if _, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pauseNS, Name: "demo"}}); err != nil {
+		t.Fatal(err)
+	}
+	if st := statusOf(t, c, "demo"); st.Failure != nil {
+		t.Fatalf("a paused cluster must not show a stale failure: %+v", st.Failure)
 	}
 }

@@ -61,6 +61,21 @@ type PodTemplateSpec struct {
 	VolumeClaimTemplates []corev1.PersistentVolumeClaim `json:"volumeClaimTemplates,omitempty"`
 }
 
+// FailureStatus explains the failure that stops a cluster from becoming Ready.
+// The operator sets it when a pipeline step fails and clears it on the next
+// step that makes progress.
+type FailureStatus struct {
+	// Reason is a stable CamelCase identifier of the failing step.
+	Reason string `json:"reason"`
+	// Message is the error text without the fix hint.
+	Message string `json:"message,omitempty"`
+	// Fix is one actionable next step.
+	Fix string `json:"fix,omitempty"`
+	// ObjectKind and ObjectName name the Kubernetes object at fault, when known.
+	ObjectKind string `json:"objectKind,omitempty"`
+	ObjectName string `json:"objectName,omitempty"`
+}
+
 // ClusterRef links a resource to its parent cluster by name.
 type ClusterRef struct {
 	ClusterName string `json:"clusterName"`

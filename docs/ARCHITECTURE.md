@@ -102,7 +102,7 @@ Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → st
 Machine-readable:
 
 - `status.phase`, `status.conditions` (`Ready`, `Progressing`, `Degraded`, …)
-- `status.failure` `{reason, message, fix, objectKind, objectName}` — see `fixCatalog` / [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+- `status.failure` `{reason, message, fix, objectKind, objectName}` — built by `pkg/sdk/failure`, which lists the reasons the pipeline emits with one fix hint each
 - Fingerprints: topology, restore/extrepl done annotations
 
 ## 8. Decision log

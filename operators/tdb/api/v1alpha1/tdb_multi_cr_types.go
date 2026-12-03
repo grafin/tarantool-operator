@@ -47,6 +47,8 @@ type TdbClusterStatus struct {
 	// ExternalReplicationReady reports whether endpoints are configured.
 	ExternalReplicationReady bool               `json:"externalReplicationReady,omitempty"`
 	Conditions               []metav1.Condition `json:"conditions,omitempty"`
+	// Failure mirrors the TtCluster failure: reason, message, fix and the object at fault.
+	Failure *commonv1.FailureStatus `json:"failure,omitempty"`
 }
 
 // +kubebuilder:object:root=true

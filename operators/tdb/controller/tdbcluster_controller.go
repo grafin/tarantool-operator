@@ -138,6 +138,7 @@ func (r *TdbClusterReconciler) syncStatusFromTt(ctx context.Context, req ctrl.Re
 		st.ConfigPublishFingerprint = mirrored.ConfigPublishFingerprint
 		st.Groups = mirrored.Groups
 		st.Replicasets = mirrored.Replicasets
+		st.Failure = mirrored.Failure
 		platform.CopyConditions(&st.Conditions, mirrored.Conditions)
 	})
 }

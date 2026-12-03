@@ -12,6 +12,7 @@ import (
 
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
+	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	"tarantool-operator/pkg/sdk/platform"
 )
 
@@ -100,5 +101,42 @@ func TestTdbCluster_PausedStillHandlesDeletion(t *testing.T) {
 	}
 	if refs := pvcOwnerRefs(t, c, "data-demo-s-0-0"); len(refs) != 0 {
 		t.Fatalf("retention must still run on delete: %+v", refs)
+	}
+}
+
+func TestTdbCluster_MirrorsTtClusterFailure(t *testing.T) {
+	t.Parallel()
+	tdb := liveTdbCluster("demo", nil)
+	c := pauseClient(t, tdb)
+	reconcileCluster(t, c, "demo")
+
+	tt := getTt(t, c, "demo")
+	tt.Status.Failure = &commonv1.FailureStatus{
+		Reason: "WorkloadFailed", Message: "boom", Fix: "look", ObjectKind: "Pod", ObjectName: "s-0-0",
+	}
+	if err := c.Status().Update(context.Background(), tt); err != nil {
+		t.Fatal(err)
+	}
+	reconcileCluster(t, c, "demo")
+
+	var got tdbv1alpha1.TdbCluster
+	if err := c.Get(context.Background(), types.NamespacedName{Namespace: testNS, Name: "demo"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Status.Failure == nil || got.Status.Failure.Reason != "WorkloadFailed" || got.Status.Failure.ObjectName != "s-0-0" {
+		t.Fatalf("failure = %+v", got.Status.Failure)
+	}
+
+	tt = getTt(t, c, "demo")
+	tt.Status.Failure = nil
+	if err := c.Status().Update(context.Background(), tt); err != nil {
+		t.Fatal(err)
+	}
+	reconcileCluster(t, c, "demo")
+	if err := c.Get(context.Background(), types.NamespacedName{Namespace: testNS, Name: "demo"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Status.Failure != nil {
+		t.Fatalf("failure must clear with the TtCluster: %+v", got.Status.Failure)
 	}
 }
