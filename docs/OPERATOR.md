@@ -122,6 +122,20 @@ While it is set:
 
 Remove the annotation to resume. The replicasets are requeued at once.
 
+## Pod template overlay
+
+A replicaset can carry a `podTemplate` overlay. The operator builds the pod from its own defaults and merges the overlay on top, so the overlay wins for any field it sets.
+
+| Field | Result |
+|---|---|
+| `nodeSelector` | Merged by key. The overlay wins on a shared key, platform keys fill the rest. |
+| `tolerations` | The overlay list replaces the platform list when it sets one. |
+| `affinity` | Merged field by field, the overlay wins. |
+| `securityContext` | Merged field by field. The operator sets `fsGroup` only when the overlay leaves it unset. |
+| `containers` | The overlay cannot remove the `tarantool` container. A patch without containers keeps the base ones. |
+
+A change to the overlay or to the platform placement replaces the pods of that replicaset, like a StatefulSet template change. The replacement follows the pod delete budget, so a large replicaset rolls over several reconciles. A pod without the `podTemplateHash` annotation counts as stale.
+
 ## Metrics
 
 Lifecycle manager exposes operator metrics on HTTPS `:8443` with authn/authz

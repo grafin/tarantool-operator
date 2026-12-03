@@ -269,18 +269,28 @@ func (r *Reconciler) ensureReplicasetPod(
 			return nil
 		}
 	}
+	wantSC := effectiveSecurityContext(rw.Cluster, rw.Overlay)
+	wantTmpl := podTemplateHash(rw, role)
+	if cached != nil && cached.Annotations[AnnotationPodTemplateHash] != wantTmpl {
+		// The overlay or the platform placement changed. Scheduling fields cannot
+		// change on a live pod, so the pod is replaced under the delete budget.
+		if !r.allowPodDelete() {
+			return nil
+		}
+		return deletePodForRecreate(ctx, r.Client, cached, recreateReasonPodTemplate)
+	}
 	if cached != nil && instanceWorkloadsMatch(cached, wantFP) &&
 		labelsMatch(cached.Labels, labels) &&
 		!trustBundlePodNeedsRecreate(cached, wantTrust, TrustBundleAutoReload(rw.Cluster)) &&
-		!podSecurityContextNeedsRecreate(cached, appPodSecurityContext(rw.Cluster)) {
+		!podSecurityContextNeedsRecreate(cached, wantSC) {
 		return nil
 	}
-	existing, err := r.lookupAppPod(ctx, rw.Cluster, podName, podName, headless, cached, wantTrust)
+	existing, err := r.lookupAppPod(ctx, rw.Cluster, podName, podName, headless, cached, wantTrust, wantSC)
 	if err != nil {
 		return err
 	}
 	if existing != nil {
-		if appPodRecreateReason(existing, rw.Cluster, wantTrust, podName, headless, wantRes, r.DefaultInstanceManagerImage) != "" {
+		if appPodRecreateReason(existing, rw.Cluster, wantTrust, podName, headless, wantRes, wantSC, r.DefaultInstanceManagerImage) != "" {
 			return nil
 		}
 		// Nothing needs a recreate, so the pod already matches what the
@@ -342,6 +352,9 @@ func (r *Reconciler) createReplicasetPod(
 		Spec:       k8sbuild.AlwaysPodSpec([]corev1.Container{app}, vols),
 	}
 	applyPodExtras(&pod.Spec, containerNameTarantool, extras, &pod.ObjectMeta)
+	// Operator defaults go in first, so the overlay merges on top of them.
+	applyScheduling(&pod.Spec, rw.Cluster, role)
+	pod.Spec.SecurityContext = appPodSecurityContext(rw.Cluster)
 	if role == RoleStorage {
 		applyPodTemplateAnnotations(pod, platformAnnotationsForRole(rw.Cluster, RoleStorage))
 	} else {
@@ -353,8 +366,10 @@ func (r *Reconciler) createReplicasetPod(
 	applyConfigRestartAnnotation(pod, rw.Cluster)
 	applyTrustBundleAnnotation(pod, wantTrust)
 	applyInstanceWorkloadsFP(pod, wantFP)
-	applyScheduling(&pod.Spec, rw.Cluster, role)
-	pod.Spec.SecurityContext = appPodSecurityContext(rw.Cluster)
+	if pod.Annotations == nil {
+		pod.Annotations = map[string]string{}
+	}
+	pod.Annotations[AnnotationPodTemplateHash] = podTemplateHash(rw, role)
 	pod.Spec.Hostname = podName
 	pod.Spec.Subdomain = headless
 	applyInstanceManager(pod, r.DefaultInstanceManagerImage)

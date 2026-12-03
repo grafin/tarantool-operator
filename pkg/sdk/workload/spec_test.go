@@ -155,27 +155,27 @@ func TestAppPodRecreateReason_AllBranches(t *testing.T) {
 			}},
 		},
 	}
-	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, ""); r != "central-config" {
+	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, appPodSecurityContext(h), ""); r != "central-config" {
 		t.Fatalf("central-config: %q", r)
 	}
 	pod.Spec.Containers[0].Env = append(pod.Spec.Containers[0].Env, CredentialEnv(h)...)
 	pod.Annotations[AnnotationTrustBundle] = "stale"
-	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, ""); r != recreateReasonTrustBundle {
+	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, appPodSecurityContext(h), ""); r != recreateReasonTrustBundle {
 		t.Fatalf("trust: %q", r)
 	}
 	pod.Annotations[AnnotationTrustBundle] = wantTrust
 	pod.Spec.SecurityContext = nil
-	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, ""); r != "podSecurityContext" {
+	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, appPodSecurityContext(h), ""); r != "podSecurityContext" {
 		t.Fatalf("podSecurityContext: %q", r)
 	}
 	pod.Spec.SecurityContext = appPodSecurityContext(h)
 	pod.Spec.Containers[0].Resources = corev1.ResourceRequirements{}
-	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, ""); r != "resources" {
+	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, pod.Spec.Subdomain, wantRes, appPodSecurityContext(h), ""); r != "resources" {
 		t.Fatalf("resources: %q", r)
 	}
 	pod.Spec.Containers[0].Resources = wantRes
 	pod.Spec.Subdomain = "wrong"
-	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, "demo-storage-0", wantRes, ""); r != "dns" {
+	if r := appPodRecreateReason(pod, h, wantTrust, pod.Spec.Hostname, "demo-storage-0", wantRes, appPodSecurityContext(h), ""); r != "dns" {
 		t.Fatalf("dns: %q", r)
 	}
 }

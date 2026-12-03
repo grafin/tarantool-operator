@@ -81,13 +81,13 @@ func (r *Reconciler) ensureRouterPod(ctx context.Context, h *cluster.Handle, ins
 		return nil
 	}
 	headless := instance + "-router"
-	existing, err := r.lookupAppPod(ctx, h, name, name, headless, cached, wantTrust)
+	existing, err := r.lookupAppPod(ctx, h, name, name, headless, cached, wantTrust, appPodSecurityContext(h))
 	if err != nil {
 		return err
 	}
 	if existing != nil {
 		wantRes := routerResources(h)
-		if appPodRecreateReason(existing, h, wantTrust, name, headless, wantRes, r.DefaultInstanceManagerImage) != "" {
+		if appPodRecreateReason(existing, h, wantTrust, name, headless, wantRes, appPodSecurityContext(h), r.DefaultInstanceManagerImage) != "" {
 			return nil
 		}
 		if err := r.syncPodLabels(ctx, existing, labels); err != nil {

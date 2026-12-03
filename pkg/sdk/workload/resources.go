@@ -56,6 +56,21 @@ func appPodSecurityContext(_ *cluster.Handle) *corev1.PodSecurityContext {
 	return &corev1.PodSecurityContext{FSGroup: &fsGroup}
 }
 
+// effectiveSecurityContext is the operator default with the overlay's pod
+// security context merged on top. The overlay wins per field, and the default
+// fsGroup stays when the overlay leaves it unset.
+func effectiveSecurityContext(h *cluster.Handle, overlay *corev1.PodTemplateSpec) *corev1.PodSecurityContext {
+	sc := appPodSecurityContext(h)
+	if overlay == nil || overlay.Spec.SecurityContext == nil {
+		return sc
+	}
+	out := overlay.Spec.SecurityContext.DeepCopy()
+	if out.FSGroup == nil {
+		out.FSGroup = sc.FSGroup
+	}
+	return out
+}
+
 func podSecurityContextNeedsRecreate(pod *corev1.Pod, want *corev1.PodSecurityContext) bool {
 	if pod == nil || want == nil {
 		return false

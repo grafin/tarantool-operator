@@ -1550,3 +1550,112 @@ func TestReconcileReplicaset_ErrorsNameTheObject(t *testing.T) {
 		t.Fatalf("error lacks the replicaset and pod name: %q", msg)
 	}
 }
+
+func TestReconcileReplicaset_OverlayWinsOverPlatformDefaults(t *testing.T) {
+	t.Parallel()
+	t.Run("security context merges and keeps the default fsGroup", func(t *testing.T) {
+		t.Parallel()
+		f := newRSFixture(t, testHandle(), RoleStorage, 1)
+		uid := int64(1234)
+		f.rw.Overlay = &corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			SecurityContext: &corev1.PodSecurityContext{RunAsUser: &uid},
+		}}
+		f.mustReconcile()
+		sc := f.pod("rs-a-0").Spec.SecurityContext
+		if sc == nil || sc.RunAsUser == nil || *sc.RunAsUser != uid {
+			t.Fatalf("overlay runAsUser lost: %+v", sc)
+		}
+		if sc.FSGroup == nil || *sc.FSGroup != DefaultAppFSGroup {
+			t.Fatalf("default fsGroup lost: %+v", sc)
+		}
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.writes(); n != 0 {
+			t.Fatalf("second pass wrote %d objects: %+v", n, f.calls)
+		}
+	})
+	t.Run("overlay fsGroup wins and does not cause a recreate loop", func(t *testing.T) {
+		t.Parallel()
+		f := newRSFixture(t, testHandle(), RoleStorage, 1)
+		fg := DefaultAppFSGroup + 7
+		f.rw.Overlay = &corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			SecurityContext: &corev1.PodSecurityContext{FSGroup: &fg},
+		}}
+		f.mustReconcile()
+		if got := f.pod("rs-a-0").Spec.SecurityContext.FSGroup; got == nil || *got != fg {
+			t.Fatalf("fsGroup = %v, want %d", got, fg)
+		}
+		f.resetCalls()
+		f.mustReconcile()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod") + f.writes(); n != 0 {
+			t.Fatalf("pass after create changed %d objects: %+v", n, f.calls)
+		}
+	})
+	t.Run("placement", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		h.Plat.Storage.Placement = sdktypes.PlacementSpec{
+			NodeSelector: map[string]string{"pool": "storage", "zone": "a"},
+			Tolerations:  []corev1.Toleration{{Key: "platform", Operator: corev1.TolerationOpExists}},
+		}
+		f := newRSFixture(t, h, RoleStorage, 1)
+		f.rw.Overlay = &corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			NodeSelector: map[string]string{"pool": "ssd"},
+			Tolerations:  []corev1.Toleration{{Key: "overlay", Operator: corev1.TolerationOpExists}},
+		}}
+		f.mustReconcile()
+		spec := f.pod("rs-a-0").Spec
+		if spec.NodeSelector["pool"] != "ssd" || spec.NodeSelector["zone"] != "a" {
+			t.Fatalf("nodeSelector = %v, want overlay to win per key and platform to fill the rest", spec.NodeSelector)
+		}
+		if len(spec.Tolerations) != 1 || spec.Tolerations[0].Key != "overlay" {
+			t.Fatalf("tolerations = %+v, want the overlay list", spec.Tolerations)
+		}
+	})
+}
+
+func TestReconcileReplicaset_PodTemplateChangeRolls(t *testing.T) {
+	t.Parallel()
+	roll := func(t *testing.T, f *rsFixture) {
+		t.Helper()
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod"); n != 1 {
+			t.Fatalf("pod deletes = %d, want 1", n)
+		}
+		f.mustReconcile()
+	}
+	t.Run("overlay", func(t *testing.T) {
+		t.Parallel()
+		f := newRSFixture(t, testHandle(), RoleStorage, 1)
+		f.rw.Overlay = &corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"v": "1"}}}
+		f.mustReconcile()
+		f.rw.Overlay = &corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"v": "2"}}}
+		roll(t, f)
+		if got := f.pod("rs-a-0").Labels["v"]; got != "2" {
+			t.Fatalf("label v = %q, want 2", got)
+		}
+	})
+	t.Run("platform placement", func(t *testing.T) {
+		t.Parallel()
+		f := newRSFixture(t, testHandle(), RoleStorage, 1)
+		f.mustReconcile()
+		f.h.Plat.Storage.Placement = sdktypes.PlacementSpec{NodeSelector: map[string]string{"pool": "new"}}
+		roll(t, f)
+		if got := f.pod("rs-a-0").Spec.NodeSelector["pool"]; got != "new" {
+			t.Fatalf("nodeSelector pool = %q, want new", got)
+		}
+	})
+	t.Run("unchanged overlay leaves the pod alone", func(t *testing.T) {
+		t.Parallel()
+		f := newRSFixture(t, testHandle(), RoleStorage, 1)
+		f.rw.Overlay = &corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{"v": "1"}}}
+		f.mustReconcile()
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod") + f.writes(); n != 0 {
+			t.Fatalf("changed %d objects: %+v", n, f.calls)
+		}
+	})
+}

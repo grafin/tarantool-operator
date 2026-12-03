@@ -732,7 +732,7 @@ func TestLookupAppPod_BudgetExhausted(t *testing.T) {
 	r := &Reconciler{Client: c, Scheme: scheme, MaxPodDeletesPerReconcile: 1}
 	r.podDeletes = 1
 	r.WorkloadsIncomplete = true
-	got, err := r.lookupAppPod(context.Background(), h, pod.Name, pod.Name, "demo-storage-0", pod, "")
+	got, err := r.lookupAppPod(context.Background(), h, pod.Name, pod.Name, "demo-storage-0", pod, "", appPodSecurityContext(h))
 	if err != nil || got == nil || got.Name != pod.Name {
 		t.Fatalf("budget keeps pod: %v err=%v", got, err)
 	}

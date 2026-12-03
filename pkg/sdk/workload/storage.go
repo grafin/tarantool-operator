@@ -215,7 +215,7 @@ func (r *Reconciler) ensureStoragePod(ctx context.Context, h *cluster.Handle, in
 		!podSecurityContextNeedsRecreate(cached, appPodSecurityContext(h)) {
 		return nil
 	}
-	existing, err := r.lookupAppPod(ctx, h, name, name, id.ServiceName(instance), cached, wantTrust)
+	existing, err := r.lookupAppPod(ctx, h, name, name, id.ServiceName(instance), cached, wantTrust, appPodSecurityContext(h))
 	if err != nil {
 		return err
 	}
@@ -235,7 +235,7 @@ func (r *Reconciler) syncExistingStoragePod(
 ) error {
 	wantRes := storageResources(h)
 	name := existing.Name
-	if appPodRecreateReason(existing, h, wantTrust, name, id.ServiceName(instance), wantRes, r.DefaultInstanceManagerImage) != "" {
+	if appPodRecreateReason(existing, h, wantTrust, name, id.ServiceName(instance), wantRes, appPodSecurityContext(h), r.DefaultInstanceManagerImage) != "" {
 		// Recreate deferred by budget — do not stamp the new fingerprint on the stale pod.
 		return nil
 	}

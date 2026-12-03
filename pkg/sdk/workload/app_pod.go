@@ -17,6 +17,7 @@ const (
 	recreateReasonPodSecurityContext = "podSecurityContext"
 	recreateReasonResources          = "resources"
 	recreateReasonTLSSecret          = "tls-secret"
+	recreateReasonPodTemplate        = "pod-template"
 )
 
 // listRolePods returns owned pods for instance+role keyed by name (one List).
@@ -42,6 +43,7 @@ func (r *Reconciler) lookupAppPod(
 	name, hostname, subdomain string,
 	cached *corev1.Pod,
 	wantTrust string,
+	wantSC *corev1.PodSecurityContext,
 ) (*corev1.Pod, error) {
 	var existing *corev1.Pod
 	if cached != nil {
@@ -68,7 +70,7 @@ func (r *Reconciler) lookupAppPod(
 	if existing.Labels[LabelRole] == RoleRouter {
 		wantRes = routerResources(h)
 	}
-	reason := appPodRecreateReason(existing, h, wantTrust, hostname, subdomain, wantRes, r.DefaultInstanceManagerImage)
+	reason := appPodRecreateReason(existing, h, wantTrust, hostname, subdomain, wantRes, wantSC, r.DefaultInstanceManagerImage)
 	if reason != "" {
 		if !r.allowPodDelete() {
 			// Budget exhausted: keep the old pod; next reconcile continues the roll.
@@ -99,6 +101,7 @@ func appPodRecreateReason(
 	h *cluster.Handle,
 	wantTrust, hostname, subdomain string,
 	wantRes corev1.ResourceRequirements,
+	wantSC *corev1.PodSecurityContext,
 	imDefault string,
 ) string {
 	needDNS := existing.Spec.Hostname != hostname || existing.Spec.Subdomain != subdomain
@@ -111,7 +114,7 @@ func appPodRecreateReason(
 		return recreateReasonTrustBundle
 	case instanceManagerPodNeedsRecreate(existing, imDefault):
 		return "instance-manager"
-	case podSecurityContextNeedsRecreate(existing, appPodSecurityContext(h)):
+	case podSecurityContextNeedsRecreate(existing, wantSC):
 		return recreateReasonPodSecurityContext
 	case containerResourcesNeedRecreate(existing, containerNameTarantool, wantRes):
 		return recreateReasonResources
