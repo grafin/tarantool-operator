@@ -14,6 +14,7 @@ import (
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	tdbops "tarantool-operator/operators/tdb/internal/ops"
 	"tarantool-operator/pkg/sdk/backup"
+	"tarantool-operator/pkg/sdk/platform"
 )
 
 // TdbRestoreReconciler runs one-shot restore Jobs; status lives on TdbRestore only.
@@ -47,6 +48,14 @@ func (r *TdbRestoreReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 	if err != nil {
 		logger.Error(err, "load cluster handle")
 		return ctrl.Result{RequeueAfter: tdbops.RequeueAfter}, nil
+	}
+
+	if tdbops.Paused(h, &restoreCR) {
+		logger.Info("restore paused by annotation", "annotation", platform.AnnReconciliationLoop)
+		err := tdbops.PatchRestoreStatus(ctx, r.Client, req.NamespacedName, func(st *tdbv1alpha1.TdbRestoreStatus) {
+			st.Phase = tdbv1alpha1.PhaseReconcilePaused
+		})
+		return ctrl.Result{RequeueAfter: tdbops.RequeueAfter}, err
 	}
 
 	h.Ops.Restore = tdbops.RestoreSpecFromCR(&restoreCR)

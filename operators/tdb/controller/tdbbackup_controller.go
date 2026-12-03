@@ -13,6 +13,7 @@ import (
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	tdbops "tarantool-operator/operators/tdb/internal/ops"
 	"tarantool-operator/pkg/sdk/backup"
+	"tarantool-operator/pkg/sdk/platform"
 )
 
 // TdbBackupReconciler runs a one-shot box backup Job.
@@ -44,6 +45,14 @@ func (r *TdbBackupReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	if err != nil {
 		logger.Error(err, "load cluster handle")
 		return ctrl.Result{RequeueAfter: tdbops.RequeueAfter}, nil
+	}
+
+	if tdbops.Paused(h, &cr) {
+		logger.Info("backup paused by annotation", "annotation", platform.AnnReconciliationLoop)
+		err := tdbops.PatchBackupStatus(ctx, r.Client, req.NamespacedName, func(st *tdbv1alpha1.TdbBackupStatus) {
+			st.Phase = tdbv1alpha1.PhaseReconcilePaused
+		})
+		return ctrl.Result{RequeueAfter: tdbops.RequeueAfter}, err
 	}
 
 	h.Ops.Backup = tdbops.BackupSpecFromOneShot(&cr)

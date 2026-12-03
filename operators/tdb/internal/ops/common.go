@@ -17,6 +17,7 @@ import (
 	tdbv1alpha1 "tarantool-operator/operators/tdb/api/v1alpha1"
 	sdkadapt "tarantool-operator/pkg/sdk/adapt"
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
+	"tarantool-operator/pkg/sdk/platform"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
 )
@@ -52,6 +53,14 @@ func (r *Reconciler) LoadHandle(ctx context.Context, clusterName, ns string) (*s
 		return nil, fmt.Errorf("cluster graph incomplete")
 	}
 	return h, nil
+}
+
+// Paused reports whether the cluster or the ops CR itself carries the
+// reconciliation pause annotation. A pause must also stop backups and restores:
+// a restore deletes pods and rewrites data, so it must not run against a
+// cluster that an operator has frozen by hand.
+func Paused(h *sdkcluster.Handle, cr client.Object) bool {
+	return platform.ReconciliationPaused(h.Object.GetAnnotations()) || platform.ReconciliationPaused(cr.GetAnnotations())
 }
 
 func (r *Reconciler) JobsImage(h *sdkcluster.Handle) string {
