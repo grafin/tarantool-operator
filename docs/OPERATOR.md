@@ -128,6 +128,18 @@ Lifecycle manager exposes operator metrics on HTTPS `:8443` with authn/authz
 (controller-runtime `FilterProvider`: TokenReview + SubjectAccessReview).
 Scrapers need a token and `*-metrics-reader` ClusterRole binding. See [COOKBOOK.md](COOKBOOK.md#metrics-tdb-operator).
 
+The operator registers these series. The `mode` label is the owning product (`tt` when none) for cluster series and `replicaset` for the replicaset controller.
+
+| Series | Type | Labels | Meaning |
+|---|---|---|---|
+| `tarantool_operator_reconcile_total` | counter | `mode`, `result` | Reconcile calls. `result` is `ok`, `requeue` or `error`. |
+| `tarantool_operator_reconcile_duration_seconds` | histogram | `mode`, `result` | Wall time of one Reconcile call. |
+| `tarantool_operator_cluster_phase` | gauge | `phase`, `mode` | Number of clusters in each phase. Deleted clusters leave the count. |
+| `tarantool_operator_operation_total` | counter | `step`, `result` | Status reports from the pipeline. `step` is the reason, `result` is `progressing` or `failed`. A ready cluster reports `Ready` with `ok`. |
+| `tarantool_operator_pod_recreate_total` | counter | `reason` | Pods deleted so the operator can recreate them. |
+
+The operation counter increments on every pass that reports a status, so a long wait raises it on each requeue. Alert on `result="failed"` and on the rate of `reconcile_total{result="error"}`.
+
 ## Related
 
 - [COOKBOOK.md](COOKBOOK.md) — helm/kubectl recipes

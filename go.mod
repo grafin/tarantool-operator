@@ -4,7 +4,6 @@ go 1.26.6
 
 require (
 	github.com/prometheus/client_golang v1.20.5
-	github.com/stretchr/testify v1.11.1
 	github.com/tarantool/go-config/v2 v2.0.1
 	github.com/tarantool/go-tarantool/v3 v3.0.0
 	github.com/tarantool/go-tlsdialer/v2 v2.0.1
@@ -15,6 +14,8 @@ require (
 	k8s.io/client-go v0.31.2
 	sigs.k8s.io/controller-runtime v0.19.3
 )
+
+require github.com/kylelemons/godebug v1.1.0 // indirect
 
 require (
 	filippo.io/bigmod v0.1.0 // indirect
@@ -62,7 +63,6 @@ require (
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
-	github.com/pmezard/go-difflib v1.0.1-0.20181226105442-5d4384ee4fb2 // indirect
 	github.com/prometheus/client_model v0.6.1 // indirect
 	github.com/prometheus/common v0.62.0 // indirect
 	github.com/prometheus/procfs v0.15.1 // indirect

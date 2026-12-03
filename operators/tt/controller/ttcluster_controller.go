@@ -19,6 +19,7 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	commonv1 "tarantool-operator/pkg/sdk/api/common/v1alpha1"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
+	"tarantool-operator/pkg/sdk/metrics"
 	"tarantool-operator/pkg/sdk/platform"
 )
 
@@ -49,17 +50,19 @@ type TtClusterReconciler struct {
 // +kubebuilder:rbac:groups=tarantool.example.org,resources=ttreplicasets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors;prometheusrules,verbs=get;list;watch;create;update;patch;delete
 
-func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (res ctrl.Result, err error) {
 	var cluster ttv2alpha1.TtCluster
-	if err := r.Get(ctx, req.NamespacedName, &cluster); err != nil {
-		if apierrors.IsNotFound(err) {
+	if gerr := r.Get(ctx, req.NamespacedName, &cluster); gerr != nil {
+		if apierrors.IsNotFound(gerr) {
+			metrics.SetClusterPhase(req.Namespace, req.Name, "", "")
 			return ctrl.Result{}, nil
 		}
-		return ctrl.Result{}, err
+		return ctrl.Result{}, gerr
 	}
 	if !clusterManagedBy(&cluster, r.ManagedProduct) {
 		return ctrl.Result{}, nil
 	}
+	defer metrics.TrackReconcile(metricsMode(&cluster), &res, &err)()
 	if platform.ReconciliationPaused(cluster.Annotations) {
 		return ctrl.Result{}, r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
 			st.Phase = ttPhasePaused
@@ -77,14 +80,7 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 			DefaultInstanceManagerImage: r.DefaultInstanceManagerImage,
 		}
 	}
-	res, err := pipe.Reconcile(ctx, req, &cluster)
-	if err != nil {
-		return res, err
-	}
-	if !res.IsZero() {
-		return res, nil
-	}
-	return ctrl.Result{}, nil
+	return pipe.Reconcile(ctx, req, &cluster)
 }
 
 func (r *TtClusterReconciler) aggregateReplicasetStatus(ctx context.Context, req ctrl.Request, cluster *ttv2alpha1.TtCluster) error {
@@ -156,8 +152,20 @@ func (r *TtClusterReconciler) patchTtClusterStatus(ctx context.Context, req ctrl
 		}
 		base := cur.DeepCopy()
 		mutate(&cur.Status)
-		return r.Status().Patch(ctx, &cur, client.MergeFrom(base))
+		if err := r.Status().Patch(ctx, &cur, client.MergeFrom(base)); err != nil {
+			return err
+		}
+		metrics.SetClusterPhase(cur.Namespace, cur.Name, cur.Status.Phase, metricsMode(&cur))
+		return nil
 	})
+}
+
+// metricsMode labels cluster metrics with the owning product, "tt" when none.
+func metricsMode(cluster *ttv2alpha1.TtCluster) string {
+	if id := productID(cluster); id != "" {
+		return id
+	}
+	return "tt"
 }
 
 func (r *TtClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {

@@ -25,6 +25,7 @@ import (
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	"tarantool-operator/operators/tt/multicr"
 	"tarantool-operator/pkg/sdk/cluster"
+	"tarantool-operator/pkg/sdk/metrics"
 	"tarantool-operator/pkg/sdk/platform"
 	"tarantool-operator/pkg/sdk/workload"
 	"tarantool-operator/pkg/sdk/workload/meta"
@@ -48,16 +49,17 @@ type TtReplicasetReconciler struct {
 
 // +kubebuilder:rbac:groups=tarantool.example.org,resources=ttreplicasets/finalizers,verbs=update
 
-func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (res ctrl.Result, err error) {
 	logger := log.FromContext(ctx).WithValues("ttreplicaset", req.NamespacedName)
 
 	var rs ttv2alpha1.TtReplicaset
-	if err := r.Get(ctx, req.NamespacedName, &rs); err != nil {
-		if apierrors.IsNotFound(err) {
+	if gerr := r.Get(ctx, req.NamespacedName, &rs); gerr != nil {
+		if apierrors.IsNotFound(gerr) {
 			return ctrl.Result{}, nil
 		}
-		return ctrl.Result{}, err
+		return ctrl.Result{}, gerr
 	}
+	defer metrics.TrackReconcile("replicaset", &res, &err)()
 
 	if !rs.DeletionTimestamp.IsZero() {
 		return r.reconcileDelete(ctx, &rs)

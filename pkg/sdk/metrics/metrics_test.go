@@ -16,7 +16,6 @@ func TestSetClusterPhase(t *testing.T) {
 
 func TestObserveHelpers(t *testing.T) {
 	t.Parallel()
-	metrics.ObservePrimaryFlip()
 	metrics.ObserveReconcile("cntdb", "ready", time.Millisecond)
 	metrics.ObserveOperation("", "")
 	metrics.ObserveOperation("Bootstrap", "Succeeded")

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
 
@@ -21,51 +22,33 @@ var (
 	// ClusterPhase is an aggregate gauge: count of clusters in (phase, mode).
 	// Per-cluster ns+name labels are intentionally avoided (cardinality).
 	ClusterPhase = prometheus.NewGaugeVec(prometheus.GaugeOpts{
-		Name: "tarantooldb_cluster_phase",
-		Help: "Count of TarantoolDB clusters in each phase/mode",
+		Name: "tarantool_operator_cluster_phase",
+		Help: "Count of Tarantool clusters in each phase/mode",
 	}, []string{labelPhase, labelMode})
 
 	// ReconcileTotal counts reconcile outcomes.
 	ReconcileTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "tarantooldb_reconcile_total",
-		Help: "TarantoolDB reconciles by result",
+		Name: "tarantool_operator_reconcile_total",
+		Help: "Tarantool reconciles by result",
 	}, []string{labelMode, labelResult})
 
 	// ReconcileDuration seconds per Reconcile call.
 	ReconcileDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{
-		Name:    "tarantooldb_reconcile_duration_seconds",
-		Help:    "TarantoolDB reconcile wall time",
+		Name:    "tarantool_operator_reconcile_duration_seconds",
+		Help:    "Tarantool reconcile wall time",
 		Buckets: []float64{0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60},
 	}, []string{labelMode, labelResult})
 
 	// OperationTotal counts pipeline step transitions (status.lastOperation).
 	OperationTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "tarantooldb_operation_total",
-		Help: "TarantoolDB pipeline operations by step and result",
+		Name: "tarantool_operator_operation_total",
+		Help: "Tarantool pipeline operations by step and result",
 	}, []string{"step", "result"})
 
 	// PodRecreateTotal counts intentional pod deletes for recreate.
 	PodRecreateTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "tarantooldb_pod_recreate_total",
+		Name: "tarantool_operator_pod_recreate_total",
 		Help: "App pods deleted so the operator can recreate them",
-	}, []string{labelReason})
-
-	// RebalanceTotal counts rebalance FSM transitions observed at status patch time.
-	RebalanceTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "tarantooldb_rebalance_total",
-		Help: "TarantoolDB rebalance events by phase",
-	}, []string{labelPhase})
-
-	// PrimaryFlips counts designated primary membership changes (status.primaries).
-	PrimaryFlips = prometheus.NewCounter(prometheus.CounterOpts{
-		Name: "tarantooldb_primary_flips_total",
-		Help: "Designated primary membership changes",
-	})
-
-	// ReconcileSkipTotal counts reconcile paths that skipped full workload ensure.
-	ReconcileSkipTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
-		Name: "tarantooldb_reconcile_skip_total",
-		Help: "TarantoolDB reconciles that skipped expensive work",
 	}, []string{labelReason})
 )
 
@@ -77,7 +60,6 @@ var (
 func init() {
 	metrics.Registry.MustRegister(
 		ClusterPhase, ReconcileTotal, ReconcileDuration, OperationTotal, PodRecreateTotal,
-		RebalanceTotal, PrimaryFlips, ReconcileSkipTotal,
 	)
 }
 
@@ -122,7 +104,28 @@ func ObservePodRecreate(reason string) {
 	PodRecreateTotal.WithLabelValues(reason).Inc()
 }
 
-// ObservePrimaryFlip increments primary membership change counter.
-func ObservePrimaryFlip() {
-	PrimaryFlips.Inc()
+// Reconcile result labels.
+const (
+	ResultOK      = "ok"
+	ResultRequeue = "requeue"
+	ResultError   = "error"
+)
+
+// ResultOf maps a Reconcile return value to a result label.
+func ResultOf(res ctrl.Result, err error) string {
+	switch {
+	case err != nil:
+		return ResultError
+	case !res.IsZero():
+		return ResultRequeue
+	default:
+		return ResultOK
+	}
+}
+
+// TrackReconcile times one Reconcile call. Use it as
+// defer metrics.TrackReconcile(mode, &res, &err)(), with named results.
+func TrackReconcile(mode string, res *ctrl.Result, err *error) func() {
+	start := time.Now()
+	return func() { ObserveReconcile(mode, ResultOf(*res, *err), time.Since(start)) }
 }

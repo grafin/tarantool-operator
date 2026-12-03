@@ -13,6 +13,7 @@ import (
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
 	sdkconfig "tarantool-operator/pkg/sdk/config"
 	"tarantool-operator/pkg/sdk/failure"
+	"tarantool-operator/pkg/sdk/metrics"
 	"tarantool-operator/pkg/sdk/pipeline"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload"
@@ -124,6 +125,7 @@ type pipelineStatusSink struct {
 var _ sdktypes.StatusSink = (*pipelineStatusSink)(nil)
 
 func (s *pipelineStatusSink) SetProgressing(reason, msg string, ready, desired int32) error {
+	metrics.ObserveOperation(reason, "progressing")
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseProgressing
 		st.Ready = false
@@ -134,6 +136,7 @@ func (s *pipelineStatusSink) SetProgressing(reason, msg string, ready, desired i
 }
 
 func (s *pipelineStatusSink) SetFailed(reason, msg string, refs ...sdktypes.ObjectRef) error {
+	metrics.ObserveOperation(reason, "failed")
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseFailed
 		st.Ready = false
@@ -143,6 +146,7 @@ func (s *pipelineStatusSink) SetFailed(reason, msg string, refs ...sdktypes.Obje
 }
 
 func (s *pipelineStatusSink) SetReady(msg string, ready, desired int32) error {
+	metrics.ObserveOperation("Ready", "ok")
 	return s.runner.patchTtClusterStatus(s.ctx, s.req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Phase = ttPhaseRunning
 		st.Ready = true
