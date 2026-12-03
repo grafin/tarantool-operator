@@ -3,7 +3,7 @@
 #   https://infra.pages.gitlab.corp.mail.ru/common/ci-images/
 #
 # Build targets:
-#   docker build -t tdb-operator:dev .
+#   docker build -t tarantool-operator:dev .
 ARG DOCKER_REGISTRY_EXTERNAL=stage-registry.infra.devmail.ru/external
 ARG GO_VERSION=1.26-redos8
 

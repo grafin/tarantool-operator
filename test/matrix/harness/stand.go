@@ -81,7 +81,7 @@ func LoadOperatorImageToNodes(imageRef string) error {
 	if !strings.Contains(ref, "/") {
 		ref = "docker.io/local/" + ref
 	}
-	// docker.io/local/tdb-operator:tag → tdb-operator for save
+	// docker.io/local/tarantool-operator:tag → tarantool-operator for save
 	short := ref
 	if i := strings.LastIndex(ref, "/"); i >= 0 {
 		short = ref[i+1:]
@@ -134,7 +134,7 @@ func LoadOperatorImageToNodes(imageRef string) error {
 func operatorSAName(p Product) string {
 	switch p.Name {
 	case "tdb", "tnt":
-		return "tdb-operator-controller-manager"
+		return "tarantool-operator-controller-manager"
 	default:
 		return p.Name + "-operator-controller-manager"
 	}
@@ -143,7 +143,7 @@ func operatorSAName(p Product) string {
 func operatorDeployName(p Product) string {
 	switch p.Name {
 	case "tdb", "tnt":
-		return "tdb-operator-lifecycle"
+		return "tarantool-operator-lifecycle"
 	default:
 		return p.Name + "-operator"
 	}

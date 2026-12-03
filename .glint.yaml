@@ -16,14 +16,14 @@ categories:
         exceptions:
           - files: "**/tt/scripts.go"
             reason: go:embed loaders for shell ops scripts
-          - files: "**/tarantooldb_controller.go"
+          - files: "**/tarantoolcluster_controller.go"
             function: Reconcile
             reason: entrypoint already split into helpers
       cyclomatic-complexity:
         settings:
           max_complexity: 23
         exceptions:
-          - files: "**/tarantooldb_controller.go"
+          - files: "**/tarantoolcluster_controller.go"
             function: Reconcile
             reason: mode/observe branching in entrypoint
           - files: "**/pipeline/pipeline.go"
@@ -63,7 +63,7 @@ categories:
             reason: adapt layer projects CR graphs into Handle; scattered sites are product-specific
       log-and-return-zero:
         exceptions:
-          - files: "**/tarantooldb_controller.go"
+          - files: "**/tarantoolcluster_controller.go"
             reason: mapPod implements MapFunc ([]Request only); log is the visible signal
       empty-struct-return:
         exceptions:

@@ -16,14 +16,14 @@ fail() {
 }
 
 echo "==> CE smoke (ce helm template)"
-helm template smoke ./charts/tarantooldb -n tdb-demo \
-  -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
-if ! helm template smoke ./charts/tarantooldb -n tdb-demo \
-  -f ./charts/tarantooldb/examples/ce.yaml | grep -q 'kind: TarantoolCluster'; then
+helm template smoke ./charts/tarantool-cluster -n tarantool-demo \
+  -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
+if ! helm template smoke ./charts/tarantool-cluster -n tarantool-demo \
+  -f ./charts/tarantool-cluster/examples/ce.yaml | grep -q 'kind: TarantoolCluster'; then
   fail "ce example must render TarantoolCluster"
 fi
-if ! helm template smoke ./charts/tarantooldb -n tdb-demo \
-  -f ./charts/tarantooldb/examples/ce.yaml | grep -q 'file: {}'; then
+if ! helm template smoke ./charts/tarantool-cluster -n tarantool-demo \
+  -f ./charts/tarantool-cluster/examples/ce.yaml | grep -q 'file: {}'; then
   fail "ce example must render configStorage.file"
 fi
 

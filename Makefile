@@ -15,7 +15,7 @@ FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2
 
-.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind e2e-matrix e2e-matrix-one verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-pack-base-operator charts-deps charts-lint charts-lint-ci cookbook-verify stand-test release-gate release-gate-ce-smoke
+.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind e2e-matrix e2e-matrix-one verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci cookbook-verify stand-test release-gate release-gate-ce-smoke
 
 tidy:
 	go mod tidy
@@ -30,58 +30,46 @@ generate:
 	@echo "NOTE: run make verify-crd after API changes (optional EXTERNAL_CRD=…)."
 
 charts-sync-crd:
-	mkdir -p charts/tdb-operator/files/crds
+	mkdir -p charts/tarantool-operator/files/crds
 	cp config/crd/bases/tarantool.example.org_tarantoolclusters.yaml \
-		charts/tdb-operator/files/crds/tarantoolcluster.yaml
+		charts/tarantool-operator/files/crds/tarantoolcluster.yaml
 	cp config/crd/bases/tarantool.example.org_tarantoolstorages.yaml \
-		charts/tdb-operator/files/crds/tarantoolstorage.yaml
+		charts/tarantool-operator/files/crds/tarantoolstorage.yaml
 	cp config/crd/bases/tarantool.example.org_tarantoolrouters.yaml \
-		charts/tdb-operator/files/crds/tarantoolrouters.yaml
+		charts/tarantool-operator/files/crds/tarantoolrouters.yaml
 	cp config/crd/bases/tarantool.example.org_tarantoolbackups.yaml \
-		charts/tdb-operator/files/crds/tarantoolbackup.yaml
+		charts/tarantool-operator/files/crds/tarantoolbackup.yaml
 	cp config/crd/bases/tarantool.example.org_tarantoolrestores.yaml \
-		charts/tdb-operator/files/crds/tarantoolrestore.yaml
+		charts/tarantool-operator/files/crds/tarantoolrestore.yaml
 	cp config/crd/bases/tarantool.example.org_ttclusters.yaml \
-		charts/tdb-operator/files/crds/ttcluster.yaml
+		charts/tarantool-operator/files/crds/ttcluster.yaml
 	cp config/crd/bases/tarantool.example.org_ttreplicasets.yaml \
-		charts/tdb-operator/files/crds/ttreplicaset.yaml
+		charts/tarantool-operator/files/crds/ttreplicaset.yaml
 
 # Out-of-band CRD apply (when crds.install=false). Safe on upgrade; uses SSA.
 charts-apply-crd:
 	kubectl apply --server-side --force-conflicts \
-		-f charts/tdb-operator/files/crds/
+		-f charts/tarantool-operator/files/crds/
 
 # charts-sync-tdb-cr removed: multi-CR only (no legacy TarantoolDB template).
 
-charts-deps: charts-pack-base-operator charts-pack-base-app
-	helm dependency update ./charts/tdb-operator
-	helm dependency update ./charts/tarantooldb
-	helm dependency update ./charts/tarantool-sample
+charts-lint: charts-lint-ci
 
-charts-pack-base-app:
-	helm package ./charts/tarantool-base-app -d /tmp
-	cp /tmp/tarantool-base-app-0.1.0.tgz ./charts/tarantooldb/charts/
-	cp /tmp/tarantool-base-app-0.1.0.tgz ./charts/tarantool-sample/charts/
-
-charts-pack-base-operator:
-	helm package ./charts/tarantool-base-operator -d /tmp
-
-charts-lint: charts-deps
-	$(MAKE) charts-lint-ci
-
-# CI: vendored Chart.lock + subcharts in git; skip helm package/dependency update.
+# CI: charts are self-contained, no helm dependency step.
 charts-lint-ci:
-	helm lint ./charts/tdb-operator ./charts/tarantooldb ./charts/tarantool-sample
-	helm template smoke ./charts/tarantooldb -n tdb-demo >/dev/null
-	helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
-	@if ! helm template smoke ./charts/tarantooldb -n tdb-demo | grep -q 'kind: TarantoolCluster'; then \
+	helm lint ./charts/tarantool-operator ./charts/tarantool-cluster
+	helm template smoke ./charts/tarantool-cluster -n tarantool-demo >/dev/null
+	helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
+	@for f in ./charts/tarantool-cluster/examples/*.yaml; do \
+		helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f $$f >/dev/null || { echo "ERROR: example $$f does not render" >&2; exit 1; }; done
+	@if ! helm template smoke ./charts/tarantool-cluster -n tarantool-demo | grep -q 'kind: TarantoolCluster'; then \
 		echo "ERROR: chart must render TarantoolCluster" >&2; exit 1; fi
-	@out=$$(helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/ci/pod-extras-values.yaml); \
+	@out=$$(helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/ci/pod-extras-values.yaml); \
 	for want in 'name: init-perm' 'mountPath: /extra' 'name: FOO' 'name: sidecar' 'disk: ssd'; do \
 		echo "$$out" | grep -q "$$want" || { echo "ERROR: pod extras not rendered: $$want" >&2; exit 1; }; done
-	helm template smoke ./charts/tdb-operator -n tdb-system >/dev/null
-	@helm template smoke ./charts/tdb-operator -n tdb-system | grep -q 'kind: CustomResourceDefinition'
-	@if helm template smoke ./charts/tdb-operator -n tdb-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \
+	helm template smoke ./charts/tarantool-operator -n tarantool-system >/dev/null
+	@helm template smoke ./charts/tarantool-operator -n tarantool-system | grep -q 'kind: CustomResourceDefinition'
+	@if helm template smoke ./charts/tarantool-operator -n tarantool-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \
 		echo "ERROR: CRD rendered when crds.install=false" >&2; exit 1; fi
 
 cookbook-verify:
@@ -102,7 +90,7 @@ release-gate:
 	bash ./scripts/verify-release-gate.sh
 
 release-gate-ce-smoke:
-	helm template smoke ./charts/tarantooldb -n tdb-demo -f ./charts/tarantooldb/examples/ce.yaml >/dev/null
+	helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
 
 test:
 	go test ./... -count=1
@@ -149,7 +137,7 @@ build-strict: vet
 	CGO_ENABLED=0 go build -trimpath -a -o bin/tdb-im ./cmd/instance-manager
 
 # Domain coverage bar: ./operators/tarantool/... ./pkg/sdk/... ≥95% (see QUALITY.md).
-# Soft-excludes: zz_generated*.go, SetupWithManager / watch wiring (tarantooldb_controller.go lines ≥600).
+# Soft-excludes: zz_generated*.go, SetupWithManager / watch wiring (tarantoolcluster_controller.go lines ≥600).
 cover:
 	@# -coverpkg so leaf packages (network/recovery/meta) exercised via facades count.
 	go test ./operators/tarantool/... ./pkg/sdk/... -coverpkg=./operators/tarantool/...,./pkg/sdk/... -coverprofile=coverage.raw -covermode=atomic

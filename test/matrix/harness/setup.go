@@ -326,8 +326,8 @@ func rebuildAndInstallOperator(p Product) error {
 	}
 	// Legacy tdb webhook names.
 	for _, args := range [][]string{
-		{"delete", "validatingwebhookconfiguration", "tdb-operator-validating", "--ignore-not-found"},
-		{"delete", "mutatingwebhookconfiguration", "tdb-operator-mutating", "--ignore-not-found"},
+		{"delete", "validatingwebhookconfiguration", "tarantool-operator-validating", "--ignore-not-found"},
+		{"delete", "mutatingwebhookconfiguration", "tarantool-operator-mutating", "--ignore-not-found"},
 	} {
 		_, _ = cmdOut(kitRoot(), "kubectl", args...)
 	}
@@ -339,7 +339,7 @@ func rebuildAndInstallOperator(p Product) error {
 
 	whPort := envOr("WEBHOOK_PORT", "9443")
 	// In stand runs CRDs are pre-applied once for all products; chart CRD install
-	// then races on ownership metadata (especially for tdb-op on repeated runs).
+	// then races on ownership metadata (especially for tarantool-op on repeated runs).
 	skipChartCRDs = platformCRDsInstalled()
 	if skipChartCRDs {
 		fmt.Printf("+ platform TT CRDs present — apply %s product CRDs only\n", p.Name)

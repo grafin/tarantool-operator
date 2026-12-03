@@ -1,4 +1,4 @@
-# Документация tdb-operator
+# Документация tarantool-operator
 
 Репозиторий — **multi-product SDK** + продуктовые линейки. Начните отсюда.
 
@@ -6,8 +6,8 @@
 
 | Продукт | CR Kind | Установка (charts) | Код |
 |---------|---------|-------------------|-----|
-| **TarantoolDB** | `TarantoolCluster` + group CRs | `tdb-operator` + `tarantooldb` | `operators/tarantool` |
-| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tdb-operator` + `tarantool-sample` | тот же manager, другой chart |
+| **TarantoolDB** | `TarantoolCluster` + group CRs | `tarantool-operator` + `tarantooldb` | `operators/tarantool` |
+| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tarantool-operator` + `tarantool-sample` | тот же manager, другой chart |
 
 Общая платформа (workloads, publish, backup) — `pkg/sdk`. Порядок pipeline — [SDK_SPEC.md](SDK_SPEC.md).
 

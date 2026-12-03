@@ -20,8 +20,8 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 | Продукт | Cluster chart | Operator chart |
 |---------|---------------|----------------|
-| TarantoolDB | `tarantooldb` | `tdb-operator` |
-| Plain Tarantool | `tarantool-sample` | `tdb-operator` |
+| TarantoolDB | `tarantooldb` | `tarantool-operator` |
+| Plain Tarantool | `tarantool-sample` | `tarantool-operator` |
 
 ---
 
@@ -59,7 +59,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 **Values**
 
-`charts/tarantooldb`:
+`charts/tarantool-cluster`:
 
 ```yaml
 name: demo
@@ -97,7 +97,7 @@ storage:
     dataSize: 10Gi
 ```
 
-`charts/tarantool-sample` — то же + plain roles в `config.groups`:
+`charts/tarantool-cluster` — то же + plain roles в `config.groups`:
 
 ```yaml
 config:
@@ -139,7 +139,7 @@ config:
 
 **Values**
 
-`charts/tarantooldb` / `tarantool-sample`:
+`charts/tarantool-cluster` / `tarantool-sample`:
 
 ```yaml
 config:
@@ -281,12 +281,12 @@ Ops Jobs наследуют **storage** placement. Рецепты helm: [COOKBOO
 
 **Values**
 
-`charts/tarantooldb` (full-only `boxBackup`):
+`charts/tarantool-cluster` (full-only `boxBackup`):
 
 ```yaml
 backup:
   destination: s3://my-bucket/demo
-  s3SecretName: demo-tdb-s3        # Secret вне Helm
+  s3SecretName: demo-s3        # Secret вне Helm
   boxBackup:
     enabled: true
     schedule: "0 22 * * *"
@@ -297,7 +297,7 @@ restore:
   includeWal: true
 ```
 
-Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
+Overlay: `charts/tarantool-cluster/examples/backup-box-only.yaml`.
 
 ---
 
@@ -312,7 +312,7 @@ Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 **Values** — operator chart (не cluster):
 
 ```yaml
-# charts/tdb-operator
+# charts/tarantool-operator
 webhook:
   enabled: true
   certManager: false          # true + Issuer в кластере
@@ -479,7 +479,7 @@ router:
 **Values** — operator charts:
 
 ```yaml
-# charts/tdb-operator
+# charts/tarantool-operator
 metrics:
   secure: true
   bindAddress: ":8443"
@@ -503,7 +503,7 @@ managedServices:
 
 **Проблема:** нужен cntdb-платформенный кластер без ролей TarantoolDB (CRUD/dictionary/vshard bootstrapper).
 
-**Use case:** тот же `TarantoolCluster` Kind и `tdb-operator`, chart с пустыми application roles.
+**Use case:** тот же `TarantoolCluster` Kind и `tarantool-operator`, chart с пустыми application roles.
 
 | | TDB | Plain Tarantool |
 |--|-----|-----------------|
@@ -518,7 +518,7 @@ managedServices:
 **Values** (минимальный plain-кластер):
 
 ```yaml
-# charts/tarantool-sample — полный пример для §1–6, 8, 13–16
+# charts/tarantool-cluster — полный пример для §1–6, 8, 13–16
 name: demo
 config:
   groups:
@@ -539,7 +539,7 @@ primaryUpdateMethod: restart
 pvcRetention: retain
 ```
 
-Operator: тот же `tdb-operator` + `rbac.secretNamespaces[0]=tnt-demo`.
+Operator: тот же `tarantool-operator` + `rbac.secretNamespaces[0]=tnt-demo`.
 
 ---
 

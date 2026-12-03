@@ -30,7 +30,7 @@ func testHandle(name string) *cluster.Handle {
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
 			AppNameKey:  "app.kubernetes.io/name",
-			AppNameVal:  "tarantooldb",
+			AppNameVal:  "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 	}
@@ -40,7 +40,7 @@ func TestLabels(t *testing.T) {
 	t.Parallel()
 	h := testHandle("demo")
 	got := jobs.Labels(h, "backup")
-	if got["app.kubernetes.io/name"] != "tarantooldb" {
+	if got["app.kubernetes.io/name"] != "tarantool" {
 		t.Fatalf("app name=%q", got["app.kubernetes.io/name"])
 	}
 	if got["app.kubernetes.io/instance"] != "demo" {

@@ -1,33 +1,13 @@
 # Standalone Helm charts
 
-Charts for smoke-testing operator capabilities on kind or any kube:
+Two charts. Both are self-contained: the shared templates live inside each chart, so a clean clone needs no `helm dependency` step.
 
 | Chart | Installs |
 |-------|----------|
-| [`tdb-operator`](tdb-operator/) | CRD + lifecycle Deployment + RBAC (TDB / plain Tarantool) |
-| [`tarantooldb`](tarantooldb/) | TDB multi-CR chart (`TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters`) |
-| [`tarantool-sample`](tarantool-sample/) | Same CR Kind with **plain Tarantool** sample defaults (empty roles in `config.groups`) |
+| [`tarantool-operator`](tarantool-operator/) | CRDs, the operator Deployment, RBAC, optional webhook, metrics Service and PDB |
+| [`tarantool-cluster`](tarantool-cluster/) | A `TarantoolCluster` with its `TarantoolStorage` and `TarantoolRouters`, plus the client password Secret and jobs RBAC |
 
-## Library charts (shared templates)
-
-Not installable alone — pulled in as Helm dependencies:
-
-| Library | Used by | Provides |
-|---------|---------|----------|
-| [`tarantool-base-operator`](tarantool-base-operator/) | `tdb-operator` | SA, ClusterRole, CRD install, manager Deployment, webhook stack (`tarantool-base-operator.*`) |
-| [`tarantool-base-app`](tarantool-base-app/) | `tarantooldb`, `tarantool-sample` | Labels/naming, client password Secret, jobs RBAC |
-
-After editing a library chart or `Chart.yaml` dependencies, refresh vendored tgz + lock files:
-
-```bash
-make charts-deps
-```
-
-`make charts-lint` runs `charts-deps` first so CI works offline with committed `charts/*/charts/*.tgz`.
-
-`tarantooldb` / `tarantool-sample` render multi-CR manifests via `templates/multicr.yaml`.
-
-`tarantooldb` / `tarantool-sample` pair with `tdb-operator` (one manager, two Spec products).
+The cluster chart renders its manifests through `templates/multicr.yaml`. Helper templates are in the `_*.tpl` files next to it, under the `tarantool-cluster.` prefix. The operator chart keeps the generic manager templates under `tarantool-operator.base.*` and its own helpers under `tarantool-operator.*`.
 
 ## Quick start
 
@@ -43,14 +23,14 @@ kubectl config use-context "$KUBE_CONTEXT"
 Или вручную:
 
 ```bash
-helm upgrade --install tdb-op ./charts/tdb-operator -n tdb-system --create-namespace \
-  --set rbac.secretNamespaces[0]=tdb-demo
-helm upgrade --install demo ./charts/tarantooldb -n tdb-demo --create-namespace
+helm upgrade --install tarantool-op ./charts/tarantool-operator -n tarantool-system --create-namespace \
+  --set rbac.secretNamespaces[0]=tarantool-demo
+helm upgrade --install demo ./charts/tarantool-cluster -n tarantool-demo --create-namespace
 ```
 
-## Feature matrix (`charts/tarantooldb/values.yaml`)
+## Feature matrix (`charts/tarantool-cluster/values.yaml`)
 
-`values.yaml` is a **full reference** with the same section layout on every product chart (`tarantooldb`, `tarantool-sample`):
+`values.yaml` is a **full reference** with the same section layout on every product chart (`tarantool-cluster`):
 
 | Area | Examples |
 |------|----------|
@@ -103,23 +83,23 @@ make charts-apply-crd
 If the CRD was installed by Helm’s install-only `crds/` path, the first upgrade that manages it via templates may fail with ownership errors. Annotate once, then upgrade:
 
 ```bash
-RELEASE=tdb-op
-NS=tdb-system
+RELEASE=tarantool-op
+NS=tarantool-system
 kubectl annotate crd tarantoolclusters.tarantool.example.org \
   meta.helm.sh/release-name="$RELEASE" \
   meta.helm.sh/release-namespace="$NS" --overwrite
 kubectl label crd tarantoolclusters.tarantool.example.org \
   app.kubernetes.io/managed-by=Helm --overwrite
-helm upgrade "$RELEASE" ./charts/tdb-operator -n "$NS"
+helm upgrade "$RELEASE" ./charts/tarantool-operator -n "$NS"
 ```
 
 ## Registry defaults
 
-Chart defaults use short names (`tdb-operator:dev`, `tarantooldb:dev`, `tarantool-tt:dev`) for kind. For stage registry:
+Chart defaults use short names (`tarantool-operator:dev`, `tarantool-app:dev`, `tarantool-tt:dev`) for kind. For stage registry:
 
 ```bash
-helm upgrade --install tdb-op ./charts/tdb-operator -n tdb-system --create-namespace \
-  --set image.repository=registry.example/…/tarantooldb-operator-0.1.0-redos8 \
+helm upgrade --install tarantool-op ./charts/tarantool-operator -n tarantool-system --create-namespace \
+  --set image.repository=registry.example/…/tarantool-operator-0.1.0-redos8 \
   --set image.tag=v0.1.0 \
   --set jobsImage.repository=registry.example/…/tarantool-tt-2.14.0-redos8 \
   --set jobsImage.tag=v0.1.0

@@ -61,7 +61,7 @@ const (
 	Version = "v1alpha1"
 
 	LabelAppName    = "app.kubernetes.io/name"
-	LabelAppNameVal = "tarantooldb"
+	LabelAppNameVal = "tarantool"
 	LabelInstance   = "app.kubernetes.io/instance"
 	LabelPartOf     = "data.vkcs.cloud/part-of"
 

@@ -1,4 +1,4 @@
-# Architecture (tdb-operator)
+# Architecture (tarantool-operator)
 
 This is the **architectural contract** for the Go lifecycle operator.  
 Operational how-to lives in [OPERATOR.md](OPERATOR.md). Product scenarios live in [USE_CASES.md](USE_CASES.md).
@@ -84,7 +84,7 @@ Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → st
 
 | Artifact | Role |
 |----------|------|
-| `charts/tdb-operator` + `charts/tarantooldb` | Install for demos / any-kube / matrix |
+| `charts/tarantool-operator` + `charts/tarantool-cluster` | Install for demos / any-kube / matrix |
 | CRD | Shipped in operator chart templates (upgradeable); keep schemas in sync (`make verify-crd`) |
 
 ## 6. Security & access (product scope)

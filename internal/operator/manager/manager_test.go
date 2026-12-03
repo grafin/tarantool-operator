@@ -39,7 +39,7 @@ func TestSecretNamespaceCache(t *testing.T) {
 	if manager.SecretNamespaceCache("") != nil || manager.SecretNamespaceCache("  , , ") != nil {
 		t.Fatal("empty should be nil")
 	}
-	got := manager.SecretNamespaceCache("tdb-demo, tdb-peer")
+	got := manager.SecretNamespaceCache("tarantool-demo, tdb-peer")
 	if len(got) != 2 {
 		t.Fatalf("len=%d %#v", len(got), got)
 	}

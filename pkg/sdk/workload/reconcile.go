@@ -15,7 +15,7 @@ import (
 
 const (
 	DefaultDataSize = "8Gi"
-	DefaultImage    = "tarantooldb:latest"
+	DefaultImage    = "tarantool-app:latest"
 	// DefaultAppFSGroup matches non-root app images (uid 1000) on local PVC.
 	DefaultAppFSGroup int64 = 1000
 	// DefaultShardParallelism is how many storage shards may ensure concurrently.

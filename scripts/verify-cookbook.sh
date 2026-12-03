@@ -19,16 +19,16 @@ make charts-lint >/dev/null
 
 printf '==> example overlays referenced in COOKBOOK\n'
 for f in \
-  charts/tarantooldb/examples/ce.yaml \
-  charts/tarantooldb/examples/backup-box-only.yaml \
-  charts/tarantooldb/examples/full-features.yaml \
+  charts/tarantool-cluster/examples/ce.yaml \
+  charts/tarantool-cluster/examples/backup-box-only.yaml \
+  charts/tarantool-cluster/examples/full-features.yaml \
   scripts/charts-kind-install.sh; do
   if [[ -f "$f" ]]; then ok "$f"; else bad "missing $f"; fi
 done
 
 printf '==> operator Deployment names (must match COOKBOOK diagnostics)\n'
-tdb=$(deployment_name tdb-operator tdb-system)
-[[ "$tdb" == "tdb-operator-lifecycle" ]] && ok "tdb-operator → $tdb" || bad "tdb-operator: want tdb-operator-lifecycle, got ${tdb:-<none>}"
+tdb=$(deployment_name tarantool-operator tarantool-system)
+[[ "$tdb" == "tarantool-operator-lifecycle" ]] && ok "tarantool-operator → $tdb" || bad "tarantool-operator: want tarantool-operator-lifecycle, got ${tdb:-<none>}"
 
 printf '==> matrix image defaults (product.go)\n'
 rg -q 'tarantool/tdb/tarantooldb/tarantooldb' test/matrix/harness/product.go && ok 'TDB APP repo'

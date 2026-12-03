@@ -77,7 +77,7 @@ func platformProductFields() (domain, roleLabel, pvcReplace, restoreFP string) {
 }
 
 func ProductTarantool() Product {
-	operatorRepo := envOr("OPERATOR_REPO", prefix+"/tarantooldb-operator-0.1.0-redos8")
+	operatorRepo := envOr("OPERATOR_REPO", prefix+"/tarantool-operator-0.1.0-redos8")
 	operatorTag := envOr("OPERATOR_TAG", "v0.1.0")
 	operatorImage := envOr("OPERATOR_IMAGE", img(registry, operatorRepo, operatorTag))
 
@@ -89,10 +89,10 @@ func ProductTarantool() Product {
 	return Product{
 		Name:            "tdb",
 		NSPrefix:        "tdb-mx",
-		ClusterChart:    "charts/tarantooldb",
-		OperatorChart:   "charts/tdb-operator",
-		OperatorNS:      envOr("OP_NS", "tdb-system"),
-		OperatorRelease: envOr("OP_RELEASE", "tdb-op"),
+		ClusterChart:    "charts/tarantool-cluster",
+		OperatorChart:   "charts/tarantool-operator",
+		OperatorNS:      envOr("OP_NS", "tarantool-system"),
+		OperatorRelease: envOr("OP_RELEASE", "tarantool-op"),
 		ManagerBins: []ManagerBin{
 			{Out: "manager", Pkg: "./cmd/manager"},
 			{Out: "tdb-im", Pkg: "./cmd/instance-manager"},
@@ -111,23 +111,23 @@ func ProductTarantool() Product {
 		AppTag:                 appTag,
 		OperatorImage:          operatorImage,
 		WebhookEnabled:         true,
-		WebhookValidate:        "tdb-operator-validate",
-		WebhookMutate:          "tdb-operator-mutate",
+		WebhookValidate:        "tarantool-operator-validate",
+		WebhookMutate:          "tarantool-operator-mutate",
 		SecretNamespacesRBAC:   true,
 		TTPath:                 "/app/tarantooldb/tt",
 		TLSSpecJSONPath:        `{.spec.tls.enabled}`,
-		OperatorDeploySelector: "app.kubernetes.io/name=tdb-operator",
+		OperatorDeploySelector: "app.kubernetes.io/name=tarantool-operator",
 		JobsImage:              jobsImage,
 	}
 }
 
-// ProductTNT returns the plain Tarantool matrix product (charts/tarantool-sample).
-// Same Kind + tdb-operator as ProductTarantool; empty application roles.
+// ProductTNT returns the plain Tarantool matrix product (charts/tarantool-cluster).
+// Same Kind + tarantool-operator as ProductTarantool; empty application roles.
 func ProductTNT() Product {
 	p := ProductTarantool()
 	p.Name = "tnt"
 	p.NSPrefix = "tnt-mx"
-	p.ClusterChart = "charts/tarantool-sample"
+	p.ClusterChart = "charts/tarantool-cluster"
 	p.ValuesDir = "test/matrix/tnt/values"
 	// Same operator install as TDB (shared secretNamespaces via OperatorNS/Release).
 	p.OperatorNS = envOr("OP_NS", p.OperatorNS)

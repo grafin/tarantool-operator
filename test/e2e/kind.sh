@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CLUSTER="${CLUSTER:-tdb-e2e}"
 NS="${NS:-tdb-e2e}"
-CRD_DIR="${CRD_DIR:-$ROOT/charts/tdb-operator/files/crds}"
+CRD_DIR="${CRD_DIR:-$ROOT/charts/tarantool-operator/files/crds}"
 SAMPLE="${SAMPLE:-$ROOT/test/e2e/fixtures/cluster.yaml}"
 MANAGER="${MANAGER:-$ROOT/bin/manager}"
 JOBS_IMAGE="${JOBS_IMAGE:-example/tarantool-tt:e2e}"

@@ -4,7 +4,7 @@ Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only
 
 > **Охват:** этот runbook — **TarantoolDB** (`TarantoolCluster` + group CRs). Установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Product CR graph:** `TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters` (+ ops CRs `TarantoolBackup`, `TarantoolRestore`; full backup on `TarantoolCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantooldb/examples/ce.yaml) (`configDelivery.type: file`).
+**Product CR graph:** `TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters` (+ ops CRs `TarantoolBackup`, `TarantoolRestore`; full backup on `TarantoolCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantool-cluster/examples/ce.yaml) (`configDelivery.type: file`).
 
 **Architecture contract:** [ARCHITECTURE.md](ARCHITECTURE.md) (pipeline, package ownership, non-goals). This file is the ops runbook.
 
@@ -145,7 +145,7 @@ Every spec-driven pod replacement (overlay, placement, resources, Secret switche
 
 Lifecycle manager exposes operator metrics on HTTPS `:8443` with authn/authz
 (controller-runtime `FilterProvider`: TokenReview + SubjectAccessReview).
-Scrapers need a token and `*-metrics-reader` ClusterRole binding. See [COOKBOOK.md](COOKBOOK.md#metrics-tdb-operator).
+Scrapers need a token and `*-metrics-reader` ClusterRole binding. See [COOKBOOK.md](COOKBOOK.md#metrics-tarantool-operator).
 
 The operator registers these series. The `mode` label is the owning product (`tt` when none) for cluster series and `replicaset` for the replicaset controller.
 

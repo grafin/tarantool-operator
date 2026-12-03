@@ -26,7 +26,7 @@ make e2e-matrix-one PKG=tdb RUN=Test_TLS_3x1
 ```
 
 Shared once **per product** (`sync.Once` map): kube context → pull images → rebuild operator + webhook.  
-TDB/TNT share `tdb-operator`; `secretNamespaces` keyed by operator install and updated under a mutex as cases register NS.
+TDB/TNT share `tarantool-operator`; `secretNamespaces` keyed by operator install and updated under a mutex as cases register NS.
 
 ## TDB tests (`test/matrix/tdb`)
 
@@ -47,7 +47,7 @@ Config = Helm + `tdb/values/*`. Backup/restore values kept for `Test_Backup` / `
 
 ## TNT tests (`test/matrix/tnt`)
 
-Plain Tarantool via `charts/tarantool-sample` (same Kind + `tdb-operator` as TDB; empty roles in `config.groups`).
+Plain Tarantool via `charts/tarantool-cluster` (same Kind + `tarantool-operator` as TDB; empty roles in `config.groups`).
 
 | Test | Scope |
 |------|-------|

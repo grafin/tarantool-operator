@@ -1,10 +1,10 @@
 ---
 backup:
-  destination: s3://tarantooldb/demo-3x2
+  destination: s3://tarantool/demo-3x2
   s3SecretName: demo-s3
 restore:
   enabled: false
-  destination: s3://tarantooldb/demo-3x2
+  destination: s3://tarantool/demo-3x2
   s3SecretName: demo-s3
   kind: box
   includeWal: true

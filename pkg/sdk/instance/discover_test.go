@@ -17,7 +17,7 @@ import (
 func testLabels() sdktypes.LabelScheme {
 	return sdktypes.LabelScheme{
 		AppNameKey:  "app.kubernetes.io/name",
-		AppNameVal:  "tarantooldb",
+		AppNameVal:  "tarantool",
 		InstanceKey: "app.kubernetes.io/instance",
 	}
 }
@@ -36,7 +36,7 @@ func TestDiscover_ReplicaZeroIsPrimary(t *testing.T) {
 	p0 := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
 		Name: "demo-storage-0-0", Namespace: "ns", OwnerReferences: ownerRefs,
 		Labels: map[string]string{
-			"app.kubernetes.io/name":     "tarantooldb",
+			"app.kubernetes.io/name":     "tarantool",
 			"app.kubernetes.io/instance": "demo",
 			instance.LabelRole:           instance.RoleStorage,
 			instance.LabelShard:          "0",
@@ -46,7 +46,7 @@ func TestDiscover_ReplicaZeroIsPrimary(t *testing.T) {
 	p1 := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
 		Name: "demo-storage-0-1", Namespace: "ns", OwnerReferences: ownerRefs,
 		Labels: map[string]string{
-			"app.kubernetes.io/name":     "tarantooldb",
+			"app.kubernetes.io/name":     "tarantool",
 			"app.kubernetes.io/instance": "demo",
 			instance.LabelRole:           instance.RoleStorage,
 			instance.LabelShard:          "0",

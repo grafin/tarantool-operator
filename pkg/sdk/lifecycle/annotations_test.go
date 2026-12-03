@@ -29,7 +29,7 @@ func TestUpgradeManager_DeletesReplicaFirst(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: role, instance.LabelShard: shard, instance.LabelReplica: rep,
 				},
 			},
@@ -42,7 +42,7 @@ func TestUpgradeManager_DeletesReplicaFirst(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{Images: sdktypes.ImagesSpec{App: "new:2"}},
@@ -73,7 +73,7 @@ func TestUpgradeManager_SwitchoverWaits(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: sdktypes.RoleStorage, instance.LabelShard: shard, instance.LabelReplica: rep,
 				},
 			},
@@ -90,7 +90,7 @@ func TestUpgradeManager_SwitchoverWaits(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{

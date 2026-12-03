@@ -20,7 +20,7 @@ const (
 	AnnotationPVCUnusable    = platform.AnnPVCUnusable
 
 	AppNameKey  = "app.kubernetes.io/name"
-	AppNameVal  = "tarantooldb"
+	AppNameVal  = "tarantool"
 	InstanceKey = "app.kubernetes.io/instance"
 
 	RoleStorage = sdkmeta.RoleStorage

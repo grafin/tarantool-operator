@@ -81,7 +81,7 @@ type Scheme struct {
 func DefaultScheme() Scheme {
 	return Scheme{
 		AppNameKey:  "app.kubernetes.io/name",
-		AppNameVal:  "tarantooldb",
+		AppNameVal:  "tarantool",
 		InstanceKey: "app.kubernetes.io/instance",
 	}
 }

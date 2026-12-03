@@ -9,8 +9,8 @@ Two Helm charts share one platform (file config delivery, storage/router pods, b
 
 | Chart | Product |
 |-------|---------|
-| `charts/tarantool-sample` | plain Tarantool sample |
-| `charts/tarantooldb` | TarantoolDB (CRUD + dictionary) |
+| `charts/tarantool-cluster` | plain Tarantool sample |
+| `charts/tarantool-cluster` | TarantoolDB (CRUD + dictionary) |
 
 Today that platform lives inside this repo and the config renderer hardcodes TDB roles (`roles.crud-*`, `app.vshard_bootstrapper`).
 
@@ -22,7 +22,7 @@ Colleagues confirmed: **one TDB operator binary** covers both plain Tarantool an
 2. **Product operators** own CRD Kind, webhooks, status, addons (spaces), charts, e2e cases.
 3. Products call SDK via `cluster.Handle`: **core** `PlatformSpec` + **ConfigDesire** + **OpsDesire** + hooks/mutator/augmenter. Product-private data lives on `Handle.Product` (opaque to SDK).
 4. **`PlatformSpec` is not a god-object** — only shared workload/network/recovery desire. Config.yml knobs → `ConfigDesire`; backup/restore → `OpsDesire`; product-only → `Handle.Product` / hooks.
-5. **`tdb-operator` = Tarantool + TarantoolDB** via Spec/chart defaults (roles, module). No separate tarantool-operator.
+5. **`tarantool-operator` = Tarantool + TarantoolDB** via Spec/chart defaults (roles, module). No separate tarantool-operator.
 6. Shared nested CRD types → `pkg/sdk/api/common/v1alpha1`; root Kind stays product-owned.
 7. Backup/restore product model → **full-only** (chart semantics, CSI-safe Pod+PVC). Soft-deprecate hot-memtx / replica-cold / walContinuous.
 

@@ -30,7 +30,7 @@ func TestUpgradeManager_SwitchoverDeletesPrimary(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: sdktypes.RoleStorage, instance.LabelShard: "0", instance.LabelReplica: rep,
 				},
 			},
@@ -47,7 +47,7 @@ func TestUpgradeManager_SwitchoverDeletesPrimary(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{
@@ -76,7 +76,7 @@ func TestUpgradeManager_SortReplicasBeforePrimary(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: sdktypes.RoleStorage, instance.LabelShard: "0", instance.LabelReplica: rep,
 				},
 			},
@@ -90,7 +90,7 @@ func TestUpgradeManager_SortReplicasBeforePrimary(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{Images: sdktypes.ImagesSpec{App: "new:2"}},
@@ -116,7 +116,7 @@ func TestUpgradeManager_QuorumBlocksDelete(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: sdktypes.RoleStorage, instance.LabelShard: "0", instance.LabelReplica: rep,
 				},
 			},
@@ -140,7 +140,7 @@ func TestUpgradeManager_QuorumBlocksDelete(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{
@@ -169,7 +169,7 @@ func TestUpgradeManager_RestartWaitsForReadyPeerBeforePrimary(t *testing.T) {
 			ObjectMeta: metav1.ObjectMeta{
 				Name: name, Namespace: "ns", OwnerReferences: owner,
 				Labels: map[string]string{
-					"app.kubernetes.io/name": "tarantooldb", "app.kubernetes.io/instance": "demo",
+					"app.kubernetes.io/name": "tarantool", "app.kubernetes.io/instance": "demo",
 					instance.LabelRole: sdktypes.RoleStorage, instance.LabelShard: "0", instance.LabelReplica: rep,
 					instance.LabelVShardRole: "primary",
 				},
@@ -190,7 +190,7 @@ func TestUpgradeManager_RestartWaitsForReadyPeerBeforePrimary(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Labels: sdktypes.LabelScheme{
-			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb",
+			AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool",
 			InstanceKey: "app.kubernetes.io/instance",
 		},
 		Plat: sdktypes.PlatformSpec{

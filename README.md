@@ -2,7 +2,7 @@
 
 Kubernetes lifecycle operators для коммерческих продуктов Tarantool: один общий SDK (`pkg/sdk`) и продуктовые линейки.
 
-Home: [`infra/paas/data-platform/tdb-operator`](https://tarantool-operator).
+Home: [`infra/paas/data-platform/tarantool-operator`](https://tarantool-operator).
 
 **Docs:** [docs/README.md](docs/README.md) (навигация) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [COOKBOOK.md](docs/COOKBOOK.md) (установка всех продуктов) · [RELEASE_GATE.md](docs/RELEASE_GATE.md)
 
@@ -60,8 +60,8 @@ flowchart TB
 
 | Продукт | CR Kind | Operator chart | Cluster chart | Manager |
 |---------|---------|----------------|---------------|---------|
-| **TarantoolDB** | `TarantoolCluster` + group CRs | `tdb-operator` | `tarantooldb` | `cmd/manager` |
-| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tdb-operator` | `tarantool-sample` | тот же |
+| **TarantoolDB** | `TarantoolCluster` + group CRs | `tarantool-operator` | `tarantool-cluster` | `cmd/manager` |
+| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tarantool-operator` | `tarantool-sample` | тот же |
 
 TDB и plain — **один operator**, разные chart defaults.
 
@@ -262,13 +262,13 @@ Adapt: `operators/tarantool/adapt` — CR → Handle. Спека: [SDK_SPEC.md](
 
 ```bash
 # фаза / причина
-kubectl -n tdb-demo get tarantoolcluster demo -o jsonpath='{.status.phase}{"\n"}{.status.conditions}{"\n"}'
+kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.phase}{"\n"}{.status.conditions}{"\n"}'
 
 # активные Jobs pipeline
-kubectl -n tdb-demo get jobs -l app.kubernetes.io/instance=demo
+kubectl -n tarantool-demo get jobs -l app.kubernetes.io/instance=demo
 
 # failure + fix hint
-kubectl -n tdb-demo get tarantoolcluster demo -o jsonpath='{.status.failure}'
+kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.failure}'
 ```
 
 | `status` reason (примеры) | Объект |
@@ -333,28 +333,28 @@ storage:
 ```
 
 ```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operator \
-  -n tdb-system --create-namespace \
-  --set rbac.secretNamespaces[0]=tdb-demo
+helm --kube-context "$KUBE_CONTEXT" upgrade --install tarantool-op ./charts/tarantool-operator \
+  -n tarantool-system --create-namespace \
+  --set rbac.secretNamespaces[0]=tarantool-demo
 
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantooldb \
-  -n tdb-demo --create-namespace -f my-tdb.yaml
+helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-cluster \
+  -n tarantool-demo --create-namespace -f my-tdb.yaml
 
-kubectl --context "$KUBE_CONTEXT" -n tdb-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
+kubectl --context "$KUBE_CONTEXT" -n tarantool-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
 ```
 
-HA + backup overlay: `charts/tarantooldb/examples/full-features.yaml`.
+HA + backup overlay: `charts/tarantool-cluster/examples/full-features.yaml`.
 
 ### Plain Tarantool
 
 Тот же operator, chart без CRUD/vshard bootstrapper ролей:
 
 ```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tdb-op ./charts/tdb-operator \
-  -n tdb-system --create-namespace \
+helm --kube-context "$KUBE_CONTEXT" upgrade --install tarantool-op ./charts/tarantool-operator \
+  -n tarantool-system --create-namespace \
   --set rbac.secretNamespaces[0]=tnt-demo
 
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-sample \
+helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-cluster \
   -n tnt-demo --create-namespace
 ```
 
@@ -411,7 +411,7 @@ flowchart TB
 1. Создать S3 Secret **вне Helm** (ключи не в values):
 
 ```bash
-kubectl -n tdb-demo create secret generic demo-tdb-s3 \
+kubectl -n tarantool-demo create secret generic demo-s3 \
   --from-literal=AWS_ACCESS_KEY_ID=minio \
   --from-literal=AWS_SECRET_ACCESS_KEY=minio123 \
   --from-literal=RCLONE_S3_ENDPOINT=http://minio.minio.svc:9000 \
@@ -423,8 +423,8 @@ kubectl -n tdb-demo create secret generic demo-tdb-s3 \
 
 ```yaml
 backup:
-  destination: s3://tarantooldb/demo      # уже папка, без лишнего prefix
-  s3SecretName: demo-tdb-s3
+  destination: s3://tarantool/demo      # уже папка, без лишнего prefix
+  s3SecretName: demo-s3
   boxBackup:
     enabled: true
     schedule: "0 22 * * *"
@@ -434,11 +434,11 @@ backup:
 3. Проверка:
 
 ```bash
-kubectl -n tdb-demo get cronjob -l app.kubernetes.io/instance=demo | grep backup-box
-kubectl -n tdb-demo logs job/demo-backup-box-<run>   # orchestrator
+kubectl -n tarantool-demo get cronjob -l app.kubernetes.io/instance=demo | grep backup-box
+kubectl -n tarantool-demo logs job/demo-backup-box-<run>   # orchestrator
 ```
 
-Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
+Overlay: `charts/tarantool-cluster/examples/backup-box-only.yaml`.
 
 ### Restore из S3
 
@@ -447,8 +447,8 @@ Overlay: `charts/tarantooldb/examples/backup-box-only.yaml`.
 ```yaml
 restore:
   enabled: true
-  destination: s3://tarantooldb/demo   # или наследует spec.backup.destination
-  s3SecretName: demo-tdb-s3
+  destination: s3://tarantool/demo   # или наследует spec.backup.destination
+  s3SecretName: demo-s3
   kind: box
   includeWal: true
   # archive: ""   # пусто → latest из latest-box.json
@@ -473,7 +473,7 @@ sequenceDiagram
 **После restore:** snapshot хранит **хеши паролей донора** — оператор принудительно выставляет пароли из текущих Secrets (`restore-creds` Job). Логи:
 
 ```bash
-kubectl -n tdb-demo logs -l tarantool.example.org/job=restore-creds
+kubectl -n tarantool-demo logs -l tarantool.example.org/job=restore-creds
 ```
 
 **Failed member Job** — не auto-retry; annotate CR:
@@ -481,7 +481,7 @@ kubectl -n tdb-demo logs -l tarantool.example.org/job=restore-creds
 ```yaml
 metadata:
   annotations:
-    tarantool.example.org/restore-retry: "s3://…|demo-tdb-s3||box|true"
+    tarantool.example.org/restore-retry: "s3://…|demo-s3||box|true"
     # значение = dest|secret|archive|kind|includeWal (как restore-fingerprint)
 ```
 
@@ -505,10 +505,10 @@ pvcRetention: retain    # retain | delete
 
 ```bash
 # узнать имя PVC реплики
-kubectl -n tdb-demo get pvc -l app.kubernetes.io/instance=demo
+kubectl -n tarantool-demo get pvc -l app.kubernetes.io/instance=demo
 
 # annotate CR — оператор: delete pod → delete PVC → recreate empty volume
-kubectl -n tdb-demo annotate tarantoolcluster demo \
+kubectl -n tarantool-demo annotate tarantoolcluster demo \
   tarantool.example.org/pvc-replace=data-demo-storage-0-1 --overwrite
 ```
 
@@ -521,7 +521,7 @@ kubectl -n tdb-demo annotate tarantoolcluster demo \
 **BYO Secret** (рекомендуется в prod):
 
 ```bash
-kubectl -n tdb-demo create secret tls demo-tls \
+kubectl -n tarantool-demo create secret tls demo-tls \
   --cert=server.crt --key=server.key
 ```
 
@@ -623,7 +623,7 @@ Prod does **not** rebuild: it promotes `stage:$IMAGE_TAG` → `prod:$IMAGE_TAG` 
 
 ```bash
 git checkout master && git pull
-git tag -a v0.2.0 -m "tdb-operator v0.2.0"
+git tag -a v0.2.0 -m "tarantool-operator v0.2.0"
 git push origin v0.2.0
 ```
 

@@ -144,7 +144,7 @@ Honest exclusions that do not block the bar:
 
 - `cmd/manager` `main()` and other process entrypoints
 - `zz_generated*.go` (controller-gen)
-- `SetupWithManager` and secondary-watch wiring in `tarantooldb_controller.go`
+- `SetupWithManager` and secondary-watch wiring in `tarantoolcluster_controller.go`
   (field indexers / mapFuncs / predicates; soft-excluded in `make cover` via awk
   for lines ≥600)
 

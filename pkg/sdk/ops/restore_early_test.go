@@ -37,7 +37,7 @@ func TestReconcileRestoreEarly_ScaffoldPending(t *testing.T) {
 	h := &cluster.Handle{
 		Object: obj,
 		Ops:    sdktypes.OpsDesire{Restore: sdktypes.RestoreSpec{Enabled: true, Destination: "s3://b", S3SecretRef: "s3"}},
-		Labels: sdktypes.LabelScheme{AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantooldb", InstanceKey: "app.kubernetes.io/instance"},
+		Labels: sdktypes.LabelScheme{AppNameKey: "app.kubernetes.io/name", AppNameVal: "tarantool", InstanceKey: "app.kubernetes.io/instance"},
 		Plat:   sdktypes.PlatformSpec{Topology: sdktypes.TopologySpec{StorageShards: 1, StorageReplicas: 1}},
 	}
 	res, _, err := ops.ReconcileRestoreEarly(context.Background(), c, scheme, h, "jobs:1")

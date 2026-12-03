@@ -1,6 +1,6 @@
 restore:
   enabled: true
-  destination: s3://tarantooldb/demo-1x1
+  destination: s3://tarantool/demo-1x1
   s3SecretName: demo-s3
   kind: hot-memtx
   includeWal: true

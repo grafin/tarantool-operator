@@ -12,11 +12,11 @@ func TestApplyInstanceManager(t *testing.T) {
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{{
 				Name:  "tarantool",
-				Image: "tarantooldb:3.2.0",
+				Image: "tarantool-app:3.2.0",
 			}},
 		},
 	}
-	applyInstanceManager(pod, "tdb-operator:dev")
+	applyInstanceManager(pod, "tarantool-operator:dev")
 	if len(pod.Spec.InitContainers) != 1 || pod.Spec.InitContainers[0].Name != imInitName {
 		t.Fatalf("init: %+v", pod.Spec.InitContainers)
 	}
