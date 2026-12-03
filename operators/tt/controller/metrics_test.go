@@ -115,7 +115,8 @@ func TestPipelineSink_CountsOperations(t *testing.T) {
 	if got := count("MtFail", "failed") - beforeFail; got != 1 {
 		t.Fatalf("failed delta = %v", got)
 	}
-	if got := count("Ready", "ok") - beforeReady; got != 1 {
+	// Other parallel tests may also report Ready, so only a lower bound holds.
+	if got := count("Ready", "ok") - beforeReady; got < 1 {
 		t.Fatalf("ready delta = %v", got)
 	}
 }

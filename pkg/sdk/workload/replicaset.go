@@ -277,6 +277,11 @@ func (r *Reconciler) ensureReplicasetPod(
 		if appPodRecreateReason(existing, rw.Cluster, wantTrust, podName, headless, wantRes, r.DefaultInstanceManagerImage) != "" {
 			return nil
 		}
+		// Nothing needs a recreate, so the pod already matches what the
+		// fingerprint covers. Stamp it, or every later pass repeats this slow path.
+		if err := r.syncInstanceWorkloadsFP(ctx, existing, wantFP); err != nil {
+			return err
+		}
 		return r.syncPodLabels(ctx, existing, labels)
 	}
 	if cached != nil {

@@ -16,6 +16,7 @@ const (
 	recreateReasonTrustBundle        = "trust-bundle"
 	recreateReasonPodSecurityContext = "podSecurityContext"
 	recreateReasonResources          = "resources"
+	recreateReasonTLSSecret          = "tls-secret"
 )
 
 // listRolePods returns owned pods for instance+role keyed by name (one List).
@@ -78,6 +79,23 @@ func (r *Reconciler) lookupAppPod(
 	return existing, nil
 }
 
+// serverTLSSecretNeedsRecreate is true when the pod mounts a different server
+// TLS Secret than the cluster names now. A pod without the volume is not
+// judged here: the Secret may legitimately not exist yet.
+func serverTLSSecretNeedsRecreate(pod *corev1.Pod, h *cluster.Handle) bool {
+	want := ServerTLSSecretName(h)
+	if want == "" {
+		return false
+	}
+	for i := range pod.Spec.Volumes {
+		v := &pod.Spec.Volumes[i]
+		if v.Name == tlsVolumeName && v.Secret != nil {
+			return v.Secret.SecretName != want
+		}
+	}
+	return false
+}
+
 // appPodRecreateReason returns a non-empty recreate reason, or "" if the pod may stay.
 func appPodRecreateReason(
 	existing *corev1.Pod,
@@ -90,6 +108,8 @@ func appPodRecreateReason(
 	switch {
 	case appPodNeedsCentralConfigRecreate(existing, h):
 		return recreateReasonCentralConfig
+	case serverTLSSecretNeedsRecreate(existing, h):
+		return recreateReasonTLSSecret
 	case trustBundlePodNeedsRecreate(existing, wantTrust, TrustBundleAutoReload(h)):
 		return recreateReasonTrustBundle
 	case instanceManagerPodNeedsRecreate(existing, imDefault):

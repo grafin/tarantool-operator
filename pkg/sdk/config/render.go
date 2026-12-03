@@ -107,16 +107,22 @@ func PodHasCredentialEnv(pod *corev1.Pod, h *cluster.Handle) bool {
 	if len(want) == 0 {
 		return true
 	}
-	have := map[string]bool{}
+	have := map[string]corev1.SecretKeySelector{}
 	for _, c := range pod.Spec.Containers {
 		for _, e := range c.Env {
 			if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
-				have[e.Name] = true
+				have[e.Name] = *e.ValueFrom.SecretKeyRef
 			}
 		}
 	}
 	for _, e := range want {
-		if !have[e.Name] {
+		got, ok := have[e.Name]
+		if !ok {
+			return false
+		}
+		// A switched Secret name or key must roll the pod, presence alone is not enough.
+		if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil &&
+			(got.Name != e.ValueFrom.SecretKeyRef.Name || got.Key != e.ValueFrom.SecretKeyRef.Key) {
 			return false
 		}
 	}

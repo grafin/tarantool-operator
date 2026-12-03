@@ -708,7 +708,8 @@ func TestReconcileReplicaset_ExistingPodMatchingSpecLeftAlone(t *testing.T) {
 	}{
 		{name: "fingerprint matches"},
 		{
-			// Without the fingerprint the full comparison runs.
+			// Without the fingerprint the full comparison runs once and
+			// re-stamps the pod. The pass after that is quiet again.
 			name: "fingerprint missing",
 			setup: func(f *rsFixture) {
 				pod := f.pod("rs-a-0")
@@ -716,6 +717,7 @@ func TestReconcileReplicaset_ExistingPodMatchingSpecLeftAlone(t *testing.T) {
 				if err := f.c.Update(context.Background(), pod); err != nil {
 					f.t.Fatal(err)
 				}
+				f.mustReconcile()
 			},
 		},
 	}
@@ -853,6 +855,18 @@ func TestReconcileReplicaset_RecreateReasons(t *testing.T) {
 			verify: func(t *testing.T, pod *corev1.Pod) {
 				if pod.Spec.Subdomain != rsName {
 					t.Fatalf("subdomain = %q", pod.Spec.Subdomain)
+				}
+			},
+		},
+		{
+			// The fingerprint matches the pod until delivery mode is part of it.
+			name: "central config with matching fingerprint",
+			mutate: func(f *rsFixture, _ *corev1.Pod) {
+				f.h.Config.Publish.Mode = "file"
+			},
+			verify: func(t *testing.T, pod *corev1.Pod) {
+				if rsEnvByName(rsAppContainer(t, pod))["TT_CONFIG"].Value == "" {
+					t.Fatal("recreated pod lacks TT_CONFIG")
 				}
 			},
 		},
@@ -1390,5 +1404,74 @@ func TestReconcileReplicaset_ChartPodExtrasReachPod(t *testing.T) {
 	}
 	if !sidecar {
 		t.Fatalf("sidecar missing from %+v", pod.Spec.Containers)
+	}
+}
+
+func TestReconcileReplicaset_SecretSwitchRecreates(t *testing.T) {
+	t.Parallel()
+	t.Run("server tls secret", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		h.Plat.TLS = sdktypes.TLSSpec{Enabled: true, ExistingSecret: "tls-a"}
+		data := map[string][]byte{"tls.crt": []byte("c"), "tls.key": []byte("k"), "ca.crt": []byte("ca")}
+		f := newRSFixture(t, h, RoleStorage, 1, rsSecret("tls-a", data), rsSecret("tls-b", data))
+		f.mustReconcile()
+		h.Plat.TLS.ExistingSecret = "tls-b"
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod"); n != 1 {
+			t.Fatalf("pod deletes = %d, want 1", n)
+		}
+		f.mustReconcile()
+		vol := rsVolume(f.pod("rs-a-0"), "tdb-tls")
+		if vol == nil || vol.Secret == nil || vol.Secret.SecretName != "tls-b" {
+			t.Fatalf("tls volume = %+v", vol)
+		}
+	})
+	t.Run("credentials secret", func(t *testing.T) {
+		t.Parallel()
+		h := testHandle()
+		h.Plat.Credentials.ClientSecretName = "pwd-a"
+		f := newRSFixture(t, h, RoleStorage, 1)
+		f.mustReconcile()
+		h.Plat.Credentials.ClientSecretName = "pwd-b"
+		f.resetCalls()
+		f.mustReconcile()
+		if n := f.count("delete", "Pod"); n != 1 {
+			t.Fatalf("pod deletes = %d, want 1", n)
+		}
+		f.mustReconcile()
+		var got string
+		for _, e := range rsAppContainer(t, f.pod("rs-a-0")).Env {
+			if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil {
+				got = e.ValueFrom.SecretKeyRef.Name
+			}
+		}
+		if got != "pwd-b" {
+			t.Fatalf("credential secret = %q, want pwd-b", got)
+		}
+	})
+}
+
+// An image change is rolled by the upgrade manager, which respects quorum and
+// primaries. The workload layer must leave the pod alone and re-stamp it, so
+// the fast path works again.
+func TestReconcileReplicaset_FingerprintRestampedWhenPodStays(t *testing.T) {
+	t.Parallel()
+	f := newRSFixture(t, testHandle(), RoleStorage, 1)
+	f.mustReconcile()
+	f.h.Plat.Images.App = "app:2"
+	f.resetCalls()
+	f.mustReconcile()
+	if n := f.count("delete", "Pod"); n != 0 {
+		t.Fatalf("pod deletes = %d, want 0: the upgrade manager owns image rolls", n)
+	}
+	if got, want := f.pod("rs-a-0").Annotations[AnnotationInstanceWorkloadsFP], f.r.wantWorkloadsFP(f.h); got != want {
+		t.Fatalf("fingerprint = %q, want %q", got, want)
+	}
+	f.resetCalls()
+	f.mustReconcile()
+	if n := f.writes(); n != 0 {
+		t.Fatalf("writes on the next pass = %d, want 0: %+v", n, f.calls)
 	}
 }

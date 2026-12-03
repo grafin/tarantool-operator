@@ -15,6 +15,7 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 	}
 	fp := TopologyFingerprint(h)
 	fp += ";img=" + resolveImage(h)
+	fp += ";cfg=" + strconv.FormatBool(UsesFileConfig(h))
 	fp += ";wal=" + strconv.FormatBool(WalEnabled(h))
 	fp += ";data=" + storageVolumeSize(h) + "/" + storageStorageClass(h)
 	if WalEnabled(h) {
@@ -38,6 +39,9 @@ func WorkloadsFingerprint(h *cluster.Handle, imDefault string) string {
 	}
 	if pwd := passwordSecretName(h); pwd != "" {
 		fp += ";pwd=" + pwd
+		if k := strings.TrimSpace(h.Plat.Credentials.ClientSecretKey); k != "" {
+			fp += "/" + k
+		}
 	}
 	if img := InstanceManagerImage(imDefault); img != "" {
 		fp += ";im=" + img
