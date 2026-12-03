@@ -1,6 +1,0 @@
-restore:
-  enabled: true
-  destination: s3://tarantool/demo-3x2
-  s3SecretName: demo-s3
-  kind: hot-memtx
-  includeWal: true

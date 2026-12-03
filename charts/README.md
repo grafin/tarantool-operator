@@ -95,12 +95,12 @@ helm upgrade "$RELEASE" ./charts/tarantool-operator -n "$NS"
 
 ## Registry defaults
 
-Chart defaults use short names (`tarantool-operator:dev`, `tarantool-app:dev`, `tarantool-tt:dev`) for kind. For stage registry:
+Chart defaults use short names (`tarantool-operator:dev`, `tarantool-app:dev`, `tarantool-jobs:dev`) for kind. For stage registry:
 
 ```bash
 helm upgrade --install tarantool-op ./charts/tarantool-operator -n tarantool-system --create-namespace \
-  --set image.repository=registry.example/…/tarantool-operator-0.1.0-redos8 \
+  --set image.repository=registry.example.com/tarantool-operator \
   --set image.tag=v0.1.0 \
-  --set jobsImage.repository=registry.example/…/tarantool-tt-2.14.0-redos8 \
+  --set jobsImage.repository=registry.example.com/tarantool-jobs \
   --set jobsImage.tag=v0.1.0
 ```

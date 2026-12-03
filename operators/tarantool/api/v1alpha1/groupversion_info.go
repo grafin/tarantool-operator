@@ -1,4 +1,4 @@
-// Package v1alpha1 contains API Schema definitions for the tarantooldb v1alpha1 API group.
+// Package v1alpha1 contains API Schema definitions for the tarantool v1alpha1 API group.
 //
 // +kubebuilder:object:generate=true
 // +groupName=tarantool.example.org

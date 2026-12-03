@@ -12,7 +12,7 @@ Two Helm charts share one platform (file config delivery, storage/router pods, b
 | `charts/tarantool-cluster` | plain Tarantool sample |
 | `charts/tarantool-cluster` | TarantoolDB (CRUD + dictionary) |
 
-Today that platform lives inside this repo and the config renderer hardcodes TDB roles (`roles.crud-*`, `app.vshard_bootstrapper`).
+Today that platform lives inside this repo and the config renderer hardcodes TDB roles (`roles.crud-*`).
 
 Colleagues confirmed: **one TDB operator binary** covers both plain Tarantool and TarantoolDB — they differ mainly by **roles / app.module / prefix / image** in config (chart values), not by a second manager.
 

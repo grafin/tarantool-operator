@@ -28,5 +28,5 @@ helm "${KUBE_CTX[@]}" upgrade --install "$APP_RELEASE" "$ROOT/charts/tarantool-c
 
 echo "==> status"
 kubectl "${KUBE_CTX[@]}" -n "$OP_NS" get deploy,pods
-kubectl "${KUBE_CTX[@]}" -n "$APP_NS" get tarantooldb,pods,sa,secret
+kubectl "${KUBE_CTX[@]}" -n "$APP_NS" get tarantoolclusters,pods,sa,secret
 echo "OK. Override: KUBE_CONTEXT=… OP_NS=… APP_NS=… $0 --set topology.replicas=2"

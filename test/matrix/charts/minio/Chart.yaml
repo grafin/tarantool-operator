@@ -1,6 +1,0 @@
-apiVersion: v2
-name: matrix-minio
-description: MinIO fixture for matrix backup/restore (manual e2e only)
-type: application
-version: 0.1.0
-appVersion: "2024-12-18"

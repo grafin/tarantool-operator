@@ -6,7 +6,7 @@
 
 | Продукт | CR Kind | Установка (charts) | Код |
 |---------|---------|-------------------|-----|
-| **TarantoolDB** | `TarantoolCluster` + group CRs | `tarantool-operator` + `tarantooldb` | `operators/tarantool` |
+| **TarantoolDB** | `TarantoolCluster` + group CRs | `tarantool-operator` + `tarantool-cluster` | `operators/tarantool` |
 | **Plain Tarantool** | `TarantoolCluster` (тот же) | `tarantool-operator` + `tarantool-sample` | тот же manager, другой chart |
 
 Общая платформа (workloads, publish, backup) — `pkg/sdk`. Порядок pipeline — [SDK_SPEC.md](SDK_SPEC.md).

@@ -18,7 +18,7 @@ S3_PREFIX="${S3_PREFIX-}"
 REPLICASET_COUNT="${REPLICASET_COUNT:-1}"
 REPLICA_COUNT="${REPLICA_COUNT:-1}"
 JOBS_IMAGE="${JOBS_IMAGE:?JOBS_IMAGE required}"
-JOBS_SA="${JOBS_SA:-tarantooldb-jobs}"
+JOBS_SA="${JOBS_SA:-tarantool-jobs}"
 SCRIPTS_CM="${SCRIPTS_CM:?SCRIPTS_CM required}"
 S3_SECRET="${S3_SECRET:?S3_SECRET required}"
 CREDENTIALS_SECRET="${CREDENTIALS_SECRET:?CREDENTIALS_SECRET required}"
@@ -132,7 +132,7 @@ kind: Job
 metadata:
   name: ${name}
   labels:
-    app.kubernetes.io/name: tarantooldb
+    app.kubernetes.io/name: tarantool
     app.kubernetes.io/instance: ${INSTANCE}
     tarantool.example.org/job: backup-member
     tarantool.example.org/backup-mode: ${BACKUP_MODE}
@@ -145,7 +145,7 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: tarantooldb
+        app.kubernetes.io/name: tarantool
         app.kubernetes.io/instance: ${INSTANCE}
         tarantool.example.org/job: backup-member
     spec:

@@ -20,7 +20,7 @@ helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<chart> \
 
 | Продукт | Cluster chart | Operator chart |
 |---------|---------------|----------------|
-| TarantoolDB | `tarantooldb` | `tarantool-operator` |
+| TarantoolDB | `tarantool-cluster` | `tarantool-operator` |
 | Plain Tarantool | `tarantool-sample` | `tarantool-operator` |
 
 ---
@@ -72,8 +72,6 @@ config:
       roles:
         - roles.crud-router
         - roles.metrics-export
-      app:
-        module: app.vshard_bootstrapper
       replicasets:
         replicaset-router-0:
           instances:
@@ -104,8 +102,6 @@ config:
   groups:
     routers:
       roles: []
-      app:
-        module: ""
       replicasets:
         replicaset-router-0:
           instances:
@@ -256,7 +252,7 @@ scaleDownPolicy: Force
 
 ```yaml
 image:
-  repository: registry-gitlab.corp.mail.ru/tarantool/tdb/tarantooldb/tarantooldb
+  repository: registry.example.com/tarantool-app
   tag: "3.2.1"
 primaryUpdateMethod: switchover   # TDB/TNT: restart|switchover
 ```
@@ -507,9 +503,9 @@ managedServices:
 
 | | TDB | Plain Tarantool |
 |--|-----|-----------------|
-| Chart | `tarantooldb` | `tarantool-sample` |
-| Roles в config | `roles.crud-*`, dictionary, `app.vshard_bootstrapper` | `config.groups.*.roles: []`, `app.module: ""` |
-| App image | тот же `tarantooldb` image | тот же |
+| Chart | `tarantool-cluster` | `tarantool-cluster` |
+| Roles в config | `roles.crud-*`, dictionary | `config.groups.*.roles: []` |
+| App image | тот же app image | тот же |
 
 **Как:** общий SDK pipeline (workloads → publish → bootstrap → upgrade → backup). Product addons TDB (spaces, extrepl) не применяются — в chart они выключены.
 
@@ -524,8 +520,6 @@ config:
   groups:
     routers:
       roles: []
-      app:
-        module: ""
     storages:
       roles: []
       replicasets:

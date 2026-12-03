@@ -45,7 +45,7 @@ global:
 # Override jobs image on the CR (bootstrap/publish/backup/restore).
 # Empty → operator flag --jobs-image / TARANTOOL_JOBS_IMAGE.
 jobsImage: ""
-#   registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
+#   registry.example.com/tarantool-jobs:0.1.0
 
 # Client password Secret (chart-managed). Extra Tarantool users → credentials.users on TarantoolCluster.
 clientPasswordSecret:
@@ -142,8 +142,6 @@ config:
       roles:
         - roles.crud-router
         - roles.metrics-export
-      app:
-        module: app.vshard_bootstrapper
     storages:
       roles:
         - roles.crud-storage

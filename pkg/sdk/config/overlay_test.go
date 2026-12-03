@@ -123,7 +123,7 @@ func TestRenderConfigYAML_PlainTNTRolesViaConfigGroups(t *testing.T) {
 		},
 	}
 	out := renderConfigYAML(h)
-	if strings.Contains(out, "crud-router") || strings.Contains(out, "crud-storage") || strings.Contains(out, "vshard_bootstrapper") {
+	if strings.Contains(out, "crud-router") || strings.Contains(out, "crud-storage") {
 		t.Fatalf("plain TNT roles via config.groups:\n%s", out)
 	}
 }

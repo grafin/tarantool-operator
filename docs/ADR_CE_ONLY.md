@@ -14,7 +14,7 @@ Status: accepted
 - Centralized config delivery (etcd and Tarantool storage). It needs Tarantool Enterprise Edition.
 - Config drift watch, config integrity signing and etcd discovery. They depend on centralized storage.
 - Config delivery pod environment for etcd and `config.storage` (`TT_CONFIG_ETCD_*`, `TT_CONFIG_STORAGE_*`).
-- TCM. It needs closed binaries.
+- The Tarantool Cluster Manager. It needs closed binaries.
 
 ## Failover
 

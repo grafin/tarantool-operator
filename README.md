@@ -282,7 +282,7 @@ kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.failur
 Полная матрица: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · сценарии: [USE_CASES.md](docs/USE_CASES.md) · контракт: [ARCHITECTURE.md §3](docs/ARCHITECTURE.md#3-reconcile-pipeline).
 
 Jobs image (tt+kubectl+rclone): `--jobs-image` / `TARANTOOL_JOBS_IMAGE` / `spec.jobsImage` / annotation `…/jobs-image`.  
-Default: `…/tarantool-tt-2.14.0-redos8:v0.1.0` (chart `jobsImage`).
+Default: `tarantool-jobs:dev` (chart `jobsImage`).
 
 ## Примеры: от values до Ready
 
@@ -611,7 +611,7 @@ make build
 ## Release image (git tag → stage → prod)
 
 Prod does **not** rebuild: it promotes `stage:$IMAGE_TAG` → `prod:$IMAGE_TAG` (+ `:latest`).  
-`IMAGE_TAG` comes from `vkcs-versioner` (must not end in `.dev`).
+`IMAGE_TAG` is the release tag (must not end in `.dev`).
 
 ```bash
 git checkout master && git pull

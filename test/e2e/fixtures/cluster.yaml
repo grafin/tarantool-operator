@@ -17,11 +17,11 @@ metadata:
   name: demo
   namespace: tdb-e2e
   labels:
-    app.kubernetes.io/name: tarantooldb
+    app.kubernetes.io/name: tarantool
     app.kubernetes.io/instance: demo
 spec:
   image:
-    repository: example/tarantooldb
+    repository: example/tarantool-app
     tag: e2e
   credentialsSecret: demo-creds
   configStorage:

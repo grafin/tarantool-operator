@@ -76,7 +76,7 @@ make vulncheck   # go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 - **Exit 0** — по графу вызовов уязвимых символов не найдено.
 - **Exit 3** — есть reachable CVE (часто stdlib: фикс = bump `go` в `go.mod` / CI image).
-- Требует **go1.26.6+** (stdlib CVE на 1.26.5). Входит в `make check`; CI image `1.26-redos8`.
+- Требует **go1.26.6+** (stdlib CVE на 1.26.5). Входит в `make check`.
 
 Tier «инквизиция» (CodeQL, Gobra, Gremlins): [docs/VERIFICATION_TIER.md](docs/VERIFICATION_TIER.md).
 

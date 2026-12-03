@@ -1,9 +1,0 @@
-# Storage CPU/RAM down (overlay — pair with a topology values file).
-resources:
-  storage:
-    requests:
-      cpu: 50m
-      memory: 128Mi
-    limits:
-      cpu: 200m
-      memory: 256Mi

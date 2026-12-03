@@ -31,7 +31,7 @@ func TestAggregateMultiCR_ChartConfigValidates(t *testing.T) {
 	product := &tarantoolv1alpha1.TarantoolCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: "cookbook", Namespace: "cookbook-demo"},
 		Spec: tarantoolv1alpha1.TarantoolClusterSpec{
-			Image:             commonv1.ImageSpec{Repository: "registry/tarantooldb", Tag: "3.2.0"},
+			Image:             commonv1.ImageSpec{Repository: "registry/tarantool-app", Tag: "3.2.0"},
 			CredentialsSecret: "cookbook-client-password",
 			ConfigStorage:     commonv1.ConfigStorageSpec{File: &commonv1.FileConfigStorageSpec{}},
 			Config:            &commonv1.NativeConfig{RawExtension: runtime.RawExtension{Raw: raw}},

@@ -56,12 +56,12 @@ image:
   tag: "dev"
   pullPolicy: IfNotPresent
   # Optional: full override, ignores repository/tag when set.
-  # full: registry.example/…/tarantool-operator-0.1.0-redos8:v0.1.0
+  # full: registry.example.com/tarantool-operator:0.1.0
 
 # Optional registry prefix prepended to image.repository and jobsImage.repository
 # when full name is not absolute (no "/" with registry host). Empty = unused.
 imageRegistry: ""
-#   registry.infra.mail.ru:5010
+#   registry.example.com
 
 imagePullSecrets: []
 #   - name: regcred
@@ -70,10 +70,10 @@ imagePullSecrets: []
 # Must contain: tt, rclone, kubectl. Used by bootstrap/publish/backup/restore/…
 # Kind default is short; stage/prod: use examples/stage-registry.yaml or set full.
 jobsImage:
-  repository: infra/paas/data-platform/data-images/tarantool-tt-2.14.0-redos8
-  tag: v0.1.0
+  repository: tarantool-jobs
+  tag: "dev"
   pullPolicy: IfNotPresent
-  # full: registry.example/…/tarantool-tt-2.14.0-redos8:v0.1.0
+  # full: registry.example.com/tarantool-jobs:0.1.0
 
 # Instance Manager image for storage/router pods (contains /tarantool-im).
 # Empty → same as operator image.

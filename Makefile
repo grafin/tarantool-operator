@@ -15,7 +15,7 @@ FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2
 
-.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind e2e-matrix e2e-matrix-one verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci cookbook-verify stand-test release-gate release-gate-ce-smoke
+.PHONY: generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci
 
 tidy:
 	go mod tidy
@@ -72,25 +72,12 @@ charts-lint-ci:
 	@if helm template smoke ./charts/tarantool-operator -n tarantool-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \
 		echo "ERROR: CRD rendered when crds.install=false" >&2; exit 1; fi
 
-cookbook-verify:
-	./scripts/verify-cookbook.sh
-
-# VKCS stand smoke (run on bastion with repo synced). See docs/STAND.md.
-stand-test:
-	bash ./scripts/stand-test-all.sh
-
 verify-crd:
 	bash ./scripts/verify-crd.sh
 
 verify-open:
 	bash ./scripts/verify-open.sh
 	GOPRIVATE= GOFLAGS=-mod=readonly go build ./...
-
-release-gate:
-	bash ./scripts/verify-release-gate.sh
-
-release-gate-ce-smoke:
-	helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
 
 test:
 	go test ./... -count=1
@@ -142,7 +129,7 @@ cover:
 	@# -coverpkg so leaf packages (network/recovery/meta) exercised via facades count.
 	go test ./operators/tarantool/... ./pkg/sdk/... -coverpkg=./operators/tarantool/...,./pkg/sdk/... -coverprofile=coverage.raw -covermode=atomic
 	@# Exclude generated deepcopy and manager wiring (module path contains ":" — match by filename regex).
-	@python3 -c 'import re; p=re.compile(r"tarantooldb_controller\.go:(\d+)"); f=open("coverage.raw"); out=open("coverage.out","w"); \
+	@python3 -c 'import re; p=re.compile(r"tarantoolcluster_controller\.go:(\d+)"); f=open("coverage.raw"); out=open("coverage.out","w"); \
 exec("for i,l in enumerate(f):\n" \
 "  if i==0:\n    out.write(l); continue\n" \
 "  if \"zz_generated\" in l:\n    continue\n" \
@@ -158,23 +145,6 @@ e2e:
 # Kind wiring e2e (SKIP if kind not installed).
 e2e-kind:
 	./test/e2e/kind.sh
-
-# Manual data-matrix on a real cluster via Helm only (NOT in CI / make check / make test).
-# Requires: kubectl, helm, docker; KUBE_CONTEXT=docker-desktop; USE_LOCAL_OPERATOR=1.
-# Tests use t.Parallel() — each case owns NS/MinIO/fixtures.
-e2e-matrix:
-	go test -tags=matrix ./test/matrix/tdb ./test/matrix/tnt -count=1 -v -timeout 3h -parallel 1
-
-# One test at a time (debug). Examples:
-#   make e2e-matrix-one PKG=tdb RUN=Test_1x1
-#   make e2e-matrix-one PKG=tnt RUN=Test_1x1
-#   make e2e-matrix-one PKG=tdb RUN=Test_Backup
-#   make e2e-matrix-one PKG=tdb RUN=Test_FullLifecycle
-#   make e2e-matrix-one PKG=tdb RUN=Test_TLS
-e2e-matrix-one:
-	@test -n "$(PKG)" || (echo 'set PKG=tdb|tnt' >&2; exit 2)
-	@test -n "$(RUN)" || (echo 'set RUN=Test_1x1|Test_FullLifecycle|...' >&2; exit 2)
-	go test -tags=matrix ./test/matrix/$(PKG) -count=1 -v -timeout 3h -parallel 1 -run '^$(RUN)$$'
 
 vet:
 	go vet ./...

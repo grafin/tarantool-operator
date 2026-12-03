@@ -24,8 +24,6 @@ config:
       roles:
         - roles.crud-router
         - roles.metrics-export
-      app:
-        module: app.vshard_bootstrapper
       replicasets:
         replicaset-router-0:
           instances:
