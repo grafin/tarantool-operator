@@ -137,3 +137,34 @@ func TestRecordRestoreProgress_LeavesTheAppliedFingerprintAlone(t *testing.T) {
 		}
 	}
 }
+
+// A finished Job is garbage collected after its TTL. The next reconcile, for
+// instance after an operator restart, found no Job and ran the backup again.
+// The status says the backup of this generation is done, so nothing runs.
+func TestTarantoolBackup_SucceededBackupDoesNotRunAgain(t *testing.T) {
+	t.Parallel()
+	cr := &tarantoolv1alpha1.TarantoolBackup{
+		ObjectMeta: metav1.ObjectMeta{Name: "b1", Namespace: testNS, Generation: 1},
+		Spec:       tarantoolv1alpha1.TarantoolBackupSpec{ClusterRef: commonv1.ClusterRef{ClusterName: "demo"}, Destination: "s3://x", S3SecretRef: "s3"},
+		Status:     tarantoolv1alpha1.TarantoolBackupStatus{Phase: "Succeeded", JobName: "b1-box-1"},
+	}
+	c := opsPauseClient(t, opsTt(false), cr)
+	r := &TarantoolBackupReconciler{OpsReconciler: OpsReconciler{Client: c, Scheme: c.Scheme(), DefaultJobsImage: "jobs:1"}}
+	if _, err := r.Reconcile(context.Background(), opsReq("b1")); err != nil {
+		t.Fatal(err)
+	}
+	noJobs(t, c)
+
+	// Editing the spec bumps the generation: that is a new backup.
+	var cur tarantoolv1alpha1.TarantoolBackup
+	if err := c.Get(context.Background(), opsReq("b1").NamespacedName, &cur); err != nil {
+		t.Fatal(err)
+	}
+	cur.Generation = 2
+	if err := c.Update(context.Background(), &cur); err != nil {
+		t.Fatal(err)
+	}
+	if got := backupJobName(&cur); got == "b1-box-1" {
+		t.Fatalf("job name %q does not change with the generation", got)
+	}
+}

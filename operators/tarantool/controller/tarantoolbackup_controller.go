@@ -40,6 +40,9 @@ func (r *TarantoolBackupReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	if clusterName == "" {
 		return ctrl.Result{}, nil
 	}
+	if cr.Status.Phase == backup.PhaseSucceeded && cr.Status.JobName == backupJobName(&cr) {
+		return ctrl.Result{}, nil
+	}
 
 	h, err := r.LoadHandle(ctx, clusterName, cr.Namespace)
 	if err != nil {
@@ -57,10 +60,7 @@ func (r *TarantoolBackupReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 
 	h.Ops.Backup = tarantoolops.BackupSpecFromOneShot(&cr)
 	image := r.JobsImage(h)
-	jobName := fmt.Sprintf("%s-box-%d", cr.Name, cr.Generation)
-	if len(jobName) > 63 {
-		jobName = jobName[:63]
-	}
+	jobName := backupJobName(&cr)
 
 	res, err := (&backup.Manager{Client: r.Client, Scheme: r.Scheme}).ReconcileOneShot(ctx, h, image, jobName, backup.Target{Owner: &cr})
 	if err != nil {
@@ -82,6 +82,16 @@ func (r *TarantoolBackupReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{}, nil
 	}
 	return tarantoolops.RequeueOnProgress(ctrl.Result{}), nil
+}
+
+// backupJobName names the Job of this generation of the spec. A new generation
+// is a new backup.
+func backupJobName(cr *tarantoolv1alpha1.TarantoolBackup) string {
+	name := fmt.Sprintf("%s-box-%d", cr.Name, cr.Generation)
+	if len(name) > 63 {
+		name = name[:63]
+	}
+	return name
 }
 
 func (r *TarantoolBackupReconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error {

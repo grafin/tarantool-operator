@@ -15,7 +15,7 @@ Helm cluster charts render restore (and ad-hoc backup) as separate CRs; schedule
 | Capability | Kind | Notes |
 |------------|------|--------|
 | Full backup (scheduled) | `TarantoolCluster.spec.backup` | CronJob via pipeline post-step |
-| One-shot backup | `TarantoolBackup` | ad-hoc Job |
+| One-shot backup | `TarantoolBackup` | ad-hoc Job, once per generation of the spec: a finished backup does not run again, editing the spec starts a new one |
 | Restore | `TarantoolRestore` | fingerprint annotations on `TtCluster` |
 
 Example (Helm-generated `spec.backup` on `TarantoolCluster`):
