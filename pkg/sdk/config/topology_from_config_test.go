@@ -60,3 +60,38 @@ func TestParseConfigHierarchy_AllowsGroupReplicasets(t *testing.T) {
 		t.Fatal("expected topology from groups overlay")
 	}
 }
+
+// Declaring replicasets for one group says nothing about the other. A cluster
+// that lists only its storage shards used to lose its routers: the router
+// count came out as zero, the rendered config had a routers group without a
+// replicaset, and the new pods refused to start.
+func TestTopologySpecFromHierarchy_OneDeclaredGroupKeepsTheDefaultsOfTheOther(t *testing.T) {
+	t.Parallel()
+	declare := func(group string, replicasets ...string) map[string]any {
+		rs := map[string]any{}
+		for _, name := range replicasets {
+			rs[name] = map[string]any{"instances": map[string]any{name + "-0": map[string]any{}}}
+		}
+		return map[string]any{group: map[string]any{"replicasets": rs}}
+	}
+	t.Run("storages only", func(t *testing.T) {
+		t.Parallel()
+		topo, ok := TopologySpecFromHierarchy(sdktypes.ConfigHierarchy{Groups: declare("storages", "a", "b")})
+		if !ok || topo.StorageShards != 2 {
+			t.Fatalf("topo = %+v ok=%v", topo, ok)
+		}
+		if !topo.RouterEnabled || topo.RouterShards != 1 || topo.RouterReplicas != 1 {
+			t.Fatalf("routers must stay at one replicaset of one instance, got %+v", topo)
+		}
+	})
+	t.Run("routers only", func(t *testing.T) {
+		t.Parallel()
+		topo, ok := TopologySpecFromHierarchy(sdktypes.ConfigHierarchy{Groups: declare("routers", "r")})
+		if !ok || topo.RouterShards != 1 || !topo.RouterEnabled {
+			t.Fatalf("topo = %+v ok=%v", topo, ok)
+		}
+		if topo.StorageShards != 1 || topo.StorageReplicas != 1 {
+			t.Fatalf("storages must stay at one shard of one instance, got %+v", topo)
+		}
+	})
+}

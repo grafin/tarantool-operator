@@ -42,6 +42,9 @@ func TtCluster() ttcontroller.ClusterWiring {
 		}),
 		ttcontroller.WatchGroup(&tarantoolv1alpha1.TarantoolStorage{}, groupClusterName),
 		ttcontroller.WatchGroup(&tarantoolv1alpha1.TarantoolRouters{}, groupClusterName),
+		// The product CR carries the backup schedule, the spaces and the external
+		// replication. It has the name of the TtCluster it belongs to.
+		ttcontroller.WatchGroup(&tarantoolv1alpha1.TarantoolCluster{}, groupClusterName),
 	)
 }
 
@@ -51,6 +54,8 @@ func groupClusterName(obj client.Object) string {
 		return o.Spec.ClusterName
 	case *tarantoolv1alpha1.TarantoolRouters:
 		return o.Spec.ClusterName
+	case *tarantoolv1alpha1.TarantoolCluster:
+		return o.Name
 	default:
 		return ""
 	}

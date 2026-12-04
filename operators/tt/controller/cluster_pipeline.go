@@ -8,6 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	ttv2alpha1 "tarantool-operator/operators/tt/api/v2alpha1"
 	sdkcluster "tarantool-operator/pkg/sdk/cluster"
@@ -33,6 +34,7 @@ func (r *ClusterPipelineRunner) Reconcile(ctx context.Context, req ctrl.Request,
 	if cluster == nil {
 		return ctrl.Result{}, nil
 	}
+	log.FromContext(ctx).V(1).Info("reconcile cluster", "name", cluster.Name)
 	h, pending, err := r.buildHandle(ctx, cluster)
 	if err != nil {
 		return ctrl.Result{}, err

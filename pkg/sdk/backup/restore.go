@@ -121,8 +121,13 @@ func restoreMemberJobName(h *cluster.Handle, prefix string, shard, replica int) 
 	return fmt.Sprintf("%s-%d-%d", restoreJobName(h, prefix), shard, replica)
 }
 
-func restoreScriptCMName(h *cluster.Handle) string {
-	return h.Instance() + "-restore-script"
+// restoreScriptCMName names the script ConfigMap of one restore. A ConfigMap
+// has a single controller owner, so each TarantoolRestore needs its own.
+func restoreScriptCMName(h *cluster.Handle, opts RestoreOptions) string {
+	if opts.Owner == nil {
+		return h.Instance() + "-restore-script"
+	}
+	return h.Instance() + "-" + opts.Owner.GetName() + "-restore-script"
 }
 
 // Reconcile drains storage pods, restores each member PVC via its own Job, then marks done.
@@ -375,7 +380,7 @@ func (m *RestoreManager) ensureStoragePodsGone(ctx context.Context, h *cluster.H
 
 func (m *RestoreManager) ensureRestoreScript(ctx context.Context, h *cluster.Handle, opts RestoreOptions) error {
 	owner := opts.owner(h)
-	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: restoreScriptCMName(h), Namespace: h.Namespace()}}
+	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: restoreScriptCMName(h, opts), Namespace: h.Namespace()}}
 	_, err := controllerutil.CreateOrUpdate(ctx, m.Client, cm, func() error {
 		if err := controllerutil.SetControllerReference(owner, cm, m.Scheme); err != nil {
 			return err
@@ -401,7 +406,7 @@ func (m *RestoreManager) buildRestoreMemberJob(
 		Name: "restore-script",
 		VolumeSource: corev1.VolumeSource{
 			ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{Name: restoreScriptCMName(h)},
+				LocalObjectReference: corev1.LocalObjectReference{Name: restoreScriptCMName(h, opts)},
 				DefaultMode:          &mode,
 			},
 		},

@@ -53,7 +53,12 @@ func TopologySpecFromHierarchy(hier sdktypes.ConfigHierarchy) (sdktypes.Topology
 	if !stOK && !rtOK {
 		return sdktypes.TopologySpec{}, false
 	}
-	out := sdktypes.TopologySpec{StorageReplicas: 1, RouterReplicas: 1}
+	// A group that the config does not declare keeps one replicaset of one
+	// instance. Declaring one group says nothing about the other.
+	out := sdktypes.TopologySpec{
+		StorageShards: 1, StorageReplicas: 1,
+		RouterEnabled: true, RouterShards: 1, RouterReplicas: 1,
+	}
 	if stOK {
 		out.StorageShards = st.ReplicasetCount
 		if st.ReplicaCount > 0 {
@@ -61,7 +66,6 @@ func TopologySpecFromHierarchy(hier sdktypes.ConfigHierarchy) (sdktypes.Topology
 		}
 	}
 	if rtOK {
-		out.RouterEnabled = true
 		out.RouterShards = rt.ReplicasetCount
 		if rt.ReplicaCount > 0 {
 			out.RouterReplicas = rt.ReplicaCount

@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	batchv1 "k8s.io/api/batch/v1"
@@ -131,3 +132,51 @@ func TestRestore_KeepsStorageHeldWhenAMemberJobFails(t *testing.T) {
 	}
 }
 
+// A ConfigMap has one controller owner. With a name shared by every restore of
+// a cluster, the second TarantoolRestore failed with "already owned by another
+// controller" and never ran.
+func TestRestore_EachOwnerGetsItsOwnScriptConfigMap(t *testing.T) {
+	t.Parallel()
+	h := liveRestoreHandle()
+	r1 := &corev1.Secret{}
+	r1.SetName("r1")
+	r1.SetNamespace(h.Namespace())
+	r2 := &corev1.Secret{}
+	r2.SetName("r2")
+	r2.SetNamespace(h.Namespace())
+	m, c := restoreFixture(t, h, interceptor.Funcs{}, r1, r2)
+	ctx := context.Background()
+
+	for _, owner := range []client.Object{r1, r2} {
+		if err := m.ensureRestoreScript(ctx, h, RestoreOptions{Owner: owner}); err != nil {
+			t.Fatalf("owner %s: %v", owner.GetName(), err)
+		}
+	}
+	if restoreScriptCMName(h, RestoreOptions{Owner: r1}) == restoreScriptCMName(h, RestoreOptions{Owner: r2}) {
+		t.Fatal("two restores share one script ConfigMap name")
+	}
+	var list corev1.ConfigMapList
+	if err := c.List(ctx, &list, client.InNamespace(h.Namespace())); err != nil {
+		t.Fatal(err)
+	}
+	scripts := 0
+	for _, cm := range list.Items {
+		if strings.HasSuffix(cm.Name, "-restore-script") {
+			scripts++
+		}
+	}
+	if scripts != 2 {
+		t.Fatalf("want 2 script ConfigMaps, got %d", scripts)
+	}
+}
+
+func TestBackup_EachOwnerGetsItsOwnScriptConfigMap(t *testing.T) {
+	t.Parallel()
+	h := testHandle(func(*cluster.Handle) {})
+	b := &corev1.Secret{}
+	b.SetName("b2")
+	b.SetNamespace(h.Namespace())
+	if scriptsConfigMapName(h, Target{Owner: b}) == scriptsConfigMapName(h, Target{}) {
+		t.Fatal("a one-shot backup must not share the CronJob script ConfigMap")
+	}
+}

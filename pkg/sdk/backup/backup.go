@@ -113,8 +113,14 @@ func ModeCronJobName(h *cluster.Handle, mode string) string {
 	return h.Instance() + "-backup-" + mode
 }
 
-func scriptsConfigMapName(h *cluster.Handle) string {
-	return h.Instance() + scriptCMSuffix
+// scriptsConfigMapName names the script ConfigMap of one owner. The ConfigMap
+// has a single controller owner, so each one-shot TarantoolBackup gets its own
+// and the scheduled CronJob keeps the cluster-wide name.
+func scriptsConfigMapName(h *cluster.Handle, target Target) string {
+	if target.Owner == nil {
+		return h.Instance() + scriptCMSuffix
+	}
+	return h.Instance() + "-" + target.Owner.GetName() + scriptCMSuffix
 }
 
 // Reconcile ensures the full (box) backup CronJob and removes deprecated mode CronJobs.
@@ -176,7 +182,7 @@ func (m *Manager) deleteAllOwned(ctx context.Context, h *cluster.Handle, target 
 			return err
 		}
 	}
-	return m.deleteNamed(ctx, h, target, scriptsConfigMapName(h))
+	return m.deleteNamed(ctx, h, target, scriptsConfigMapName(h, target))
 }
 
 func (m *Manager) deleteMode(ctx context.Context, h *cluster.Handle, target Target, mode string) error {
@@ -202,7 +208,7 @@ func (m *Manager) deleteNamed(ctx context.Context, h *cluster.Handle, _ Target, 
 }
 
 func (m *Manager) ensureScriptsConfigMap(ctx context.Context, h *cluster.Handle, target Target) error {
-	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: scriptsConfigMapName(h), Namespace: h.Namespace()}}
+	cm := &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: scriptsConfigMapName(h, target), Namespace: h.Namespace()}}
 	owner := target.owner(h)
 	_, err := controllerutil.CreateOrUpdate(ctx, m.Client, cm, func() error {
 		if err := controllerutil.SetControllerReference(owner, cm, m.Scheme); err != nil {
@@ -265,7 +271,7 @@ func (m *Manager) ensureModeCronJob(
 		cj.Spec.SuccessfulJobsHistoryLimit = int32Ptr(1)
 		cj.Spec.FailedJobsHistoryLimit = int32Ptr(1)
 		ttl := jobs.TTLAfterFinished
-		vols, mounts, env, err := m.orchestratorPodAssets(ctx, h, image, shards, rf, mode, rt)
+		vols, mounts, env, err := m.orchestratorPodAssets(ctx, h, image, shards, rf, mode, rt, target)
 		if err != nil {
 			return err
 		}
@@ -307,6 +313,7 @@ func (m *Manager) orchestratorPodAssets(
 	shards, rf int,
 	mode string,
 	rt modeRuntime,
+	target Target,
 ) ([]corev1.Volume, []corev1.VolumeMount, []corev1.EnvVar, error) {
 	spec := h.Ops.Backup
 	instance := h.Instance()
@@ -314,7 +321,7 @@ func (m *Manager) orchestratorPodAssets(
 		Name: "backup-script",
 		VolumeSource: corev1.VolumeSource{
 			ConfigMap: &corev1.ConfigMapVolumeSource{
-				LocalObjectReference: corev1.LocalObjectReference{Name: scriptsConfigMapName(h)},
+				LocalObjectReference: corev1.LocalObjectReference{Name: scriptsConfigMapName(h, target)},
 				DefaultMode:          int32Ptr(0o555),
 			},
 		},
@@ -335,7 +342,7 @@ func (m *Manager) orchestratorPodAssets(
 		{Name: "S3_PREFIX", Value: ""},
 		{Name: "S3_SECRET", Value: spec.S3SecretRef},
 		{Name: "CREDENTIALS_SECRET", Value: cred},
-		{Name: "SCRIPTS_CM", Value: scriptsConfigMapName(h)},
+		{Name: "SCRIPTS_CM", Value: scriptsConfigMapName(h, target)},
 		{Name: "JOBS_IMAGE", Value: image},
 		{Name: "JOBS_SA", Value: jobs.ServiceAccountName(h.Object)},
 		{Name: "WAL_ENABLED", Value: walEnabled},
@@ -482,7 +489,7 @@ func (m *Manager) ReconcileOneShot(ctx context.Context, h *cluster.Handle, image
 		return res, err
 	}
 	rt := modeRuntimeFor(spec, ModeBox)
-	vols, mounts, env, err := m.orchestratorPodAssets(ctx, h, image, shards, rf, ModeBox, rt)
+	vols, mounts, env, err := m.orchestratorPodAssets(ctx, h, image, shards, rf, ModeBox, rt, target)
 	if err != nil {
 		return res, err
 	}

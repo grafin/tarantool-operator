@@ -333,12 +333,12 @@ YAML
 # Evaluate Lua on the storage instance of the backup cluster, using the
 # admin credential the pod already holds in its own environment.
 storage_eval() {
-  local body="$1"
+  local body="$1" pod="${2:-storages-001-0}" svc="${3:-storages-001}"
   {
     printf 'local nb = require("net.box")\n'
-    printf 'local c = nb.connect("storages-001-0.storages-001:3301", {user = "admin", password = os.getenv("TT_ADMIN_CRED")})\n'
+    printf 'local c = nb.connect("%s.%s:3301", {user = "admin", password = os.getenv("TT_ADMIN_CRED")})\n' "$pod" "$svc"
     printf 'print(require("json").encode({c:eval([==[%s]==])}))\nos.exit()\n' "$body"
-  } | "${K[@]}" -n "$BACKUP_NS" exec -i storages-001-0 -c tarantool -- sh -c 'cat > /tmp/eval.lua; tarantool -e "dofile(\"/tmp/eval.lua\")" 2>&1'
+  } | "${K[@]}" -n "$BACKUP_NS" exec -i "$pod" -c tarantool -- sh -c 'cat > /tmp/eval.lua; tarantool -e "dofile(\"/tmp/eval.lua\")" 2>&1'
 }
 
 backup_phase() { "${K[@]}" -n "$BACKUP_NS" get tarantoolbackup b1 -o jsonpath='{.status.phase}' 2>/dev/null; }
@@ -349,14 +349,18 @@ backup_objects_exist() {
   grep -q "manifest.json" <<<"$files" && grep -q "\.snap" <<<"$files"
 }
 
-scenario_backup() {
-  log "scenario: a one-shot TarantoolBackup copies the storage files to S3"
-  install_s3_stand
+install_backup_cluster() {
   "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$BACKUP_NS" \
     -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
     --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
     --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
-    --set storage.persistence.storageClassName="$STORAGE_CLASS" >/dev/null
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" "$@" >/dev/null
+}
+
+scenario_backup() {
+  log "scenario: a one-shot TarantoolBackup copies the storage files to S3"
+  install_s3_stand
+  install_backup_cluster
   wait_for "backup cluster Ready" ready_in "$BACKUP_NS"
   storage_eval "box.schema.space.create('e2e', {if_not_exists=true}); box.space.e2e:create_index('pk', {if_not_exists=true}); box.space.e2e:replace({1, 'kept'}); return true" >/dev/null
   "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<'YAML'
@@ -373,6 +377,74 @@ YAML
   # box.backup must be released, or the next backup fails with "already in progress".
   storage_eval "box.backup.start(); box.backup.stop(); return true" | grep -q "true" || fail "box.backup is still held after the backup"
   restore_into_the_running_cluster
+  scheduled_backup_runs
+}
+
+scheduled_objects_exist() {
+  "${K[@]}" -n "$BACKUP_NS" exec deploy/s3 -- find /data/backups/scheduled -name manifest.json 2>/dev/null | grep -q manifest.json
+}
+cronjob_exists() { [[ -n "$("${K[@]}" -n "$BACKUP_NS" get cronjob -o name 2>/dev/null)" ]]; }
+
+# The schedule on the cluster spec is a CronJob. Run it every minute and wait for a run.
+scheduled_backup_runs() {
+  log "scenario: the scheduled backup on the cluster spec runs and writes to S3"
+  install_backup_cluster --set backup.destination=s3://backups/scheduled --set backup.s3SecretName=demo-s3 \
+    --set backup.boxBackup.enabled=true --set 'backup.boxBackup.schedule=* * * * *'
+  wait_for "the backup CronJob" cronjob_exists
+  wait_for "a scheduled run in the bucket" scheduled_objects_exist
+  restore_two_shards
+}
+
+shard_rows() { storage_eval "return box.space.e2e:select()" "$1" "${1%-0}" 2>/dev/null; }
+both_shards_as_backed_up() {
+  [[ "$(shard_rows storages-001-0)" == '[[[1,"a"]]]' && "$(shard_rows storages-002-0)" == '[[[1,"b"]]]' ]]
+}
+second_shard_ready() { pod_ready_in "$BACKUP_NS" storages-002-0 && ready_in "$BACKUP_NS"; }
+named_phase() { "${K[@]}" -n "$BACKUP_NS" get "$1" "$2" -o jsonpath='{.status.phase}' 2>/dev/null; }
+b2_succeeded() { [[ "$(named_phase tarantoolbackup b2)" == Succeeded ]]; }
+r2_succeeded() { [[ "$(named_phase tarantoolrestore r2)" == Succeeded ]]; }
+
+# Two shards: back up both, change both, restore, and expect each shard to get
+# its own rows back.
+restore_two_shards() {
+  log "scenario: a restore of two shards brings each shard's own rows back"
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$BACKUP_NS" \
+    -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
+    -f "$ROOT/charts/tarantool-cluster/examples/two-shards.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" >/dev/null
+  wait_for "the second shard Ready" second_shard_ready
+  local pod label
+  for label in storages-001-0:a storages-002-0:b; do
+    pod="${label%%:*}"
+    storage_eval "box.schema.space.create('e2e', {if_not_exists=true}); box.space.e2e:create_index('pk', {if_not_exists=true}); box.space.e2e:replace({1, '${label#*:}'}); return true" "$pod" "${pod%-0}" >/dev/null
+  done
+  "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<'YAML'
+apiVersion: tarantool.example.org/v1alpha1
+kind: TarantoolBackup
+metadata: {name: b2}
+spec:
+  clusterName: demo
+  destination: s3://backups/shards
+  s3SecretRef: demo-s3
+YAML
+  wait_for "the two-shard backup" b2_succeeded
+  for pod in storages-001-0 storages-002-0; do
+    storage_eval "box.space.e2e:replace({1, 'changed'}); box.space.e2e:replace({2, 'extra'}); return true" "$pod" "${pod%-0}" >/dev/null
+  done
+  "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<'YAML'
+apiVersion: tarantool.example.org/v1alpha1
+kind: TarantoolRestore
+metadata: {name: r2}
+spec:
+  clusterName: demo
+  destination: s3://backups/shards
+  s3SecretRef: demo-s3
+YAML
+  wait_for "the two-shard restore" r2_succeeded
+  wait_for "the storage to be released" storage_not_held
+  wait_for "both shards to hold their own backed up rows" both_shards_as_backed_up
 }
 
 restore_phase() { "${K[@]}" -n "$BACKUP_NS" get tarantoolrestore r1 -o jsonpath='{.status.phase}' 2>/dev/null; }

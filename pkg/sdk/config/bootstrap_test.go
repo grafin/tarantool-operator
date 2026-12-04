@@ -140,6 +140,11 @@ func TestIsBootstrapRetryable(t *testing.T) {
 	if !isBootstrapRetryable(fmt.Errorf("dial tcp: connection refused")) {
 		t.Fatal("connect errors should retry")
 	}
+	// The router reloads its config after a topology change. For a moment
+	// vshard.router has no bootstrap function, and the cluster is healthy.
+	if !isBootstrapRetryable(fmt.Errorf("vshard bootstrap: eval:3: attempt to call field 'bootstrap' (a nil value)")) {
+		t.Fatal("a router that is still configuring must be retried")
+	}
 	if isBootstrapRetryable(fmt.Errorf("permission denied")) {
 		t.Fatal("fatal errors should not retry")
 	}

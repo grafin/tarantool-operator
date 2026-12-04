@@ -6,6 +6,7 @@ import (
 	"context"
 
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	sdktypes "tarantool-operator/pkg/sdk/types"
@@ -30,22 +31,34 @@ func (r *Reconciler) Reconcile(ctx context.Context, h *cluster.Handle) (ctrl.Res
 		return ctrl.Result{}, err
 	}
 	img := jobsImage(opt, h)
+	// stopped names the phase that ended the pass, so a pass that ends without a
+	// status change can still be traced with --zap-log-level=debug.
+	stopped := "complete"
+	log.FromContext(ctx).V(1).Info("pipeline pass started")
+	defer func() {
+		log.FromContext(ctx).V(1).Info("pipeline pass ended", "phase", stopped)
+	}()
 
 	if res, done, err := reconcileRestoreEarlyPhase(ctx, opt, h, img); done {
+		stopped = "restore"
 		return res, err
 	}
 	wr, res, done, err := reconcileWorkloadsPhase(ctx, opt, h)
 	if done {
+		stopped = "workloads"
 		return res, err
 	}
 	if res, done, err := reconcileConfigPostPhase(ctx, opt, h, img, wr); done {
+		stopped = "config-post"
 		return res, err
 	}
 	if res, done, err := reconcileAddonsPhase(ctx, opt, h); done {
+		stopped = "addons"
 		return res, err
 	}
 	if wr != nil {
 		if err := reportReady(ctx, opt, h); err != nil {
+			stopped = "report-ready"
 			return ctrl.Result{}, err
 		}
 	}

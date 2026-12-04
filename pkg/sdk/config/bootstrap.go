@@ -64,6 +64,8 @@ func isBootstrapRetryable(err error) bool {
 	for _, sub := range []string{
 		"connect", "connection refused", "no such host", "i/o timeout",
 		"router not ready", "router status", "not connected",
+		// vshard.router has no bootstrap function while the router reloads its config.
+		"attempt to call field 'bootstrap'",
 	} {
 		if strings.Contains(msg, sub) {
 			return true

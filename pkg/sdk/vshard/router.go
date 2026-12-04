@@ -119,12 +119,9 @@ return info.status or 'unknown'
 	for i := 0; i < defaultAttempts; i++ {
 		raw, err := cli.Eval(ctx, lua)
 		if err == nil {
-			status, serr := evalString(raw)
-			if serr == nil {
-				last = status
-				if routerStatusActive(status) {
-					return nil
-				}
+			last = routerStatusFromEval(raw)
+			if routerStatusActive(last) {
+				return nil
 			}
 		}
 		if i+1 < defaultAttempts {
@@ -152,23 +149,48 @@ func Rebalance(ctx context.Context, cli *iproto.Client) error {
 func routerStatusActive(status string) bool {
 	s := strings.ToLower(strings.TrimSpace(status))
 	switch s {
-	case "green", "active", "ok", "unknown":
+	case statusGreen, statusYellow, "active", "ok", statusUnknown:
 		return true
 	default:
 		return s != "" && strings.ContainsAny(s, "0123456789")
 	}
 }
 
-func evalString(raw any) (string, error) {
+// routerStatusFromEval turns the eval result into a status name. vshard
+// reports router.info().status as a number: 0 green, 1 yellow, 2 orange, 3 red.
+const (
+	statusGreen   = "green"
+	statusUnknown = "unknown"
+	statusYellow  = "yellow"
+)
+
+func routerStatusFromEval(raw any) string {
 	switch v := raw.(type) {
-	case string:
-		return v, nil
 	case []any:
 		if len(v) == 0 {
-			return "", fmt.Errorf("empty eval response")
+			return statusUnknown
 		}
-		return evalString(v[0])
+		return routerStatusFromEval(v[0])
+	case string:
+		return v
+	case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
+		return routerStatusName(fmt.Sprint(v))
 	default:
-		return "", fmt.Errorf("unexpected eval type %T", raw)
+		return statusUnknown
+	}
+}
+
+func routerStatusName(n string) string {
+	switch n {
+	case "0":
+		return statusGreen
+	case "1":
+		return statusYellow
+	case "2":
+		return "orange"
+	case "3":
+		return "red"
+	default:
+		return statusUnknown
 	}
 }
