@@ -236,7 +236,6 @@ type ConfigHierarchy struct {
 // Products map CR → ConfigDesire in adapt; ProductHooks supply product-only collectors.
 type ConfigDesire struct {
 	Failover          FailoverMode
-	ManualLeaders     map[string]string
 	BootstrapStrategy string
 	BootstrapEnabled  bool
 	Hierarchy         ConfigHierarchy

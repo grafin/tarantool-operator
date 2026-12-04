@@ -68,7 +68,7 @@ func CollectIprotoInstances(h *cluster.Handle, _ sdktypes.ProductHooks) map[stri
 				groups["routers"] = g
 			}
 		} else {
-			groups["routers"] = buildIprotoGroupMap("routers", "replicaset-router", rs, rf, ssl)
+			groups["routers"] = buildIprotoGroupMap("routers", replicasetPrefixRouter, rs, rf, ssl)
 		}
 	}
 	ss, sr := topology.StorageShardsRF(h.Plat.Topology)
@@ -77,7 +77,7 @@ func CollectIprotoInstances(h *cluster.Handle, _ sdktypes.ProductHooks) map[stri
 			groups["storages"] = g
 		}
 	} else if ss > 0 && sr > 0 {
-		groups["storages"] = buildIprotoGroupMap("storages", "replicaset-storage", ss, sr, ssl)
+		groups["storages"] = buildIprotoGroupMap("storages", replicasetPrefixStorage, ss, sr, ssl)
 	}
 	return map[string]any{yamlKeyGroups: groups}
 }
@@ -99,9 +99,9 @@ func buildTopologyGroupMap(
 ) map[string]any {
 	g := buildTopologyGroupMetadata(h, hooks, group, storage)
 	replicasets := ensureMap(g, yamlKeyReplicasets)
-	rsPrefix := "replicaset-router"
+	rsPrefix := replicasetPrefixRouter
 	if storage {
-		rsPrefix = "replicaset-storage"
+		rsPrefix = replicasetPrefixStorage
 	}
 	for s := 0; s < shards; s++ {
 		rsK8s := sdknaming.ReplicasetName(groupKey, s+1)
@@ -110,11 +110,7 @@ func buildTopologyGroupMap(
 			insts[sdknaming.InstanceName(rsK8s, r)] = map[string]any{}
 		}
 		rsName := fmt.Sprintf("%s-%d", rsPrefix, s)
-		rsCfg := map[string]any{yamlKeyInstances: insts}
-		if leader := manualLeader(h, groupKey, rsName); leader != "" {
-			rsCfg["leader"] = leader
-		}
-		replicasets[rsName] = rsCfg
+		replicasets[rsName] = map[string]any{yamlKeyInstances: insts}
 	}
 	return g
 }

@@ -44,11 +44,19 @@ func EnumerateStorageMembers(h *cluster.Handle) ([]StorageMember, error) {
 // BootstrapStoragePod returns the first storage pod used for restore-creds console.
 func BootstrapStoragePod(h *cluster.Handle) string {
 	members, err := EnumerateStorageMembers(h)
-	if err != nil || len(members) == 0 {
-		pod, _ := sdknaming.StoragePod(0, 0)
-		return pod
+	if err != nil {
+		// A cluster without a storage topology still has a first pod name.
+		return firstStoragePod()
+	}
+	if len(members) == 0 {
+		return firstStoragePod()
 	}
 	return members[0].PodName
+}
+
+func firstStoragePod() string {
+	pod, _ := sdknaming.StoragePod(0, 0)
+	return pod
 }
 
 // BackupTargetsEnv encodes backup targets for the orchestrator script.

@@ -143,7 +143,11 @@ func TestTtReplicaset_ClusterResumeRequeuesItsReplicasets(t *testing.T) {
 	}
 	c := fake.NewClientBuilder().WithScheme(pauseScheme(t)).
 		WithIndex(&ttv2alpha1.TtReplicaset{}, ttClusterIndexName, func(o client.Object) []string {
-			return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+			rs, _ := o.(*ttv2alpha1.TtReplicaset)
+			if rs == nil {
+				return nil
+			}
+			return []string{rs.Spec.ClusterName}
 		}).
 		WithObjects(mk("s-0", "demo"), mk("s-1", "demo"), mk("o-0", "other")).Build()
 	r := &TtReplicasetReconciler{Client: c}
@@ -322,7 +326,11 @@ func TestAggregateReplicasetStatus_OrderIsStable(t *testing.T) {
 	c := fake.NewClientBuilder().WithScheme(pauseScheme(t)).
 		WithStatusSubresource(&ttv2alpha1.TtCluster{}).
 		WithIndex(&ttv2alpha1.TtReplicaset{}, ttClusterIndexName, func(o client.Object) []string {
-			return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+			rs, _ := o.(*ttv2alpha1.TtReplicaset)
+			if rs == nil {
+				return nil
+			}
+			return []string{rs.Spec.ClusterName}
 		}).
 		WithObjects(pausedTt("demo", false),
 			replicasetOf("storages-002", "storages"), replicasetOf("storages-001", "storages"),
@@ -365,7 +373,11 @@ func TestAggregateReplicasetStatus_OnlyWithdrawsReady(t *testing.T) {
 		c := fake.NewClientBuilder().WithScheme(pauseScheme(t)).
 			WithStatusSubresource(&ttv2alpha1.TtCluster{}, &ttv2alpha1.TtReplicaset{}).
 			WithIndex(&ttv2alpha1.TtReplicaset{}, ttClusterIndexName, func(o client.Object) []string {
-				return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+				rs, _ := o.(*ttv2alpha1.TtReplicaset)
+				if rs == nil {
+					return nil
+				}
+				return []string{rs.Spec.ClusterName}
 			}).
 			WithObjects(pausedTt("demo", false), rs).Build()
 		return &TtClusterReconciler{Client: c, Scheme: c.Scheme()}, c

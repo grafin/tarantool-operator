@@ -37,31 +37,31 @@ external:
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := h.Groups["storages"].(map[string]any)["replicasets"].(map[string]any)
+	st := mapAt(t, mapAt(t, h.Groups, "storages"), "replicasets")
 	if got := keysOf(st); !reflect.DeepEqual(got, []string{"replicaset-storage-0", "replicaset-storage-1"}) {
 		t.Fatalf("storage replicasets = %v", got)
 	}
 	// Natural order: 2 sorts before 10.
-	first := st["replicaset-storage-0"].(map[string]any)
-	insts := first["instances"].(map[string]any)
+	first := mapAt(t, st, "replicaset-storage-0")
+	insts := mapAt(t, first, "instances")
 	if got := keysOf(insts); !reflect.DeepEqual(got, []string{"storages-001-0", "storages-001-1"}) {
 		t.Fatalf("first replicaset instances = %v", got)
 	}
 	if first["leader"] != "storages-001-1" {
 		t.Fatalf("leader not remapped: %v", first["leader"])
 	}
-	if insts["storages-001-1"].(map[string]any)["iproto"] == nil {
+	if mapAt(t, insts, "storages-001-1")["iproto"] == nil {
 		t.Fatal("per-instance settings were lost")
 	}
-	second := st["replicaset-storage-1"].(map[string]any)["instances"].(map[string]any)
+	second := mapAt(t, mapAt(t, st, "replicaset-storage-1"), "instances")
 	if got := keysOf(second); !reflect.DeepEqual(got, []string{"storages-002-0"}) {
 		t.Fatalf("second replicaset instances = %v", got)
 	}
-	rt := h.Groups["routers"].(map[string]any)["replicasets"].(map[string]any)
-	if got := keysOf(rt["replicaset-router-0"].(map[string]any)["instances"].(map[string]any)); !reflect.DeepEqual(got, []string{"routers-001-0"}) {
+	rt := mapAt(t, mapAt(t, h.Groups, "routers"), "replicasets")
+	if got := keysOf(mapAt(t, mapAt(t, rt, "replicaset-router-0"), "instances")); !reflect.DeepEqual(got, []string{"routers-001-0"}) {
 		t.Fatalf("router instances = %v", got)
 	}
-	ext := h.Groups["external"].(map[string]any)["replicasets"].(map[string]any)
+	ext := mapAt(t, mapAt(t, h.Groups, "external"), "replicasets")
 	if _, ok := ext["peer"]; !ok {
 		t.Fatalf("a group the operator does not own must keep its names, got %v", keysOf(ext))
 	}
@@ -73,5 +73,15 @@ func keysOf(m map[string]any) []string {
 		out = append(out, k)
 	}
 	sortNatural(out)
+	return out
+}
+
+// mapAt returns m[key] as a map, failing the test when it is not one.
+func mapAt(t *testing.T, m map[string]any, key string) map[string]any {
+	t.Helper()
+	out, ok := m[key].(map[string]any)
+	if !ok {
+		t.Fatalf("%q is not a map: %v", key, m[key])
+	}
 	return out
 }

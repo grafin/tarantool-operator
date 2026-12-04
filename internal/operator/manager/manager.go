@@ -54,7 +54,7 @@ type managerFlags struct {
 }
 
 // Run starts the lifecycle operator manager process.
-func Run(cfg Config) {
+func Run(_ Config) {
 	f := parseManagerFlags()
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&f.zapOpts)))
 
@@ -206,7 +206,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, f managerFlags) erro
 		Pipeline:                    pipeline,
 		DefaultJobsImage:            f.jobsImage,
 		DefaultInstanceManagerImage: f.imImage,
-		ManagedProduct:              "tarantool",
+		ManagedProduct:              tarantooladapt.ProductTarantool,
 	}).SetupWithManager(ctx, mgr); err != nil {
 		return fmt.Errorf("TtCluster: %w", err)
 	}
@@ -214,7 +214,7 @@ func setupReconciler(ctx context.Context, mgr ctrl.Manager, f managerFlags) erro
 		Client:                      mgr.GetClient(),
 		Scheme:                      mgr.GetScheme(),
 		DefaultInstanceManagerImage: f.imImage,
-		ManagedProduct:              "tarantool",
+		ManagedProduct:              tarantooladapt.ProductTarantool,
 		Wiring:                      controller.TtReplicasetWiring(),
 	}).SetupWithManager(ctx, mgr); err != nil {
 		return fmt.Errorf("TtReplicaset: %w", err)

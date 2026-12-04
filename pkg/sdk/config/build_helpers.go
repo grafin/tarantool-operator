@@ -1,8 +1,6 @@
 package config
 
 import (
-	"strings"
-
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/tt"
 	sdktypes "tarantool-operator/pkg/sdk/types"
@@ -129,15 +127,4 @@ func replicationFailover(h *cluster.Handle) string {
 		return failoverElection
 	}
 	return failoverElection
-}
-
-func manualLeader(h *cluster.Handle, group, replicaset string) string {
-	if replicationFailover(h) != failoverManual {
-		return ""
-	}
-	if h.Config.ManualLeaders == nil {
-		return ""
-	}
-	key := group + "/" + replicaset
-	return strings.TrimSpace(h.Config.ManualLeaders[key])
 }

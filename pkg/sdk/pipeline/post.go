@@ -67,7 +67,7 @@ func reconcilePost(ctx context.Context, opt sdktypes.PipelineOptions, h *cluster
 
 func reconcilePostConfigRestart(ctx context.Context, wr *workload.Reconciler, h *cluster.Handle) (postStep, error) {
 	var step postStep
-	cfgRes, err := wr.ReconcileConfigRestart(ctx, h) //nolint:staticcheck // workload facade delegates to config.Reconciler
+	cfgRes, err := wr.ReconcileConfigRestart(ctx, h)
 	if err != nil {
 		return step, fmt.Errorf("config restart: %w", err)
 	}

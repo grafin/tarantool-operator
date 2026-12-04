@@ -4,8 +4,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	"tarantool-operator/pkg/sdk/cluster"
-	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/tt"
+	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
 // applyElectionPreStop adds a best-effort demote hook before SIGTERM when replication.failover=election.

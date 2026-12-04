@@ -49,9 +49,7 @@ type TtReplicasetReconciler struct {
 
 // +kubebuilder:rbac:groups=tarantool.example.org,resources=ttreplicasets/finalizers,verbs=update
 
-func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (res ctrl.Result, err error) {
-	logger := log.FromContext(ctx).WithValues("ttreplicaset", req.NamespacedName)
-
+func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var rs ttv2alpha1.TtReplicaset
 	if gerr := r.Get(ctx, req.NamespacedName, &rs); gerr != nil {
 		if apierrors.IsNotFound(gerr) {
@@ -59,13 +57,20 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		}
 		return ctrl.Result{}, gerr
 	}
-	defer metrics.TrackReconcile("replicaset", &res, &err)()
+	start := time.Now()
+	res, err := r.reconcileLoaded(ctx, req, &rs)
+	metrics.ObserveReconcile("replicaset", metrics.ResultOf(res, err), time.Since(start))
+	return res, err
+}
+
+func (r *TtReplicasetReconciler) reconcileLoaded(ctx context.Context, req ctrl.Request, rs *ttv2alpha1.TtReplicaset) (ctrl.Result, error) {
+	logger := log.FromContext(ctx).WithValues("ttreplicaset", req.NamespacedName)
 
 	if !rs.DeletionTimestamp.IsZero() {
-		return r.reconcileDelete(ctx, &rs)
+		return r.reconcileDelete(ctx, rs)
 	}
 
-	paused, err := r.clusterPaused(ctx, &rs)
+	paused, err := r.clusterPaused(ctx, rs)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -74,7 +79,7 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, nil
 	}
 
-	h, role, persist, err := r.buildWorkloadContext(ctx, &rs)
+	h, role, persist, err := r.buildWorkloadContext(ctx, rs)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -83,7 +88,7 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{Requeue: true}, nil
 	}
 
-	overlay := podTemplateOverlay(&rs)
+	overlay := podTemplateOverlay(rs)
 	wr := &workload.Reconciler{
 		Client:                      r.Client,
 		Scheme:                      r.Scheme,
@@ -92,7 +97,7 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	rsEnsurer := &workload.ReplicasetEnsurer{Reconciler: wr}
 	if err := rsEnsurer.Reconcile(ctx, workload.ReplicasetWorkload{
 		Cluster:     h,
-		Owner:       &rs,
+		Owner:       rs,
 		Name:        rs.Name,
 		Group:       rs.Spec.Group,
 		Replicas:    rs.Spec.Replicas,
@@ -103,7 +108,7 @@ func (r *TtReplicasetReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, err
 	}
 
-	ready, err := r.countReadyPods(ctx, &rs, role)
+	ready, err := r.countReadyPods(ctx, rs, role)
 	if err != nil {
 		return ctrl.Result{}, err
 	}

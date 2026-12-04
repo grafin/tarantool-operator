@@ -5,12 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"tarantool-operator/pkg/sdk/cluster"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"tarantool-operator/pkg/sdk/workload/meta"
+
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func TestReplicationFailoverModes(t *testing.T) {
@@ -49,22 +50,6 @@ func TestBootstrapStrategy(t *testing.T) {
 	h.Config.BootstrapStrategy = "config"
 	if bootstrapStrategy(h) != "config" {
 		t.Fatal("custom")
-	}
-}
-
-func TestManualLeader(t *testing.T) {
-	t.Parallel()
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	if manualLeader(h, "storages", "replicaset-storage-0") != "" {
-		t.Fatal("election mode has no leader")
-	}
-	h.Config.Failover = sdktypes.FailoverManual
-	if manualLeader(h, "storages", "replicaset-storage-0") != "" {
-		t.Fatal("missing map")
-	}
-	h.Config.ManualLeaders = map[string]string{"storages/replicaset-storage-0": " demo-storage-0-0 "}
-	if manualLeader(h, "storages", "replicaset-storage-0") != "demo-storage-0-0" {
-		t.Fatal("trimmed leader")
 	}
 }
 

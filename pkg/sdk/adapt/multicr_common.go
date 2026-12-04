@@ -87,7 +87,6 @@ type ConfigDesireInput struct {
 	Failover          sdktypes.FailoverMode
 	BootstrapStrategy string
 	BootstrapEnabled  bool
-	ManualLeaders     map[string]string
 	Cluster           *ttv2alpha1.TtCluster
 	ProductConfig     *commonv1.NativeConfig
 	Groups            []NamedNativeConfig
@@ -109,7 +108,6 @@ func BuildConfigDesire(in ConfigDesireInput) sdktypes.ConfigDesire {
 		Failover:          failover,
 		BootstrapStrategy: strategy,
 		BootstrapEnabled:  in.BootstrapEnabled,
-		ManualLeaders:     in.ManualLeaders,
 	}
 	MergeClusterHierarchy(&cfg, clusterHierarchyInput(in.Cluster))
 	MergeProductNativeConfig(&cfg, in.ProductConfig)

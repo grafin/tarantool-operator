@@ -240,19 +240,7 @@ func (r *Reconciler) ensureReplicasetPod(
 	wantTrust, wantFP string,
 	gate *rollGate,
 ) error {
-	// A delete needs the roll gate and the budget. A granted delete marks the
-	// pod as down, so no second pod goes while the first one is away.
-	allowDelete := func() bool {
-		if !gate.allow(podName) {
-			r.markWorkloadsIncomplete()
-			return false
-		}
-		if !r.allowPodDelete() {
-			return false
-		}
-		gate.deleted(podName)
-		return true
-	}
+	allowDelete := r.deleteAllowance(gate, podName)
 	labels := replicasetPodLabels(rw, instance)
 	labels[LabelReplica] = fmt.Sprintf("%d", ordinal)
 	if role == RoleStorage {
@@ -263,26 +251,9 @@ func (r *Reconciler) ensureReplicasetPod(
 	if role == RoleRouter {
 		wantRes = routerResources(rw.Cluster)
 	}
-	if cached == nil {
-		// A pod with our name can exist without our labels. Find it before
-		// anything is created or deleted under that name.
-		got := &corev1.Pod{}
-		err := r.Client.Get(ctx, types.NamespacedName{Namespace: rw.Cluster.Namespace(), Name: podName}, got)
-		switch {
-		case err == nil:
-			cached = got
-		case !apierrors.IsNotFound(err):
-			return err
-		}
-	}
-	if cached != nil {
-		if !metav1.IsControlledBy(cached, rw.Owner) {
-			return fmt.Errorf("pod %s/%s exists and is not controlled by replicaset %s", cached.Namespace, cached.Name, rw.Name)
-		}
-		if cached.DeletionTimestamp != nil {
-			// The old pod is still terminating. Its deletion event requeues the replicaset.
-			return nil
-		}
+	cached, proceed, err := r.ownedPod(ctx, rw, podName, cached)
+	if err != nil || !proceed {
+		return err
 	}
 	wantSC := effectiveSecurityContext(rw.Cluster, rw.Overlay)
 	wantTmpl := podTemplateHash(rw, role)
@@ -321,6 +292,51 @@ func (r *Reconciler) ensureReplicasetPod(
 		return nil
 	}
 	return r.createReplicasetPod(ctx, rw, instance, role, ordinal, podName, labels, headless, wantTrust, wantFP)
+}
+
+// deleteAllowance returns the check a pod delete must pass: the roll gate and
+// the budget. A granted delete marks the pod as down, so no second pod goes
+// while the first one is away.
+func (r *Reconciler) deleteAllowance(gate *rollGate, podName string) func() bool {
+	return func() bool {
+		if !gate.allow(podName) {
+			r.markWorkloadsIncomplete()
+			return false
+		}
+		if !r.allowPodDelete() {
+			return false
+		}
+		gate.deleted(podName)
+		return true
+	}
+}
+
+// ownedPod finds the pod the replicaset wants under podName. A pod can exist
+// without our labels, so the cache is not enough: it is looked up by name
+// before anything is created or deleted under that name. proceed is false
+// when the pass must stop, because the pod is still terminating.
+func (r *Reconciler) ownedPod(ctx context.Context, rw ReplicasetWorkload, podName string, cached *corev1.Pod) (*corev1.Pod, bool, error) {
+	if cached == nil {
+		got := &corev1.Pod{}
+		err := r.Client.Get(ctx, types.NamespacedName{Namespace: rw.Cluster.Namespace(), Name: podName}, got)
+		switch {
+		case err == nil:
+			cached = got
+		case !apierrors.IsNotFound(err):
+			return nil, false, err
+		}
+	}
+	if cached == nil {
+		return nil, true, nil
+	}
+	if !metav1.IsControlledBy(cached, rw.Owner) {
+		return nil, false, fmt.Errorf("pod %s/%s exists and is not controlled by replicaset %s", cached.Namespace, cached.Name, rw.Name)
+	}
+	if cached.DeletionTimestamp != nil {
+		// The old pod is still terminating. Its deletion event requeues the replicaset.
+		return nil, false, nil
+	}
+	return cached, true, nil
 }
 
 func (r *Reconciler) createReplicasetPod(

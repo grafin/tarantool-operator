@@ -51,7 +51,7 @@ type TtClusterReconciler struct {
 // +kubebuilder:rbac:groups=tarantool.example.org,resources=ttreplicasets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors;prometheusrules,verbs=get;list;watch;create;update;patch;delete
 
-func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (res ctrl.Result, err error) {
+func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var cluster ttv2alpha1.TtCluster
 	if gerr := r.Get(ctx, req.NamespacedName, &cluster); gerr != nil {
 		if apierrors.IsNotFound(gerr) {
@@ -63,7 +63,14 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	if !clusterManagedBy(&cluster, r.ManagedProduct) {
 		return ctrl.Result{}, nil
 	}
-	defer metrics.TrackReconcile(metricsMode(&cluster), &res, &err)()
+	start := time.Now()
+	res, err := r.reconcileManaged(ctx, req, &cluster)
+	metrics.ObserveReconcile(metricsMode(&cluster), metrics.ResultOf(res, err), time.Since(start))
+	return res, err
+}
+
+// reconcileManaged runs a reconcile for a cluster this controller owns.
+func (r *TtClusterReconciler) reconcileManaged(ctx context.Context, req ctrl.Request, cluster *ttv2alpha1.TtCluster) (ctrl.Result, error) {
 	if platform.ReconciliationPaused(cluster.Annotations) {
 		return ctrl.Result{}, r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
 			st.Phase = ttPhasePaused
@@ -81,7 +88,7 @@ func (r *TtClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 			DefaultInstanceManagerImage: r.DefaultInstanceManagerImage,
 		}
 	}
-	return pipe.Reconcile(ctx, req, &cluster)
+	return pipe.Reconcile(ctx, req, cluster)
 }
 
 func (r *TtClusterReconciler) aggregateReplicasetStatus(ctx context.Context, req ctrl.Request, cluster *ttv2alpha1.TtCluster) error {
@@ -170,7 +177,7 @@ func metricsMode(cluster *ttv2alpha1.TtCluster) string {
 	return "tt"
 }
 
-func (r *TtClusterReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
+func (r *TtClusterReconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error {
 	if r.Scheme == nil {
 		r.Scheme = mgr.GetScheme()
 	}

@@ -46,8 +46,8 @@ func clusterManagedBy(cluster *ttv2alpha1.TtCluster, managedProduct string) bool
 	}
 	pid := productID(cluster)
 	switch managedProduct {
-	case "tarantool":
-		return pid == "" || pid == "tarantool"
+	case productTarantool:
+		return pid == "" || pid == productTarantool
 	default:
 		return pid == managedProduct
 	}

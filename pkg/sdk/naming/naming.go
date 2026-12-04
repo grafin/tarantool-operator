@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	CredentialsSecretSuffix    = "-tarantool-credentials"
+	CredentialsSecretSuffix    = "-tarantool-credentials" //nolint:gosec // a Secret name suffix, not a credential
 	TLSCertificateSecretSuffix = "-tls-certificate"
 )
 

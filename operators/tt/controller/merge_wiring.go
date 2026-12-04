@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	productTarantool    = "tarantool"
 	annProductTarantool = "tarantool.example.org/product"
 )
 
@@ -69,7 +70,7 @@ func productID(cluster *ttv2alpha1.TtCluster) string {
 	}
 	a := cluster.Annotations
 	for _, pair := range []struct{ key, id string }{
-		{annProductTarantool, "tarantool"},
+		{annProductTarantool, productTarantool},
 	} {
 		if strings.TrimSpace(a[pair.key]) == pair.id {
 			return pair.id

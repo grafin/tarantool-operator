@@ -10,12 +10,18 @@ import (
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
+// Prefixes of the replicaset names the operator generates in the config.
+const (
+	replicasetPrefixRouter  = "replicaset-router"
+	replicasetPrefixStorage = "replicaset-storage"
+)
+
 // operatorGroupPrefix maps a group the operator owns to the prefix of its
 // config replicaset names. Other groups, such as external replication peers,
 // keep the names the user wrote.
 var operatorGroupPrefix = map[string]string{
-	sdktypes.GroupRouters:  "replicaset-router",
-	sdktypes.GroupStorages: "replicaset-storage",
+	sdktypes.GroupRouters:  replicasetPrefixRouter,
+	sdktypes.GroupStorages: replicasetPrefixStorage,
 }
 
 // mapDeclaredTopology renames the replicasets and instances a user declares in
@@ -109,7 +115,7 @@ func naturalLess(a, b string) bool {
 	return len(a) < len(b)
 }
 
-func splitDigits(s string) (digits, rest string) {
+func splitDigits(s string) (string, string) {
 	i := 0
 	for i < len(s) && unicode.IsDigit(rune(s[i])) {
 		i++

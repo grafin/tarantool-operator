@@ -18,10 +18,10 @@ const AnnotationPodTemplateHash = platform.Domain + "/podTemplateHash"
 func podTemplateHash(rw ReplicasetWorkload, role string) string {
 	nodeSelector, tolerations, affinity := placement.ForRole(rw.Cluster.Plat, role)
 	raw, err := json.Marshal(struct {
-		Overlay      any
-		NodeSelector any
-		Tolerations  any
-		Affinity     any
+		Overlay      any `json:"overlay"`
+		NodeSelector any `json:"nodeSelector"`
+		Tolerations  any `json:"tolerations"`
+		Affinity     any `json:"affinity"`
 	}{rw.Overlay, nodeSelector, tolerations, affinity})
 	if err != nil {
 		// These are plain API types, so Marshal does not fail. A constant would

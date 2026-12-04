@@ -7,10 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	lifecycle "tarantool-operator/pkg/sdk/lifecycle"
-	"tarantool-operator/pkg/sdk/cluster"
-	sdktypes "tarantool-operator/pkg/sdk/types"
-	wl "tarantool-operator/pkg/sdk/workload"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -18,6 +14,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+	"tarantool-operator/pkg/sdk/cluster"
+	lifecycle "tarantool-operator/pkg/sdk/lifecycle"
+	sdktypes "tarantool-operator/pkg/sdk/types"
+	wl "tarantool-operator/pkg/sdk/workload"
 )
 
 func rebalanceHandle(appliedFP string, phase string) *cluster.Handle {

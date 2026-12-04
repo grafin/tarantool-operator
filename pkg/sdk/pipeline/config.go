@@ -34,7 +34,7 @@ func reconcileConfig(ctx context.Context, opt sdktypes.PipelineOptions, h *clust
 		return step, nil
 	}
 
-	if err := wr.ReconcileConfigPublish(ctx, h, jobsImage); err != nil { //nolint:staticcheck // workload facade delegates to config.Reconciler
+	if err := wr.ReconcileConfigPublish(ctx, h, jobsImage); err != nil {
 		return step, fmt.Errorf("config publish: %w", err)
 	}
 
@@ -50,7 +50,7 @@ func reconcileConfig(ctx context.Context, opt sdktypes.PipelineOptions, h *clust
 	}
 
 	if h.Hooks != nil && h.Hooks.BootstrapEnabled() {
-		bootInProgress, bootErr := wr.ReconcileBootstrap(ctx, h, jobsImage) //nolint:staticcheck // workload facade delegates to config.Reconciler
+		bootInProgress, bootErr := wr.ReconcileBootstrap(ctx, h, jobsImage)
 		if bootErr != nil {
 			return step, fmt.Errorf("bootstrap: %w", bootErr)
 		}

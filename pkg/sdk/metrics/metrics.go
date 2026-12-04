@@ -122,10 +122,3 @@ func ResultOf(res ctrl.Result, err error) string {
 		return ResultOK
 	}
 }
-
-// TrackReconcile times one Reconcile call. Use it as
-// defer metrics.TrackReconcile(mode, &res, &err)(), with named results.
-func TrackReconcile(mode string, res *ctrl.Result, err *error) func() {
-	start := time.Now()
-	return func() { ObserveReconcile(mode, ResultOf(*res, *err), time.Since(start)) }
-}

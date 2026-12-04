@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	lifecycle "tarantool-operator/pkg/sdk/lifecycle"
-	"tarantool-operator/pkg/sdk/instance"
-	sdktypes "tarantool-operator/pkg/sdk/types"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"tarantool-operator/pkg/sdk/instance"
+	lifecycle "tarantool-operator/pkg/sdk/lifecycle"
+	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
 func TestQuorumPreservedAfterDelete(t *testing.T) {

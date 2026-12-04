@@ -15,7 +15,7 @@ const (
 	recreateReasonTrustBundle        = "trust-bundle"
 	recreateReasonPodSecurityContext = "podSecurityContext"
 	recreateReasonResources          = "resources"
-	recreateReasonTLSSecret          = "tls-secret"
+	recreateReasonServerTLS          = "server-tls"
 	recreateReasonPodTemplate        = "pod-template"
 )
 
@@ -95,7 +95,7 @@ func appPodRecreateReason(
 	case appPodNeedsCentralConfigRecreate(existing, h):
 		return recreateReasonCentralConfig
 	case serverTLSSecretNeedsRecreate(existing, h):
-		return recreateReasonTLSSecret
+		return recreateReasonServerTLS
 	case trustBundlePodNeedsRecreate(existing, wantTrust, TrustBundleAutoReload(h)):
 		return recreateReasonTrustBundle
 	case instanceManagerPodNeedsRecreate(existing, imDefault):

@@ -23,7 +23,11 @@ func opsPauseClient(t *testing.T, objs ...client.Object) client.Client {
 	return fake.NewClientBuilder().WithScheme(deleteTestScheme(t)).
 		WithStatusSubresource(&tarantoolv1alpha1.TarantoolBackup{}, &tarantoolv1alpha1.TarantoolRestore{}).
 		WithIndex(&ttv2alpha1.TtReplicaset{}, sdkadapt.TtClusterIndexField, func(o client.Object) []string {
-			return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+			rs, _ := o.(*ttv2alpha1.TtReplicaset)
+			if rs == nil {
+				return nil
+			}
+			return []string{rs.Spec.ClusterName}
 		}).
 		WithObjects(objs...).Build()
 }

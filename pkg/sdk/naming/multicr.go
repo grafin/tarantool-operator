@@ -29,7 +29,7 @@ func RouterHost(namespace string) string {
 
 // StoragePod returns the pod name and headless Service of a storage member.
 // shard is zero-based and replica is the ordinal inside the replicaset.
-func StoragePod(shard, replica int) (pod, headless string) {
-	headless = ReplicasetName(GroupStorages, shard+1)
+func StoragePod(shard, replica int) (string, string) {
+	headless := ReplicasetName(GroupStorages, shard+1)
 	return InstanceName(headless, replica), headless
 }

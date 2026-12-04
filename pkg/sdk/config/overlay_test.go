@@ -5,8 +5,6 @@ import (
 	"testing"
 
 	"k8s.io/apimachinery/pkg/runtime"
-
-	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
 func TestParseConfigHierarchy_AllowTopologyInGroups(t *testing.T) {
@@ -125,43 +123,5 @@ func TestRenderConfigYAML_PlainTNTRolesViaConfigGroups(t *testing.T) {
 	out := renderConfigYAML(h)
 	if strings.Contains(out, "crud-router") || strings.Contains(out, "crud-storage") {
 		t.Fatalf("plain TNT roles via config.groups:\n%s", out)
-	}
-}
-
-func TestBuildDocumentMap_ManualFailoverLeader(t *testing.T) {
-	h := fixtureHandle("demo", false, 1, 1, 0, 0)
-	h.Config.Failover = sdktypes.FailoverManual
-	h.Config.ManualLeaders = map[string]string{
-		"storages/replicaset-storage-0": "demo-storage-0-0",
-	}
-	doc, err := buildDocumentMap(h, testHooks{bootstrap: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	rep, ok := doc["replication"].(map[string]any)
-	if !ok {
-		t.Fatal("replication")
-	}
-	if rep["failover"] != "manual" {
-		t.Fatal(rep["failover"])
-	}
-	groups, ok := doc["groups"].(map[string]any)
-	if !ok {
-		t.Fatal("groups")
-	}
-	storages, ok := groups["storages"].(map[string]any)
-	if !ok {
-		t.Fatal("storages")
-	}
-	rsMap, ok := storages["replicasets"].(map[string]any)
-	if !ok {
-		t.Fatal("replicasets")
-	}
-	rs, ok := rsMap["replicaset-storage-0"].(map[string]any)
-	if !ok {
-		t.Fatal("replicaset-storage-0")
-	}
-	if rs["leader"] != "demo-storage-0-0" {
-		t.Fatalf("leader=%q", rs["leader"])
 	}
 }

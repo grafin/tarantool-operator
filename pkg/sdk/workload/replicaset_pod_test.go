@@ -233,7 +233,6 @@ func TestReconcileReplicaset_Scheduling(t *testing.T) {
 func TestReconcileReplicaset_Resources(t *testing.T) {
 	t.Parallel()
 	for _, role := range []string{RoleStorage, RoleRouter} {
-		role := role
 		t.Run(role, func(t *testing.T) {
 			t.Parallel()
 			h := testHandle()
@@ -460,7 +459,6 @@ func TestReconcileReplicaset_TrustBundle(t *testing.T) {
 func TestReconcileReplicaset_PlatformAnnotationsAndLabels(t *testing.T) {
 	t.Parallel()
 	for _, role := range []string{RoleStorage, RoleRouter} {
-		role := role
 		t.Run(role, func(t *testing.T) {
 			t.Parallel()
 			h := testHandle()

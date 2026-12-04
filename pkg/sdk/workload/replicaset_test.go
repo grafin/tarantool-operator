@@ -431,7 +431,6 @@ func TestReconcileReplicaset_RejectsBadInput(t *testing.T) {
 func TestReconcileReplicaset_StoragePodsCreated(t *testing.T) {
 	t.Parallel()
 	for _, replicas := range []int32{1, 2} {
-		replicas := replicas
 		t.Run(fmt.Sprintf("%d replicas", replicas), func(t *testing.T) {
 			t.Parallel()
 			h := testHandle()
@@ -846,7 +845,6 @@ func TestReconcileReplicaset_ExtraUserCredentialEnv(t *testing.T) {
 
 	var found *corev1.EnvVar
 	for _, e := range rsAppContainer(t, f.pod("rs-a-0")).Env {
-		e := e
 		if e.ValueFrom != nil && e.ValueFrom.SecretKeyRef != nil && e.ValueFrom.SecretKeyRef.Name == "metrics-secret" {
 			found = &e
 		}

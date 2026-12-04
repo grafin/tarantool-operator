@@ -80,4 +80,4 @@ make e2e-k3s       # needs a cluster, see test/e2e/k3s.sh
 
 ## License
 
-No license has been chosen yet.
+BSD 2-Clause, the license Tarantool uses. See [LICENSE](LICENSE).

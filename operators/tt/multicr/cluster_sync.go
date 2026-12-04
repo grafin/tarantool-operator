@@ -42,18 +42,7 @@ func ReconcileFinalizerWith(
 	onDelete func(context.Context) error,
 ) (bool, error) {
 	if obj.GetDeletionTimestamp() != nil && !obj.GetDeletionTimestamp().IsZero() {
-		if controllerutil.ContainsFinalizer(obj, finalizer) {
-			if onDelete != nil {
-				if err := onDelete(ctx); err != nil {
-					return false, err
-				}
-			}
-			controllerutil.RemoveFinalizer(obj, finalizer)
-			if err := c.Update(ctx, obj); err != nil {
-				return false, err
-			}
-		}
-		return false, nil
+		return false, releaseFinalizer(ctx, c, obj, finalizer, onDelete)
 	}
 	if !controllerutil.ContainsFinalizer(obj, finalizer) {
 		controllerutil.AddFinalizer(obj, finalizer)
@@ -63,6 +52,20 @@ func ReconcileFinalizerWith(
 		return false, nil
 	}
 	return true, nil
+}
+
+// releaseFinalizer runs the cleanup and removes the finalizer of a deleting object.
+func releaseFinalizer(ctx context.Context, c client.Client, obj client.Object, finalizer string, onDelete func(context.Context) error) error {
+	if !controllerutil.ContainsFinalizer(obj, finalizer) {
+		return nil
+	}
+	if onDelete != nil {
+		if err := onDelete(ctx); err != nil {
+			return err
+		}
+	}
+	controllerutil.RemoveFinalizer(obj, finalizer)
+	return c.Update(ctx, obj)
 }
 
 // ApplyPVCRetention applies the PVC retention policy of a product cluster that
