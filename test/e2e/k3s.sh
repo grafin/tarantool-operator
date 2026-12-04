@@ -31,7 +31,8 @@ KEEP="${KEEP:-0}"
 TLS_NS="${TLS_NS:-tarantool-e2e-tls}"
 CRUD_NS="${CRUD_NS:-tarantool-e2e-crud}"
 BACKUP_NS="${BACKUP_NS:-tarantool-e2e-backup}"
-SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls crud backup}"
+ROLL_NS="${ROLL_NS:-tarantool-e2e-roll}"
+SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls crud backup multi_replica_roll}"
 TIMEOUT="${TIMEOUT:-240s}"
 ALPINE_IMAGE="${ALPINE_IMAGE:-docker.io/library/alpine:3.21.3}"
 TARANTOOL_IMAGE="${TARANTOOL_IMAGE:-docker.io/tarantool/tarantool:3.9}"
@@ -60,17 +61,19 @@ cleanup() {
     "${H[@]}" -n "$TLS_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$CRUD_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$BACKUP_NS" uninstall demo >/dev/null 2>&1 || true
+    "${H[@]}" -n "$ROLL_NS" uninstall demo >/dev/null 2>&1 || true
     "${K[@]}" -n "$BACKUP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     # The operator removes its finalizers while the cluster objects go away. Wait for
     # that before it is uninstalled, or a namespace stays Terminating forever.
-    for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS"; do
+    for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS" "$ROLL_NS"; do
       "${K[@]}" -n "$ns" wait --for=delete tarantoolcluster --all --timeout=120s >/dev/null 2>&1 || true
     done
     "${K[@]}" -n "$CRUD_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$TLS_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$APP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
+    "${K[@]}" -n "$ROLL_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${H[@]}" -n "$SYS_NS" uninstall tt-e2e >/dev/null 2>&1 || true
-    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
+    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS" "$ROLL_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
     if [[ "$CRDS_INSTALLED" == "1" ]]; then
       "${K[@]}" delete -f "$ROOT/charts/tarantool-operator/files/crds/" >/dev/null 2>&1 || true
     fi
@@ -163,14 +166,14 @@ wait_namespaces_gone() { # a previous run may still be terminating its namespace
 install_operator() {
   log "install the operator"
   wait_namespaces_gone
-  for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS"; do
+  for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS" "$ROLL_NS"; do
     "${K[@]}" create ns "$ns" --dry-run=client -o yaml | "${K[@]}" apply -f - >/dev/null
   done
   if ! "${K[@]}" get crd ttclusters.tarantool.example.org >/dev/null 2>&1; then CRDS_INSTALLED=1; fi
   "${H[@]}" upgrade --install tt-e2e "$ROOT/charts/tarantool-operator" -n "$SYS_NS" --create-namespace \
     --set image.repository="$IMAGE_REPO/tarantool-operator" --set image.tag="$IMAGE_TAG" \
     --set jobsImage.repository="$IMAGE_REPO/tarantool-jobs" --set jobsImage.tag="$IMAGE_TAG" \
-    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" --set rbac.secretNamespaces[2]="$CRUD_NS" --set rbac.secretNamespaces[3]="$BACKUP_NS" >/dev/null
+    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" --set rbac.secretNamespaces[2]="$CRUD_NS" --set rbac.secretNamespaces[3]="$BACKUP_NS" --set rbac.secretNamespaces[4]="$ROLL_NS" >/dev/null
   "${K[@]}" -n "$SYS_NS" rollout status deploy/tarantool-operator-lifecycle --timeout="$TIMEOUT" >/dev/null
 }
 
@@ -471,11 +474,101 @@ YAML
   wait_for "the data to be the backed up data" space_is_as_backed_up
 }
 
+# Three instances of one shard. A resources change rolls every pod. The roll
+# gate lets a pod go only while the other two are Ready, so at most one pod may
+# be missing or not Ready at any sample, and election must leave one writable
+# leader at the end.
+ROLL_PODS=(storages-001-0 storages-001-1 storages-001-2)
+
+roll_eval() { # pod, lua body
+  {
+    printf 'local nb = require("net.box")\n'
+    printf 'local c = nb.connect("%s.storages-001:3301", {user = "admin", password = os.getenv("TT_ADMIN_CRED")})\n' "$1"
+    printf 'print(require("json").encode({c:eval([==[%s]==])}))\nos.exit()\n' "$2"
+  } | "${K[@]}" -n "$ROLL_NS" exec -i "$1" -c tarantool -- sh -c 'cat > /tmp/eval.lua; tarantool -e "dofile(\"/tmp/eval.lua\")" 2>&1'
+}
+
+roll_ready_count() {
+  local n=0 pod
+  for pod in "${ROLL_PODS[@]}"; do
+    [[ "$("${K[@]}" -n "$ROLL_NS" get pod "$pod" -o jsonpath='{.status.containerStatuses[?(@.name=="tarantool")].ready}' 2>/dev/null)" == "true" ]] && n=$((n + 1))
+  done
+  echo "$n"
+}
+
+roll_uids() {
+  local pod
+  for pod in "${ROLL_PODS[@]}"; do
+    "${K[@]}" -n "$ROLL_NS" get pod "$pod" -o jsonpath='{.metadata.uid}' 2>/dev/null
+    printf ' '
+  done
+}
+
+roll_writable_pods() { # pods that accept writes
+  local pod
+  for pod in "${ROLL_PODS[@]}"; do
+    [[ "$(roll_eval "$pod" "return box.info.ro" 2>/dev/null)" == "[false]" ]] && echo "$pod"
+  done
+}
+
+rolled_row_on() { [[ "$(roll_eval "$1" "return box.space.rolled ~= nil and box.space.rolled:get(1)[2] or box.NULL")" == '["x"]' ]]; }
+one_writable_leader() { [[ "$(roll_writable_pods | wc -l)" == 1 ]]; }
+roll_cluster_ready() { ready_in "$ROLL_NS"; }
+
+scenario_multi_replica_roll() {
+  log "scenario: a roll of three replicas takes one pod down at a time and keeps one leader"
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$ROLL_NS" \
+    -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
+    -f "$ROOT/charts/tarantool-cluster/examples/three-replicas.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" >/dev/null
+  WAIT_SECONDS=420 wait_for "three storage pods Ready and the cluster Ready" bash -c "[[ \"\$(${K[*]} -n $ROLL_NS get ttcluster demo -o jsonpath='{.status.ready}' 2>/dev/null)\" == true ]]"
+  [[ "$(roll_ready_count)" == 3 ]] || fail "expected three Ready storage pods"
+  WAIT_SECONDS=120 wait_for "exactly one writable leader" one_writable_leader
+
+  local before after unavailable worst=0 deadline
+  before="$(roll_uids)"
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$ROLL_NS" \
+    -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
+    -f "$ROOT/charts/tarantool-cluster/examples/three-replicas.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" \
+    --set storage.resources.requests.cpu=50m >/dev/null
+  deadline=$((SECONDS + 900))
+  while :; do
+    unavailable=$((3 - $(roll_ready_count)))
+    ((unavailable > worst)) && worst=$unavailable
+    ((unavailable <= 1)) || fail "$unavailable of 3 storage pods were not Ready at once during the roll"
+    after="$(roll_uids)"
+    if [[ "$after" != "$before" ]]; then
+      local changed=0 i
+      read -ra b <<<"$before"
+      read -ra a <<<"$after"
+      for i in 0 1 2; do [[ "${a[$i]:-}" != "${b[$i]}" ]] && changed=$((changed + 1)); done
+      [[ "$changed" == 3 && "$unavailable" == 0 ]] && break
+    fi
+    ((SECONDS < deadline)) || fail "timed out waiting for all three pods to be replaced"
+    sleep 1
+  done
+  ((worst == 1)) || fail "the roll never took a pod down (worst=$worst), so the gate was not exercised"
+  WAIT_SECONDS=300 wait_for "the cluster Ready after the roll" roll_cluster_ready
+  WAIT_SECONDS=180 wait_for "exactly one writable leader after the roll" one_writable_leader
+  local leader
+  leader="$(roll_writable_pods)"
+  roll_eval "$leader" "box.schema.space.create('rolled', {if_not_exists = true}); box.space.rolled:create_index('pk', {if_not_exists = true}); box.space.rolled:replace({1, 'x'}); return true" >/dev/null
+  local pod
+  for pod in "${ROLL_PODS[@]}"; do
+    wait_for "the row replicated to $pod" rolled_row_on "$pod"
+  done
+}
+
 log "context: $E2E_CONTEXT"
 build_images
 install_operator
 needs_default_cluster=0
-for sc in $SCENARIOS; do [[ "$sc" == tls || "$sc" == crud || "$sc" == backup ]] || needs_default_cluster=1; done
+for sc in $SCENARIOS; do [[ "$sc" == tls || "$sc" == crud || "$sc" == backup || "$sc" == multi_replica_roll ]] || needs_default_cluster=1; done
 [[ "$needs_default_cluster" == 1 ]] && install_cluster
 for sc in $SCENARIOS; do "scenario_${sc}"; done
 log "all scenarios passed"
