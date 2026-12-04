@@ -34,6 +34,19 @@ fi
 
 auth() { if [ -n "$PASS" ]; then echo "${USER}:${PASS}"; else echo "${USER}"; fi; }
 
+# redact hides the password of a tcp://user:pass@host URI in tool output.
+redact() { sed 's#//[^@/ ]*@#//***@#g'; }
+
+# box.backup stays active on the instance until it is stopped, and a second
+# backup then fails with "already in progress". Stop it on every way out.
+BACKUP_STARTED=0
+stop_backup() {
+  [ "$BACKUP_STARTED" = 1 ] || return 0
+  # shellcheck disable=SC2046
+  echo "return box.backup.stop()" | tt connect $(tt_ssl_args) "tcp://$(auth)@${NODE}:${TARANTOOL_PORT}" -f- >/dev/null 2>&1 || true
+}
+trap stop_backup EXIT
+
 s3_export_rclone
 
 REMOTE_BASE=$(s3_remote "$S3_BUCKET" "$S3_PREFIX" "runs" "$RUN_ID")
@@ -96,10 +109,14 @@ case "$BACKUP_MODE" in
   box|replica-cold)
     echo "box.backup.start on $NODE (mode=$BACKUP_MODE)"
     # shellcheck disable=SC2046
-    BACKUP_OUTPUT=$(echo "return box.backup.start()" | tt connect $(tt_ssl_args) "tcp://$(auth)@${NODE}:${TARANTOOL_PORT}" -f-)
+    BACKUP_STARTED=1
+    BACKUP_ERR=$(mktemp)
+    BACKUP_OUTPUT=$(echo "return box.backup.start()" | tt connect $(tt_ssl_args) "tcp://$(auth)@${NODE}:${TARANTOOL_PORT}" -f- 2>"$BACKUP_ERR" || true)
     FILES=$(echo "$BACKUP_OUTPUT" | grep -oE '/(data|wal)/[^ ]+' || true)
     if [ -z "$FILES" ]; then
       echo "No backup files from box.backup.start()" >&2
+      echo "tt connect output: $(echo "$BACKUP_OUTPUT" | redact)" >&2
+      echo "tt connect error: $(redact < "$BACKUP_ERR")" >&2
       exit 1
     fi
     STAGE="/tmp/member-${r}-${i}"
@@ -122,8 +139,8 @@ case "$BACKUP_MODE" in
       esac
       copy_from_pod "$file" "$dest" || exit 1
     done
-    # shellcheck disable=SC2046
-    echo "return box.backup.stop()" | tt connect $(tt_ssl_args) "tcp://$(auth)@${NODE}:${TARANTOOL_PORT}" -f- >/dev/null || true
+    stop_backup
+    BACKUP_STARTED=0
     if [ -n "$(ls -A "$STAGE/data" 2>/dev/null || true)" ]; then
       upload_path "$STAGE/data" "$REMOTE_DATA"
     fi

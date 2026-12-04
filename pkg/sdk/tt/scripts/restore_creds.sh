@@ -15,7 +15,9 @@ CLIENT_USER="${CLIENT_USER:-client}"
 EXTRA_USER_BINDINGS="${EXTRA_USER_BINDINGS-}"
 POD="${STORAGE_POD:?STORAGE_POD required}"
 TT_BIN="${TT_BIN:-tt}"
-RUN_DIR="${TARANTOOL_RUN_DIR:-/var/run/tarantool}"
+# The instance console socket sits under the working directory of the image,
+# /opt/tarantool in the official Tarantool image: var/run/<instance>/tarantool.control.
+RUN_DIR="${TARANTOOL_RUN_DIR:-/opt/tarantool/var/run}"
 SOCK="${RUN_DIR}/${POD}/tarantool.control"
 
 if ! command -v kubectl >/dev/null 2>&1; then

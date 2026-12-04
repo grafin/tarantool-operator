@@ -1,5 +1,7 @@
 # Backup and restore
 
+> **Status.** A one-shot `TarantoolBackup` is verified end to end on a real cluster: the member Job copies the snapshot and the xlog to S3, writes the manifest and the `latest` pointers, and releases `box.backup`. **Restore is not verified and is known to be broken on a running cluster.** After a `TarantoolRestore` was created, no restore member Job appeared and the data did not change: the replicaset controller recreates the storage pods that the restore deletes, so the restore Jobs cannot mount the volumes, and the post-restore credentials Job then waits for the instance socket. Do not rely on restore until this is fixed. Scheduled backups through `TarantoolCluster.spec.backup` have not been run either.
+
 **Canonical product model: full-only** — `box.backup` on storage masters → one S3 run (CSI-safe via pod exec / stop-then-mount).
 
 Shared fields: `destination`, `s3SecretRef`. Full backup lives on `TarantoolCluster.spec.backup`; one-shot backup and restore use ops CRs (same SDK backup pipeline via `TtCluster` aggregate).
@@ -44,6 +46,8 @@ Jobs mount `s3SecretRef` via `envFrom` and pass settings to rclone (`--s3-env-au
 | **Virtual-hosted** `bucket.endpoint/key` | AWS S3 and many clouds | `AWS_REGION`, `RCLONE_S3_PROVIDER=AWS`, `RCLONE_S3_FORCE_PATH_STYLE=false` |
 
 Aliases `AWS_S3_FORCE_PATH_STYLE` / `S3_FORCE_PATH_STYLE` are accepted. If unset, scripts default to **path-style** (private endpoints). Credentials: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (or `RCLONE_S3_ACCESS_KEY_ID` / `RCLONE_S3_SECRET_ACCESS_KEY`).
+
+The bucket must exist: the scripts never create it, so credentials that may only write objects work. Set `RCLONE_S3_NO_CHECK_BUCKET=false` in the Secret to restore the old behavior.
 
 Object **key** layout under `destination` is independent of URL style (see below).
 

@@ -70,6 +70,7 @@ charts-lint-ci:
 	@if helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard | grep -q '^    wal:'; then \
 		echo "ERROR: a WAL volume is rendered while storage.persistence.wal.enabled is false" >&2; exit 1; fi
 	@helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard --set storage.persistence.wal.enabled=true | grep -q '^    wal:' || { echo "ERROR: wal.enabled=true renders no WAL volume" >&2; exit 1; }
+	@helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard | grep -q 'pods/exec' || { echo "ERROR: the jobs Role lacks pods/exec, backup member Jobs cannot copy files" >&2; exit 1; }
 	helm template smoke ./charts/tarantool-operator -n tarantool-system >/dev/null
 	@helm template smoke ./charts/tarantool-operator -n tarantool-system | grep -q 'kind: CustomResourceDefinition'
 	@if helm template smoke ./charts/tarantool-operator -n tarantool-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \

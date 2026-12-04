@@ -1,6 +1,10 @@
 package tt
 
 import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 	"testing"
@@ -185,5 +189,68 @@ func TestStripTakeShebangEdges(t *testing.T) {
 	}
 	if ShellInterp("nope") != "/bin/sh" {
 		t.Fatal("interp default")
+	}
+}
+
+// A failed member backup used to leave box.backup running on the instance, and
+// every later backup then failed with "already in progress". Run the script
+// against a fake tt that returns no file list, and check that it stops the
+// backup on the way out and does not print the password.
+func TestBackupMemberScript_StopsBackupWhenItFails(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls.log")
+	fake := "#!/bin/sh\ncat >> " + calls + "\necho \"$@\" >> " + calls + "\necho 'connect refused for tcp://user:s3cret@host' >&2\n"
+	for _, tool := range []string{"tt", "kubectl", "rclone"} {
+		if err := os.WriteFile(filepath.Join(dir, tool), []byte(fake), 0o755); err != nil { //nolint:gosec // test stub must be executable
+			t.Fatal(err)
+		}
+	}
+	script := filepath.Join(dir, "member.sh")
+	if err := os.WriteFile(script, []byte(BackupMemberScript()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(context.Background(), "/bin/sh", script)
+	cmd.Env = []string{
+		"PATH=" + dir + ":" + os.Getenv("PATH"), "HOME=" + dir,
+		"INSTANCE=demo", "NAMESPACE=ns", "BUCKET=bucket", "BACKUP_MODE=box", "RUN_ID=r1",
+		"BACKUP_SHARD=0", "BACKUP_REPLICA=0", "BACKUP_POD=storages-001-0", "BACKUP_HEADLESS=storages-001",
+		"TT_USER=user", "TT_PASSWORD=s3cret",
+	}
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("a backup with no file list must fail:\n%s", out)
+	}
+	logged, _ := os.ReadFile(calls)
+	if !strings.Contains(string(logged), "box.backup.stop") {
+		t.Fatalf("box.backup.stop was never sent, calls:\n%s", logged)
+	}
+	if strings.Contains(string(out), "s3cret") {
+		t.Fatalf("the password leaked into the job log:\n%s", out)
+	}
+	if !strings.Contains(string(out), "connect refused") {
+		t.Fatalf("the tt error was not shown:\n%s", out)
+	}
+}
+
+func TestBackupScripts_DoNotCreateTheBucket(t *testing.T) {
+	t.Parallel()
+	for name, body := range map[string]string{
+		"member":      BackupMemberScript(),
+		"orchestrate": BackupOrchestrateScript(),
+		"restore":     RestoreScript(),
+	} {
+		if !strings.Contains(body, `RCLONE_S3_NO_CHECK_BUCKET="${RCLONE_S3_NO_CHECK_BUCKET:-true}"`) {
+			t.Fatalf("%s: rclone may try to create the bucket", name)
+		}
+	}
+}
+
+// The console socket of an instance lives under the image working directory.
+// A wrong default makes the post-restore credentials Job wait until it times out.
+func TestRestoreCredsScript_DefaultSocketDirMatchesTheImage(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(RestoreCredsScript(), `${TARANTOOL_RUN_DIR:-/opt/tarantool/var/run}`) {
+		t.Fatal("the default run directory must be /opt/tarantool/var/run")
 	}
 }

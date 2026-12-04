@@ -64,7 +64,7 @@ Bring your own app image if the application needs more. The contract: Tarantool 
 
 ## Limits
 
-- The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change, the pause annotation and iproto TLS with a bring-your-own certificate, on one router and one storage instance. Backup, restore, external replication, failover and multi-replica rolls are covered by unit tests only.
+- The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change, the pause annotation and iproto TLS with a bring-your-own certificate, on one router and one storage instance. A one-shot backup to an S3 endpoint is covered too. Restore is known to be broken on a running cluster, see [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md). External replication, failover and multi-replica rolls are covered by unit tests only.
 - The Dockerfiles build and the end-to-end run installs the images they produce. They have not run in CI yet.
 - The operator ships no metrics exporter for Tarantool itself. `roles.metrics-export` belongs to the Enterprise distribution and is not in the open `metrics` rock, so the chart no longer lists it. Expose application metrics from the application image.
 - The API group is the placeholder `tarantool.example.org` and the Go module is `tarantool-operator`. Both change before a release.

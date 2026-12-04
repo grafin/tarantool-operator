@@ -53,4 +53,9 @@ s3_export_rclone() {
   fi
   # Re-export so child processes see the chosen value.
   export RCLONE_S3_FORCE_PATH_STYLE
+  # Backups never create the bucket: it must exist. rclone would otherwise try
+  # CreateBucket on every upload, which fails with a 403 for credentials that may
+  # only write objects, and with a 409 on S3 servers that do not answer
+  # BucketAlreadyOwnedByYou.
+  export RCLONE_S3_NO_CHECK_BUCKET="${RCLONE_S3_NO_CHECK_BUCKET:-true}"
 }

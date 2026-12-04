@@ -30,7 +30,8 @@ APP_NS="${APP_NS:-tarantool-e2e}"
 KEEP="${KEEP:-0}"
 TLS_NS="${TLS_NS:-tarantool-e2e-tls}"
 CRUD_NS="${CRUD_NS:-tarantool-e2e-crud}"
-SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls crud}"
+BACKUP_NS="${BACKUP_NS:-tarantool-e2e-backup}"
+SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls crud backup}"
 TIMEOUT="${TIMEOUT:-240s}"
 ALPINE_IMAGE="${ALPINE_IMAGE:-docker.io/library/alpine:3.21.3}"
 TARANTOOL_IMAGE="${TARANTOOL_IMAGE:-docker.io/tarantool/tarantool:3.9}"
@@ -58,11 +59,13 @@ cleanup() {
     "${H[@]}" -n "$APP_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$TLS_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$CRUD_NS" uninstall demo >/dev/null 2>&1 || true
+    "${H[@]}" -n "$BACKUP_NS" uninstall demo >/dev/null 2>&1 || true
+    "${K[@]}" -n "$BACKUP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$CRUD_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$TLS_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$APP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${H[@]}" -n "$SYS_NS" uninstall tt-e2e >/dev/null 2>&1 || true
-    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$CRUD_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
+    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
     if [[ "$CRDS_INSTALLED" == "1" ]]; then
       "${K[@]}" delete -f "$ROOT/charts/tarantool-operator/files/crds/" >/dev/null 2>&1 || true
     fi
@@ -145,7 +148,7 @@ DOCKER
 
 wait_namespaces_gone() { # a previous run may still be terminating its namespaces
   local deadline=$((SECONDS + 180))
-  while "${K[@]}" get ns "$APP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$TLS_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$CRUD_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$SYS_NS" >/dev/null 2>&1; do
+  while "${K[@]}" get ns "$APP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$TLS_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$CRUD_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$BACKUP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$SYS_NS" >/dev/null 2>&1; do
     ((SECONDS < deadline)) || fail "namespaces from a previous run are still terminating"
     sleep 3
   done
@@ -154,14 +157,14 @@ wait_namespaces_gone() { # a previous run may still be terminating its namespace
 install_operator() {
   log "install the operator"
   wait_namespaces_gone
-  for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS"; do
+  for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS"; do
     "${K[@]}" create ns "$ns" --dry-run=client -o yaml | "${K[@]}" apply -f - >/dev/null
   done
   if ! "${K[@]}" get crd ttclusters.tarantool.example.org >/dev/null 2>&1; then CRDS_INSTALLED=1; fi
   "${H[@]}" upgrade --install tt-e2e "$ROOT/charts/tarantool-operator" -n "$SYS_NS" --create-namespace \
     --set image.repository="$IMAGE_REPO/tarantool-operator" --set image.tag="$IMAGE_TAG" \
     --set jobsImage.repository="$IMAGE_REPO/tarantool-jobs" --set jobsImage.tag="$IMAGE_TAG" \
-    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" --set rbac.secretNamespaces[2]="$CRUD_NS" >/dev/null
+    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" --set rbac.secretNamespaces[2]="$CRUD_NS" --set rbac.secretNamespaces[3]="$BACKUP_NS" >/dev/null
   "${K[@]}" -n "$SYS_NS" rollout status deploy/tarantool-operator-lifecycle --timeout="$TIMEOUT" >/dev/null
 }
 
@@ -279,11 +282,97 @@ scenario_crud() {
   wait_for "crud storage_info reports running" crud_storage_running
 }
 
+# An S3 endpoint for the backup scenario: rclone, which the jobs image already
+# carries, serves a directory over the S3 protocol. A top-level directory is a bucket.
+install_s3_stand() {
+  "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<YAML
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: s3}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: s3}}
+  template:
+    metadata: {labels: {app: s3}}
+    spec:
+      containers:
+        - name: rclone
+          image: $IMAGE_REPO/tarantool-jobs:$IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "mkdir -p /data/backups && exec rclone serve s3 /data --auth-key e2eaccess,e2esecretkey1 --addr :9000"]
+          volumeMounts: [{name: data, mountPath: /data}]
+      volumes: [{name: data, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: s3}
+spec:
+  selector: {app: s3}
+  ports: [{port: 9000, targetPort: 9000}]
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: demo-s3}
+stringData:
+  AWS_ACCESS_KEY_ID: e2eaccess
+  AWS_SECRET_ACCESS_KEY: e2esecretkey1
+  RCLONE_S3_ENDPOINT: http://s3:9000
+  RCLONE_S3_PROVIDER: Minio
+  RCLONE_S3_FORCE_PATH_STYLE: "true"
+  AWS_REGION: us-east-1
+YAML
+  "${K[@]}" -n "$BACKUP_NS" rollout status deploy/s3 --timeout="$TIMEOUT" >/dev/null
+}
+
+# Evaluate Lua on the storage instance of the backup cluster, using the
+# admin credential the pod already holds in its own environment.
+storage_eval() {
+  local body="$1"
+  {
+    printf 'local nb = require("net.box")\n'
+    printf 'local c = nb.connect("storages-001-0.storages-001:3301", {user = "admin", password = os.getenv("TT_ADMIN_CRED")})\n'
+    printf 'print(require("json").encode({c:eval([==[%s]==])}))\nos.exit()\n' "$body"
+  } | "${K[@]}" -n "$BACKUP_NS" exec -i storages-001-0 -c tarantool -- sh -c 'cat > /tmp/eval.lua; tarantool -e "dofile(\"/tmp/eval.lua\")" 2>&1'
+}
+
+backup_phase() { "${K[@]}" -n "$BACKUP_NS" get tarantoolbackup b1 -o jsonpath='{.status.phase}' 2>/dev/null; }
+backup_succeeded() { [[ "$(backup_phase)" == Succeeded ]]; }
+backup_objects_exist() {
+  local files
+  files="$("${K[@]}" -n "$BACKUP_NS" exec deploy/s3 -- find /data/backups -type f 2>/dev/null)"
+  grep -q "manifest.json" <<<"$files" && grep -q "\.snap" <<<"$files"
+}
+
+scenario_backup() {
+  log "scenario: a one-shot TarantoolBackup copies the storage files to S3"
+  install_s3_stand
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$BACKUP_NS" \
+    -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" >/dev/null
+  wait_for "backup cluster Ready" ready_in "$BACKUP_NS"
+  storage_eval "box.schema.space.create('e2e', {if_not_exists=true}); box.space.e2e:create_index('pk', {if_not_exists=true}); box.space.e2e:replace({1, 'kept'}); return true" >/dev/null
+  "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<'YAML'
+apiVersion: tarantool.example.org/v1alpha1
+kind: TarantoolBackup
+metadata: {name: b1}
+spec:
+  clusterName: demo
+  destination: s3://backups/demo
+  s3SecretRef: demo-s3
+YAML
+  wait_for "the backup Job to finish" backup_succeeded
+  wait_for "the snapshot and the manifest in the bucket" backup_objects_exist
+  # box.backup must be released, or the next backup fails with "already in progress".
+  storage_eval "box.backup.start(); box.backup.stop(); return true" | grep -q "true" || fail "box.backup is still held after the backup"
+}
+
 log "context: $E2E_CONTEXT"
 build_images
 install_operator
 needs_default_cluster=0
-for sc in $SCENARIOS; do [[ "$sc" == tls || "$sc" == crud ]] || needs_default_cluster=1; done
+for sc in $SCENARIOS; do [[ "$sc" == tls || "$sc" == crud || "$sc" == backup ]] || needs_default_cluster=1; done
 [[ "$needs_default_cluster" == 1 ]] && install_cluster
 for sc in $SCENARIOS; do "scenario_${sc}"; done
 log "all scenarios passed"
