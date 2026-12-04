@@ -1,7 +1,6 @@
 package hooks
 
 import (
-	"tarantool-operator/pkg/sdk/config"
 	sdktypes "tarantool-operator/pkg/sdk/types"
 )
 
@@ -18,9 +17,10 @@ func New(cfg sdktypes.ConfigDesire) TarantoolProductHooks {
 	return TarantoolProductHooks{Config: cfg}
 }
 
-func (TarantoolProductHooks) RolesCfg() map[string]any {
-	return config.MetricsExportRolesCfg()
-}
+// RolesCfg is empty: roles.metrics-export belongs to the Enterprise distribution
+// and does not exist in the open metrics rock, so a role config for it would
+// point at a module a Community Edition image does not have.
+func (TarantoolProductHooks) RolesCfg() map[string]any { return nil }
 
 func (TarantoolProductHooks) ExtraUsers() []sdktypes.CredentialUser { return nil }
 

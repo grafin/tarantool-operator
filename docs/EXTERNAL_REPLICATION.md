@@ -53,6 +53,6 @@ Passwords: do not put secrets in Spec plaintext beyond URI login; use existing a
 2. Replication user on both sides.
 3. Set peers in `config.groups` (Helm `config:`) or patch `spec.externalReplication` for operator Job strategies.
 4. Wait for `status.externalReplicationReady` (Job label `job=ext-replication` for non-declareOnly).
-5. Monitor lag via metrics-export.
+5. Monitor the lag with `box.info.replication` on the replicating instances.
 
 Disable: `enabled: false` and remove remote peers from Tarantool config if they were published.

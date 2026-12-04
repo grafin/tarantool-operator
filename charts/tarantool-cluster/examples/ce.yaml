@@ -28,7 +28,6 @@ config:
     routers:
       roles:
         - roles.crud-router
-        - roles.metrics-export
       replicasets:
         replicaset-router-0:
           instances:
@@ -36,7 +35,6 @@ config:
     storages:
       roles:
         - roles.crud-storage
-        - roles.metrics-export
       replicasets:
         replicaset-storage-0:
           instances:

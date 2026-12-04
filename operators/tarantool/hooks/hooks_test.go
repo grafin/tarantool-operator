@@ -14,7 +14,7 @@ func TestTDBProductHooks(t *testing.T) {
 	if h.ShardingRoles(sdktypes.GroupStorages) == nil {
 		t.Fatal("sharding roles")
 	}
-	if h.RolesCfg()["roles.metrics-export"] == nil {
-		t.Fatal("metrics-export roles_cfg")
+	if h.RolesCfg() != nil {
+		t.Fatalf("roles_cfg must not name a role the Community Edition lacks: %v", h.RolesCfg())
 	}
 }

@@ -130,7 +130,7 @@ kubectl delete namespace tarantool-demo tarantool-system
 
 ## Use the crud roles
 
-`examples/ce.yaml` configures the `roles.crud-router` and `roles.crud-storage` roles. The app image must contain the `crud` rock. `Dockerfile.tarantool` installs it. The end-to-end run does not cover this config yet.
+`examples/ce.yaml` configures the `roles.crud-router` and `roles.crud-storage` roles. The app image must contain the `crud` rock. `Dockerfile.tarantool` installs it, and the end-to-end run installs this example from that image and checks that `crud.storage_info()` reports the storage as running.
 
 ## Run the end-to-end test
 

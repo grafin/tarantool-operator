@@ -48,7 +48,7 @@ helm upgrade --install demo ./charts/tarantool-cluster -n tarantool-demo \
 |---|---|---|
 | `tarantool-operator` | `Dockerfile` | the manager and the instance manager (`/tarantool-im`) |
 | `tarantool-jobs` | `Dockerfile.jobs` | `tt`, `kubectl`, `rclone` for backup, restore and bootstrap Jobs |
-| `tarantool-app` | `Dockerfile.tarantool` | a reference app image: Tarantool CE, vshard, crud, metrics |
+| `tarantool-app` | `Dockerfile.tarantool` | a reference app image: Tarantool CE with the vshard, crud and metrics rocks, pinned to released versions |
 
 Bring your own app image if the application needs more. The contract: Tarantool at `/usr/bin/tarantool`, and the Lua modules named in `config.groups.*.roles`.
 
@@ -65,8 +65,8 @@ Bring your own app image if the application needs more. The contract: Tarantool 
 ## Limits
 
 - The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change, the pause annotation and iproto TLS with a bring-your-own certificate, on one router and one storage instance. Backup, restore, external replication, failover and multi-replica rolls are covered by unit tests only.
-- The `crud` roles in `examples/ce.yaml` are not covered by the end-to-end run. `examples/minimal.yaml` is.
-- The Dockerfiles have not been built in CI yet.
+- The Dockerfiles build and the end-to-end run installs the images they produce. They have not run in CI yet.
+- The operator ships no metrics exporter for Tarantool itself. `roles.metrics-export` belongs to the Enterprise distribution and is not in the open `metrics` rock, so the chart no longer lists it. Expose application metrics from the application image.
 - The API group is the placeholder `tarantool.example.org` and the Go module is `tarantool-operator`. Both change before a release.
 
 ## Development

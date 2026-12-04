@@ -29,7 +29,8 @@ SYS_NS="${SYS_NS:-tarantool-e2e-system}"
 APP_NS="${APP_NS:-tarantool-e2e}"
 KEEP="${KEEP:-0}"
 TLS_NS="${TLS_NS:-tarantool-e2e-tls}"
-SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls}"
+CRUD_NS="${CRUD_NS:-tarantool-e2e-crud}"
+SCENARIOS="${SCENARIOS:-fresh_cluster resources_roll pause tls crud}"
 TIMEOUT="${TIMEOUT:-240s}"
 ALPINE_IMAGE="${ALPINE_IMAGE:-docker.io/library/alpine:3.21.3}"
 TARANTOOL_IMAGE="${TARANTOOL_IMAGE:-docker.io/tarantool/tarantool:3.9}"
@@ -56,10 +57,12 @@ cleanup() {
     log "cleanup"
     "${H[@]}" -n "$APP_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$TLS_NS" uninstall demo >/dev/null 2>&1 || true
+    "${H[@]}" -n "$CRUD_NS" uninstall demo >/dev/null 2>&1 || true
+    "${K[@]}" -n "$CRUD_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$TLS_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$APP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${H[@]}" -n "$SYS_NS" uninstall tt-e2e >/dev/null 2>&1 || true
-    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
+    "${K[@]}" delete ns "$APP_NS" "$TLS_NS" "$CRUD_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
     if [[ "$CRDS_INSTALLED" == "1" ]]; then
       "${K[@]}" delete -f "$ROOT/charts/tarantool-operator/files/crds/" >/dev/null 2>&1 || true
     fi
@@ -142,7 +145,7 @@ DOCKER
 
 wait_namespaces_gone() { # a previous run may still be terminating its namespaces
   local deadline=$((SECONDS + 180))
-  while "${K[@]}" get ns "$APP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$TLS_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$SYS_NS" >/dev/null 2>&1; do
+  while "${K[@]}" get ns "$APP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$TLS_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$CRUD_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$SYS_NS" >/dev/null 2>&1; do
     ((SECONDS < deadline)) || fail "namespaces from a previous run are still terminating"
     sleep 3
   done
@@ -151,14 +154,14 @@ wait_namespaces_gone() { # a previous run may still be terminating its namespace
 install_operator() {
   log "install the operator"
   wait_namespaces_gone
-  for ns in "$APP_NS" "$TLS_NS"; do
+  for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS"; do
     "${K[@]}" create ns "$ns" --dry-run=client -o yaml | "${K[@]}" apply -f - >/dev/null
   done
   if ! "${K[@]}" get crd ttclusters.tarantool.example.org >/dev/null 2>&1; then CRDS_INSTALLED=1; fi
   "${H[@]}" upgrade --install tt-e2e "$ROOT/charts/tarantool-operator" -n "$SYS_NS" --create-namespace \
     --set image.repository="$IMAGE_REPO/tarantool-operator" --set image.tag="$IMAGE_TAG" \
     --set jobsImage.repository="$IMAGE_REPO/tarantool-jobs" --set jobsImage.tag="$IMAGE_TAG" \
-    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" >/dev/null
+    --set rbac.secretNamespaces[0]="$APP_NS" --set rbac.secretNamespaces[1]="$TLS_NS" --set rbac.secretNamespaces[2]="$CRUD_NS" >/dev/null
   "${K[@]}" -n "$SYS_NS" rollout status deploy/tarantool-operator-lifecycle --timeout="$TIMEOUT" >/dev/null
 }
 
@@ -256,11 +259,31 @@ os.exit(c:is_connected() and 0 or 1)'" >/dev/null 2>&1; then
   fi
 }
 
+crud_storage_running() {
+  "${K[@]}" -n "$CRUD_NS" exec routers-001-0 -c tarantool -- sh -c "tarantool -e '
+local nb = require(\"net.box\")
+local c = nb.connect(\"routers-001-0.routers-001:3301\", {user = \"admin\", password = os.getenv(\"TT_ADMIN_CRED\")})
+print(require(\"json\").encode(c:eval(\"return require(\\\"crud\\\").storage_info()\")))
+os.exit()'" 2>&1 | grep -q '"status":"running"'
+}
+
+# The shipped crud example, with the crud rock from the reference app image.
+scenario_crud() {
+  log "scenario: the crud example (examples/ce.yaml) runs and crud reaches its storage"
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$CRUD_NS" \
+    -f "$ROOT/charts/tarantool-cluster/examples/ce.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" >/dev/null
+  wait_for "crud cluster Ready" ready_in "$CRUD_NS"
+  wait_for "crud storage_info reports running" crud_storage_running
+}
+
 log "context: $E2E_CONTEXT"
 build_images
 install_operator
 needs_default_cluster=0
-for sc in $SCENARIOS; do [[ "$sc" == tls ]] || needs_default_cluster=1; done
+for sc in $SCENARIOS; do [[ "$sc" == tls || "$sc" == crud ]] || needs_default_cluster=1; done
 [[ "$needs_default_cluster" == 1 ]] && install_cluster
 for sc in $SCENARIOS; do "scenario_${sc}"; done
 log "all scenarios passed"
