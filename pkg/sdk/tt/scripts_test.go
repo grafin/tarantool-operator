@@ -15,8 +15,8 @@ func TestClientUserNameAndRouterURI(t *testing.T) {
 	if got := ClientUserName(creds); got != "u" {
 		t.Fatalf("name=%s", got)
 	}
-	uri := RouterURI("u", "p", "demo", "ns")
-	if uri != "u:p@demo-router.ns.svc.cluster.local:3301" {
+	uri := RouterURI("u", "p", "ns")
+	if uri != "u:p@routers-001-0.routers-001.ns.svc.cluster.local:3301" {
 		t.Fatalf("uri=%s", uri)
 	}
 }
@@ -45,8 +45,8 @@ func TestClientPasswordSecretRefNilPaths(t *testing.T) {
 }
 
 func TestRouterURIWithoutPassword(t *testing.T) {
-	uri := RouterURI("client", "", "demo", "ns")
-	if uri != "client@demo-router.ns.svc.cluster.local:3301" {
+	uri := RouterURI("client", "", "ns")
+	if uri != "client@routers-001-0.routers-001.ns.svc.cluster.local:3301" {
 		t.Fatalf("uri=%s", uri)
 	}
 }

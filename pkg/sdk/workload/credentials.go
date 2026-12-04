@@ -44,7 +44,7 @@ func (r *Reconciler) ReconcileCredentials(ctx context.Context, h *cluster.Handle
 		secret.Type = corev1.SecretTypeOpaque
 		secret.Data["username"] = []byte(user)
 		secret.Data["password"] = []byte(pass)
-		secret.Data["routerUri"] = []byte(tt.RouterURI(user, pass, h.Instance(), h.Namespace()))
+		secret.Data["routerUri"] = []byte(tt.RouterURI(user, pass, h.Namespace()))
 		return nil
 	})
 	if err != nil {

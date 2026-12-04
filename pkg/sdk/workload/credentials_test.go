@@ -33,7 +33,7 @@ func TestReconcileCredentialsFromSecretRef(t *testing.T) {
 	if string(got.Data["username"]) != "app" || string(got.Data["password"]) != "s3cret" {
 		t.Fatalf("data=%v", got.Data)
 	}
-	if string(got.Data["routerUri"]) != "app:s3cret@demo-router.ns.svc.cluster.local:3301" {
+	if string(got.Data["routerUri"]) != "app:s3cret@routers-001-0.routers-001.ns.svc.cluster.local:3301" {
 		t.Fatalf("routerUri=%s", got.Data["routerUri"])
 	}
 }

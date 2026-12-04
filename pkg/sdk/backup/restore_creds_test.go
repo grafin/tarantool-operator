@@ -81,6 +81,10 @@ func TestReconcileRestoreCreds_Flow(t *testing.T) {
 		if !strings.Contains(env["EXTRA_USER_BINDINGS"], "warehouse=TT_EXTRA_USER_WAREHOUSE_CRED") {
 			t.Fatalf("EXTRA_USER_BINDINGS=%q", env["EXTRA_USER_BINDINGS"])
 		}
+		// The script cannot guess the pod name: the operator names it, not the script.
+		if env["STORAGE_POD"] != "storages-001-0" {
+			t.Fatalf("STORAGE_POD=%q, want the first storage pod of the multi-CR topology", env["STORAGE_POD"])
+		}
 	})
 
 	t.Run("succeeded patches annotation", func(t *testing.T) {
@@ -133,7 +137,7 @@ func TestReconcileRestoreCreds_Flow(t *testing.T) {
 	t.Run("waits for running pod", func(t *testing.T) {
 		h := restoreCredsHandle(2, restoreDoneAnns("fp1"))
 		pod := &corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{Name: "demo-storage-0-0", Namespace: "ns"},
+			ObjectMeta: metav1.ObjectMeta{Name: "storages-001-0", Namespace: "ns"},
 			Status:     corev1.PodStatus{Phase: corev1.PodPending},
 		}
 		c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(h.Object, pod).Build()

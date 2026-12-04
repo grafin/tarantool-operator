@@ -157,6 +157,23 @@ func observeReady(ctx context.Context, opt sdktypes.PipelineOptions, h *cluster.
 	return obs.Ready, obs.ReadyPods, obs.DesiredPods, nil
 }
 
+// reportReady is the last step of a pass that ran every phase to the end. It
+// tells the sink the cluster is done, which ends the Progressing condition.
+// With pods still missing it stays quiet: the workload watch requeues the pass.
+func reportReady(ctx context.Context, opt sdktypes.PipelineOptions, h *cluster.Handle) error {
+	if opt.Sink == nil {
+		return nil
+	}
+	ready, readyPods, desiredPods, err := observeReady(ctx, opt, h)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return nil
+	}
+	return opt.Sink.SetReady("cluster is configured and all pods are ready", readyPods, desiredPods)
+}
+
 func requeueAfterPost(step postStep, res ctrl.Result) ctrl.Result {
 	if step.InProgress {
 		return requeueResult(res)

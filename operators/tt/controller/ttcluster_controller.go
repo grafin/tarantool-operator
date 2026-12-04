@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"time"
 
@@ -115,16 +116,17 @@ func (r *TtClusterReconciler) aggregateReplicasetStatus(ctx context.Context, req
 			ReadyReplicas: groupReady[g],
 		})
 	}
+	// Lists in status must come out in a fixed order: a different order is a
+	// status change, and every status change triggers the next reconcile.
+	sort.Slice(replicaStatus, func(i, j int) bool { return replicaStatus[i].Name < replicaStatus[j].Name })
+	sort.Slice(groups, func(i, j int) bool { return groups[i].Name < groups[j].Name })
 	return r.patchTtClusterStatus(ctx, req, func(st *ttv2alpha1.TtClusterStatus) {
 		st.Replicasets = replicaStatus
 		st.Groups = groups
-		if totalDesired > 0 && totalReady >= totalDesired && st.Phase != ttPhaseFailed {
-			st.Ready = true
-			setTtCondition(st, "Ready", metav1.ConditionTrue, "PodsReady", "all replicas ready", cluster.Generation)
-			if st.Phase == "" || st.Phase == ttPhasePending || st.Phase == ttPhaseProgressing {
-				st.Phase = ttPhaseRunning
-			}
-		} else if totalDesired > 0 {
+		// Pods that are all ready do not make the cluster Ready: the pipeline
+		// may still bootstrap vshard. Only the pipeline sink reports Ready, so
+		// two writers never fight over the condition. A missing pod does end it.
+		if totalDesired > 0 && totalReady < totalDesired {
 			st.Ready = false
 			setTtCondition(st, "Ready", metav1.ConditionFalse, "PodsNotReady", "waiting for replicas", cluster.Generation)
 		}
@@ -206,10 +208,12 @@ func setTtCondition(st *ttv2alpha1.TtClusterStatus, typ string, status metav1.Co
 		if st.Conditions[i].Type != typ {
 			continue
 		}
+		if st.Conditions[i].Status != status {
+			st.Conditions[i].LastTransitionTime = now
+		}
 		st.Conditions[i].Status = status
 		st.Conditions[i].Reason = reason
 		st.Conditions[i].Message = msg
-		st.Conditions[i].LastTransitionTime = now
 		if observedGen > 0 {
 			st.Conditions[i].ObservedGeneration = observedGen
 		}

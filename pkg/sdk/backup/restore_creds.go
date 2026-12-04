@@ -168,6 +168,7 @@ func createRestoreCredsJob(ctx context.Context, c client.Client, scheme *runtime
 	for i := range pod.Containers {
 		pod.Containers[i].Env = append(pod.Containers[i].Env,
 			corev1.EnvVar{Name: jobEnvInstance, Value: h.Instance()},
+			corev1.EnvVar{Name: jobEnvStoragePod, Value: BootstrapStoragePod(h)},
 			corev1.EnvVar{Name: jobEnvNamespace, Value: h.Namespace()},
 			corev1.EnvVar{Name: "CLIENT_USER", Value: clientUser},
 			corev1.EnvVar{Name: "EXTRA_USER_BINDINGS", Value: extra},

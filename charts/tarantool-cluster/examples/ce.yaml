@@ -15,6 +15,11 @@ image:
 clientPasswordSecret:
   create: true
 
+# Required. Pick a class from `kubectl get storageclass`.
+storage:
+  persistence:
+    storageClassName: standard
+
 config:
   global:
     replication:

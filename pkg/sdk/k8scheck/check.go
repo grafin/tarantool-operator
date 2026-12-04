@@ -19,7 +19,7 @@ import (
 
 const (
 	fixTolerationOp = "set tolerations[].operator to Equal or Exists (case-sensitive; chart typo \"equal\" is invalid); re-apply CR/chart"
-	fixStorageClass = "set Spec tarantool.storage.persistence.storageClassName from chart podGroups.*.persistentVolumeClaims.data.storageClassName (required when the cluster has no default StorageClass)"
+	fixStorageClass = "set persistence.storageClassName on the storage group (chart value storage.persistence.storageClassName). The operator does not assume a default StorageClass. List the choices with kubectl get storageclass"
 	fixPVCSize      = "set Spec persistence volumeSize/size to a valid Quantity (e.g. 8Gi)"
 	fixPVCAccess    = "set PVC accessModes (usually [ReadWriteOnce]) on chart PVC volumeClaimTemplates"
 	fixEmptyImage   = "set Spec image repository+tag (tarantool / jobs image)"

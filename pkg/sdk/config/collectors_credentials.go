@@ -1,11 +1,9 @@
 package config
 
 import (
-	"fmt"
-
 	"tarantool-operator/pkg/sdk/cluster"
+	sdknaming "tarantool-operator/pkg/sdk/naming"
 	"tarantool-operator/pkg/sdk/platform"
-	"tarantool-operator/pkg/sdk/topology"
 )
 
 // CollectConfigContext returns config.context env bindings for pod Secret refs.
@@ -26,38 +24,28 @@ func CollectCredentials(h *cluster.Handle) map[string]any {
 	}
 }
 
-// CollectReplicationSettings returns operator-owned replication.failover and autoexpel.
+// CollectReplicationSettings returns operator-owned replication.failover.
 func CollectReplicationSettings(h *cluster.Handle) map[string]any {
-	out := map[string]any{
+	return map[string]any{yamlKeyReplication: map[string]any{
 		"failover": replicationFailover(h),
-	}
-	if autoexpel := collectAutoExpel(h); len(autoexpel) > 0 {
-		out["autoexpel"] = autoexpel
-	}
-	return map[string]any{yamlKeyReplication: out}
+	}}
 }
 
-func collectAutoExpel(h *cluster.Handle) []map[string]any {
+// collectAutoExpel returns replication.autoexpel for the storages group once
+// the vshard bootstrap is done. In Tarantool 3 it is a record, not a list: with
+// by=prefix an instance whose name starts with the prefix is expelled from
+// the replicaset after it leaves the config. Storage pods are named
+// storages-NNN-R, so one prefix covers the whole group.
+func collectAutoExpel(h *cluster.Handle) map[string]any {
 	if h == nil || h.Object == nil {
 		return nil
 	}
 	if a := h.Object.GetAnnotations(); a == nil || a[platform.AnnBootstrapDone] == "" {
 		return nil
 	}
-	names := ReplicasetNamesFromGroup(h.Config.Hierarchy, "storages")
-	if len(names) == 0 {
-		ss, _ := topology.StorageShardsRF(h.Plat.Topology)
-		names = make([]string, 0, ss)
-		for s := 0; s < ss; s++ {
-			names = append(names, fmt.Sprintf("replicaset-storage-%d", s))
-		}
+	return map[string]any{
+		"enabled":     true,
+		"by":          "prefix",
+		yamlKeyPrefix: sdknaming.GroupStorages + "-",
 	}
-	if len(names) == 0 {
-		return nil
-	}
-	out := make([]map[string]any, 0, len(names))
-	for _, name := range names {
-		out = append(out, map[string]any{yamlKeyPrefix: name})
-	}
-	return out
 }

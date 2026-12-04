@@ -128,9 +128,11 @@ func buildTopologyGroupMetadata(h *cluster.Handle, hooks sdktypes.ProductHooks, 
 		applyShardingMap(g, hooks.ShardingRoles(group))
 	}
 	if storage {
-		g[yamlKeyReplication] = map[string]any{
-			"bootstrap_strategy": bootstrapStrategy(h),
+		repl := map[string]any{"bootstrap_strategy": bootstrapStrategy(h)}
+		if autoexpel := collectAutoExpel(h); autoexpel != nil {
+			repl["autoexpel"] = autoexpel
 		}
+		g[yamlKeyReplication] = repl
 	}
 	return g
 }

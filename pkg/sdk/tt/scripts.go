@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	sdknaming "tarantool-operator/pkg/sdk/naming"
 
 	corev1 "k8s.io/api/core/v1"
 
@@ -145,9 +146,9 @@ func ClientPasswordSecretRef(creds sdktypes.CredentialsRuntime) *corev1.SecretKe
 	}
 }
 
-// RouterURI is user:pass@host:port for legacy Jobs (backup/spaces/restore).
-func RouterURI(user, pass, instance, namespace string) string {
-	host := fmt.Sprintf("%s-router.%s.svc.cluster.local:%d", instance, namespace, DefaultAppPort)
+// RouterURI is user:pass@host:port of the first router pod, for Jobs (backup, spaces, restore).
+func RouterURI(user, pass, namespace string) string {
+	host := fmt.Sprintf("%s:%d", sdknaming.RouterHost(namespace), DefaultAppPort)
 	if pass == "" {
 		return fmt.Sprintf("%s@%s", user, host)
 	}

@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"testing"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -248,5 +249,150 @@ func TestTtCluster_PausedClearsFailure(t *testing.T) {
 	}
 	if st := statusOf(t, c, "demo"); st.Failure != nil {
 		t.Fatalf("a paused cluster must not show a stale failure: %+v", st.Failure)
+	}
+}
+
+func progressingStatus(st ttv2alpha1.TtClusterStatus) metav1.ConditionStatus {
+	for _, c := range st.Conditions {
+		if c.Type == "Progressing" {
+			return c.Status
+		}
+	}
+	return ""
+}
+
+// A cluster that reached Ready or Failed is no longer progressing. Leaving the
+// condition True made "Progressing" lie for as long as the cluster ran.
+func TestSink_ReadyAndFailedEndProgressing(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(*pipelineStatusSink) error{
+		"ready":  func(s *pipelineStatusSink) error { return s.SetReady("ok", 1, 1) },
+		"failed": func(s *pipelineStatusSink) error { return s.SetFailed("WorkloadFailed", "boom") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := pauseTtClient(t, pausedTt("demo", false))
+			s := sinkFor(t, c, "demo")
+			if err := s.SetProgressing("Bootstrapping", "vshard bootstrap in progress", 0, 0); err != nil {
+				t.Fatal(err)
+			}
+			if got := progressingStatus(statusOf(t, c, "demo")); got != metav1.ConditionTrue {
+				t.Fatalf("control: progressing = %q, want True", got)
+			}
+			if err := end(s); err != nil {
+				t.Fatal(err)
+			}
+			if got := progressingStatus(statusOf(t, c, "demo")); got != metav1.ConditionFalse {
+				t.Fatalf("progressing = %q after %s, want False", got, name)
+			}
+		})
+	}
+}
+
+// Ready is reported on every finished pass. A condition that restamped its
+// transition time each time would patch the status every pass, and the status
+// update would trigger the next pass.
+func TestSetTtCondition_KeepsTransitionTimeWhileStatusHolds(t *testing.T) {
+	t.Parallel()
+	st := &ttv2alpha1.TtClusterStatus{}
+	setTtCondition(st, "Ready", metav1.ConditionTrue, "PodsReady", "ok", 1)
+	first := st.Conditions[0].LastTransitionTime
+	time.Sleep(1100 * time.Millisecond)
+	setTtCondition(st, "Ready", metav1.ConditionTrue, "PodsReady", "ok", 1)
+	if !st.Conditions[0].LastTransitionTime.Equal(&first) {
+		t.Fatalf("transition time moved from %v to %v with the status unchanged", first, st.Conditions[0].LastTransitionTime)
+	}
+	setTtCondition(st, "Ready", metav1.ConditionFalse, "PodsNotReady", "no", 1)
+	if st.Conditions[0].LastTransitionTime.Equal(&first) {
+		t.Fatal("transition time must move when the status flips")
+	}
+}
+
+func replicasetOf(name, group string) *ttv2alpha1.TtReplicaset {
+	return &ttv2alpha1.TtReplicaset{
+		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: pauseNS},
+		Spec:       ttv2alpha1.TtReplicasetSpec{ClusterName: "demo", Group: group, Replicas: 1},
+	}
+}
+
+// The aggregated groups came out of a map, so their order changed from pass to
+// pass. Each new order was a real status change: a write, then the next pass.
+func TestAggregateReplicasetStatus_OrderIsStable(t *testing.T) {
+	t.Parallel()
+	c := fake.NewClientBuilder().WithScheme(pauseScheme(t)).
+		WithStatusSubresource(&ttv2alpha1.TtCluster{}).
+		WithIndex(&ttv2alpha1.TtReplicaset{}, ttClusterIndexName, func(o client.Object) []string {
+			return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+		}).
+		WithObjects(pausedTt("demo", false),
+			replicasetOf("storages-002", "storages"), replicasetOf("storages-001", "storages"),
+			replicasetOf("routers-001", "routers"), replicasetOf("extra-001", "extra")).Build()
+	r := &TtClusterReconciler{Client: c, Scheme: c.Scheme()}
+	tt := pausedTt("demo", false)
+	var first string
+	for i := 0; i < 25; i++ {
+		if err := r.aggregateReplicasetStatus(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pauseNS, Name: "demo"}}, tt); err != nil {
+			t.Fatal(err)
+		}
+		st := statusOf(t, c, "demo")
+		var order string
+		for _, g := range st.Groups {
+			order += g.Name + ","
+		}
+		for _, rs := range st.Replicasets {
+			order += rs.Name + ","
+		}
+		if i == 0 {
+			first = order
+			continue
+		}
+		if order != first {
+			t.Fatalf("status order changed between passes: %q then %q", first, order)
+		}
+	}
+	if first != "extra,routers,storages,extra-001,routers-001,storages-001,storages-002," {
+		t.Fatalf("order = %q, want sorted by name", first)
+	}
+}
+
+// Ready belongs to the pipeline sink. The pod aggregation may withdraw it when
+// a pod is missing, but must not grant it: vshard can still be unbootstrapped.
+func TestAggregateReplicasetStatus_OnlyWithdrawsReady(t *testing.T) {
+	t.Parallel()
+	mk := func(readyReplicas int32) (*TtClusterReconciler, client.Client) {
+		rs := replicasetOf("storages-001", "storages")
+		rs.Status.ReadyReplicas = readyReplicas
+		c := fake.NewClientBuilder().WithScheme(pauseScheme(t)).
+			WithStatusSubresource(&ttv2alpha1.TtCluster{}, &ttv2alpha1.TtReplicaset{}).
+			WithIndex(&ttv2alpha1.TtReplicaset{}, ttClusterIndexName, func(o client.Object) []string {
+				return []string{o.(*ttv2alpha1.TtReplicaset).Spec.ClusterName}
+			}).
+			WithObjects(pausedTt("demo", false), rs).Build()
+		return &TtClusterReconciler{Client: c, Scheme: c.Scheme()}, c
+	}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pauseNS, Name: "demo"}}
+
+	r, c := mk(1)
+	if err := r.aggregateReplicasetStatus(context.Background(), req, pausedTt("demo", false)); err != nil {
+		t.Fatal(err)
+	}
+	if st := statusOf(t, c, "demo"); st.Ready {
+		t.Fatal("ready pods alone must not mark the cluster Ready")
+	}
+
+	r, c = mk(0)
+	var cur ttv2alpha1.TtCluster
+	if err := c.Get(context.Background(), req.NamespacedName, &cur); err != nil {
+		t.Fatal(err)
+	}
+	cur.Status.Ready = true
+	if err := c.Status().Update(context.Background(), &cur); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.aggregateReplicasetStatus(context.Background(), req, &cur); err != nil {
+		t.Fatal(err)
+	}
+	if st := statusOf(t, c, "demo"); st.Ready {
+		t.Fatal("a missing pod must withdraw Ready")
 	}
 }

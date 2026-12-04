@@ -46,3 +46,18 @@ func FuzzReplicasetName(f *testing.F) {
 		}
 	})
 }
+
+func TestRouterHost(t *testing.T) {
+	t.Parallel()
+	if got, want := RouterHost("ns"), "routers-001-0.routers-001.ns.svc.cluster.local"; got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+}
+
+func TestStoragePod(t *testing.T) {
+	t.Parallel()
+	pod, svc := StoragePod(1, 2)
+	if pod != "storages-002-2" || svc != "storages-002" {
+		t.Fatalf("got %q %q", pod, svc)
+	}
+}

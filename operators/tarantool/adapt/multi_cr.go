@@ -17,7 +17,7 @@ import (
 const (
 	// AnnotationProduct marks TtCluster as TDB-managed for aggregate/pipeline.
 	AnnotationProduct = "tarantool.example.org/product"
-	ProductTarantool        = "tarantool"
+	ProductTarantool  = "tarantool"
 )
 
 // MultiCRInput is the CR graph for one logical cluster (RFC product + platform layers).

@@ -141,6 +141,7 @@ func (s *pipelineStatusSink) SetFailed(reason, msg string, refs ...sdktypes.Obje
 		st.Phase = ttPhaseFailed
 		st.Ready = false
 		st.Failure = failure.Build(reason, msg, refs...)
+		setTtCondition(st, "Progressing", metav1.ConditionFalse, reason, msg, s.cluster.Generation)
 		setTtCondition(st, "Ready", metav1.ConditionFalse, reason, msg, s.cluster.Generation)
 	})
 }
@@ -152,6 +153,7 @@ func (s *pipelineStatusSink) SetReady(msg string, ready, desired int32) error {
 		st.Ready = true
 		st.Failure = nil
 		st.Replicasets = aggregateReplicaRows(st.Replicasets, ready, desired)
+		setTtCondition(st, "Progressing", metav1.ConditionFalse, "PodsReady", msg, s.cluster.Generation)
 		setTtCondition(st, "Ready", metav1.ConditionTrue, "PodsReady", msg, s.cluster.Generation)
 	})
 }

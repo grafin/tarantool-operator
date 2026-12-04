@@ -268,7 +268,7 @@ func testHandle(opts ...func(*cluster.Handle)) *cluster.Handle {
 
 func runningStoragePod() *corev1.Pod {
 	return &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: "demo-storage-0-0", Namespace: "ns"},
+		ObjectMeta: metav1.ObjectMeta{Name: "storages-001-0", Namespace: "ns"},
 		Status:     corev1.PodStatus{Phase: corev1.PodRunning},
 	}
 }

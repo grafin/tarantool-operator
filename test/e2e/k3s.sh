@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# End-to-end run against a real cluster (k3s, or any cluster that can see the
+# images). It installs the operator and a one router, one storage cluster,
+# then checks the things unit tests cannot: the cluster becomes Ready, vshard
+# is bootstrapped, a spec change rolls the pod, and the pause annotation holds
+# a change back.
+#
+#   E2E_CONTEXT=default make e2e-k3s
+#
+# The script never touches a namespace that is not its own, but the CRDs are
+# cluster-wide. It removes the CRDs only when it installed them.
+#
+# Image sources:
+#   E2E_IMAGES=build    make images with $CONTAINER_TOOL (needs network). Default.
+#   E2E_IMAGES=offline  build from local binaries and the vshard and metrics
+#                       sources in VSHARD_SRC and METRICS_SRC.
+#   E2E_IMAGES=none     use images already present in the cluster.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+: "${E2E_CONTEXT:?set E2E_CONTEXT to the kube context to use, for example E2E_CONTEXT=default}"
+E2E_IMAGES="${E2E_IMAGES:-build}"
+CONTAINER_TOOL="${CONTAINER_TOOL:-podman}"
+IMAGE_TAG="${IMAGE_TAG:-e2e}"
+IMAGE_REPO="${IMAGE_REPO:-localhost}"
+IMPORT_CMD="${IMPORT_CMD:-sudo -n k3s ctr images import -}"
+STORAGE_CLASS="${STORAGE_CLASS:-local-path}"
+SYS_NS="${SYS_NS:-tarantool-e2e-system}"
+APP_NS="${APP_NS:-tarantool-e2e}"
+KEEP="${KEEP:-0}"
+TIMEOUT="${TIMEOUT:-240s}"
+ALPINE_IMAGE="${ALPINE_IMAGE:-docker.io/library/alpine:3.21.3}"
+TARANTOOL_IMAGE="${TARANTOOL_IMAGE:-docker.io/tarantool/tarantool:3.9}"
+
+K=(kubectl --context "$E2E_CONTEXT")
+H=(helm --kube-context "$E2E_CONTEXT")
+WORK="$(mktemp -d)"
+CRDS_INSTALLED=0
+
+log() { printf '\n==> %s\n' "$*"; }
+fail() { printf 'FAIL: %s\n' "$*" >&2; dump; exit 1; }
+
+dump() {
+  "${K[@]}" -n "$APP_NS" get pods,pvc,tarantoolclusters,ttclusters,ttreplicasets 2>&1 | head -30 || true
+  "${K[@]}" -n "$APP_NS" get ttcluster demo -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}' 2>&1 | cut -c1-300 || true
+  "${K[@]}" -n "$SYS_NS" logs deploy/tarantool-operator-lifecycle --tail=30 2>&1 | cut -c1-300 || true
+}
+
+cleanup() {
+  local rc=$?
+  if [[ "$KEEP" == "1" ]]; then
+    log "KEEP=1: leaving namespaces $APP_NS and $SYS_NS"
+  else
+    log "cleanup"
+    "${H[@]}" -n "$APP_NS" uninstall demo >/dev/null 2>&1 || true
+    "${K[@]}" -n "$APP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
+    "${H[@]}" -n "$SYS_NS" uninstall tt-e2e >/dev/null 2>&1 || true
+    "${K[@]}" delete ns "$APP_NS" "$SYS_NS" --wait=true --timeout=180s >/dev/null 2>&1 || true
+    if [[ "$CRDS_INSTALLED" == "1" ]]; then
+      "${K[@]}" delete -f "$ROOT/charts/tarantool-operator/files/crds/" >/dev/null 2>&1 || true
+    fi
+  fi
+  rm -rf "$WORK"
+  exit "$rc"
+}
+trap cleanup EXIT
+
+wait_for() { # description, command...
+  local what="$1"; shift
+  local deadline=$((SECONDS + ${WAIT_SECONDS:-240}))
+  until "$@" >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || fail "timed out waiting for: $what"
+    sleep 3
+  done
+}
+
+cluster_ready() { [[ "$("${K[@]}" -n "$APP_NS" get ttcluster demo -o jsonpath='{.status.ready}')" == "true" ]]; }
+bootstrapped() { [[ "$("${K[@]}" -n "$APP_NS" get ttcluster demo -o jsonpath='{.status.conditions[?(@.type=="Progressing")].status}')" != "True" ]]; }
+pod_uid() { "${K[@]}" -n "$APP_NS" get pod "$1" -o jsonpath='{.metadata.uid}'; }
+pod_ready() { [[ "$("${K[@]}" -n "$APP_NS" get pod "$1" -o jsonpath='{.status.containerStatuses[?(@.name=="tarantool")].ready}')" == "true" ]]; }
+
+buckets_known() { router_eval 'return vshard.router.info().bucket' | grep -q '"unknown":0'; }
+
+router_eval() { # lua expression returning a value
+  "${K[@]}" -n "$APP_NS" exec routers-001-0 -c tarantool -- sh -c "tarantool -e '
+local nb = require(\"net.box\")
+local c = nb.connect(\"routers-001-0.routers-001:3301\", {user = \"admin\", password = os.getenv(\"TT_ADMIN_CRED\")})
+print(require(\"json\").encode(c:eval(\"$1\")))
+os.exit()'" 2>&1
+}
+
+build_images() {
+  case "$E2E_IMAGES" in
+    none) return ;;
+    build)
+      log "build images with $CONTAINER_TOOL"
+      make -C "$ROOT" images CONTAINER_TOOL="$CONTAINER_TOOL" IMAGE_REGISTRY="$IMAGE_REPO/" IMAGE_TAG="$IMAGE_TAG"
+      ;;
+    offline)
+      : "${VSHARD_SRC:?set VSHARD_SRC to a vshard checkout (the vshard directory inside it is used)}"
+      : "${METRICS_SRC:?set METRICS_SRC to a metrics checkout}"
+      log "build images offline"
+      mkdir -p "$WORK/op/out" "$WORK/app"
+      (cd "$ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$WORK/op/out/manager" ./cmd/manager \
+        && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$WORK/op/out/tarantool-im" ./cmd/instance-manager)
+      cat > "$WORK/op/Dockerfile" <<DOCKER
+FROM ${ALPINE_IMAGE}
+COPY out/manager /manager
+COPY out/tarantool-im /tarantool-im
+USER 65532:65532
+ENTRYPOINT ["/manager"]
+DOCKER
+      cp -r "$VSHARD_SRC/vshard" "$WORK/app/vshard"
+      cp -r "$METRICS_SRC/metrics" "$WORK/app/metrics"
+      cat > "$WORK/app/Dockerfile" <<DOCKER
+FROM ${TARANTOOL_IMAGE}
+COPY vshard /opt/tarantool/.rocks/share/tarantool/vshard
+COPY metrics /opt/tarantool/.rocks/share/tarantool/metrics
+DOCKER
+      cat > "$WORK/jobs.Dockerfile" <<DOCKER
+FROM ${TARANTOOL_IMAGE}
+USER root
+ENTRYPOINT []
+CMD ["/bin/sh"]
+DOCKER
+      "$CONTAINER_TOOL" build -q -t "$IMAGE_REPO/tarantool-operator:$IMAGE_TAG" "$WORK/op" >/dev/null
+      "$CONTAINER_TOOL" build -q -t "$IMAGE_REPO/tarantool-app:$IMAGE_TAG" "$WORK/app" >/dev/null
+      "$CONTAINER_TOOL" build -q -t "$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" -f "$WORK/jobs.Dockerfile" "$WORK" >/dev/null
+      ;;
+    *) fail "unknown E2E_IMAGES=$E2E_IMAGES" ;;
+  esac
+  log "import images into the cluster"
+  for img in tarantool-operator tarantool-app tarantool-jobs; do
+    "$CONTAINER_TOOL" save "$IMAGE_REPO/$img:$IMAGE_TAG" | $IMPORT_CMD >/dev/null
+  done
+}
+
+wait_namespaces_gone() { # a previous run may still be terminating its namespaces
+  local deadline=$((SECONDS + 180))
+  while "${K[@]}" get ns "$APP_NS" >/dev/null 2>&1 || "${K[@]}" get ns "$SYS_NS" >/dev/null 2>&1; do
+    ((SECONDS < deadline)) || fail "namespaces from a previous run are still terminating"
+    sleep 3
+  done
+}
+
+install_operator() {
+  log "install the operator"
+  wait_namespaces_gone
+  "${K[@]}" create ns "$APP_NS" --dry-run=client -o yaml | "${K[@]}" apply -f - >/dev/null
+  if ! "${K[@]}" get crd ttclusters.tarantool.example.org >/dev/null 2>&1; then CRDS_INSTALLED=1; fi
+  "${H[@]}" upgrade --install tt-e2e "$ROOT/charts/tarantool-operator" -n "$SYS_NS" --create-namespace \
+    --set image.repository="$IMAGE_REPO/tarantool-operator" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage.repository="$IMAGE_REPO/tarantool-jobs" --set jobsImage.tag="$IMAGE_TAG" \
+    --set rbac.secretNamespaces[0]="$APP_NS" >/dev/null
+  "${K[@]}" -n "$SYS_NS" rollout status deploy/tarantool-operator-lifecycle --timeout="$TIMEOUT" >/dev/null
+}
+
+install_cluster() {
+  log "install the cluster"
+  "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$APP_NS" \
+    -f "$ROOT/test/e2e/values/offline.yaml" \
+    --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
+    --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
+    --set storage.persistence.storageClassName="$STORAGE_CLASS" "$@" >/dev/null
+}
+
+scenario_fresh_cluster() {
+  log "scenario: a fresh cluster becomes Ready and vshard is bootstrapped"
+  wait_for "cluster Ready" cluster_ready
+  wait_for "bootstrap finished" bootstrapped
+  # The router learns the buckets in batches after the bootstrap, so poll.
+  wait_for "all buckets known to the router" buckets_known
+  router_eval 'return vshard.router.info().bucket'
+  if "${K[@]}" -n "$APP_NS" get pvc -o name | grep -q '^persistentvolumeclaim/wal-'; then
+    fail "a WAL volume exists while wal.enabled is false"
+  fi
+}
+
+scenario_resources_roll() {
+  log "scenario: a resources change replaces the storage pod and it comes back Ready"
+  local before after
+  before="$(pod_uid storages-001-0)"
+  install_cluster --set storage.resources.requests.cpu=50m
+  wait_for "the storage pod is replaced" bash -c "[[ \"\$(${K[*]} -n $APP_NS get pod storages-001-0 -o jsonpath='{.metadata.uid}' 2>/dev/null)\" != '$before' ]]"
+  wait_for "the new storage pod is Ready" pod_ready storages-001-0
+  after="$(pod_uid storages-001-0)"
+  [[ "$before" != "$after" ]] || fail "pod uid did not change"
+  wait_for "cluster Ready again" cluster_ready
+}
+
+scenario_pause() {
+  log "scenario: a paused cluster ignores a spec change, and resumes after"
+  "${K[@]}" -n "$APP_NS" annotate tarantoolcluster demo tarantool.example.org/reconciliationLoop=disabled --overwrite >/dev/null
+  wait_for "phase ReconcilePaused" bash -c "[[ \"\$(${K[*]} -n $APP_NS get ttcluster demo -o jsonpath='{.status.phase}')\" == ReconcilePaused ]]"
+  local before
+  before="$(pod_uid storages-001-0)"
+  install_cluster --set storage.resources.requests.cpu=60m
+  sleep 20
+  [[ "$(pod_uid storages-001-0)" == "$before" ]] || fail "the pod was replaced while the cluster was paused"
+  "${K[@]}" -n "$APP_NS" annotate tarantoolcluster demo tarantool.example.org/reconciliationLoop- >/dev/null
+  wait_for "the pod is replaced after resume" bash -c "[[ \"\$(${K[*]} -n $APP_NS get pod storages-001-0 -o jsonpath='{.metadata.uid}' 2>/dev/null)\" != '$before' ]]"
+  wait_for "cluster Ready after resume" cluster_ready
+}
+
+log "context: $E2E_CONTEXT"
+build_images
+install_operator
+install_cluster
+scenario_fresh_cluster
+scenario_resources_roll
+scenario_pause
+log "all scenarios passed"

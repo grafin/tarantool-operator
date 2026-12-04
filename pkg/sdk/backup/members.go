@@ -3,6 +3,7 @@ package backup
 import (
 	"fmt"
 	"strings"
+	sdknaming "tarantool-operator/pkg/sdk/naming"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/topology"
@@ -25,14 +26,13 @@ func EnumerateStorageMembers(h *cluster.Handle) ([]StorageMember, error) {
 	if shards < 1 || rf < 1 {
 		return nil, fmt.Errorf("storage topology required in spec.config.groups")
 	}
-	instance := h.Instance()
 	out := make([]StorageMember, 0, shards*rf)
 	for s := 0; s < shards; s++ {
 		for r := 0; r < rf; r++ {
-			pod := fmt.Sprintf("%s-storage-%d-%d", instance, s, r)
+			pod, headless := sdknaming.StoragePod(s, r)
 			out = append(out, StorageMember{
 				PodName:     pod,
-				HeadlessSvc: fmt.Sprintf("%s-storage-%d", instance, s),
+				HeadlessSvc: headless,
 				Shard:       s,
 				Replica:     r,
 			})
@@ -44,11 +44,9 @@ func EnumerateStorageMembers(h *cluster.Handle) ([]StorageMember, error) {
 // BootstrapStoragePod returns the first storage pod used for restore-creds console.
 func BootstrapStoragePod(h *cluster.Handle) string {
 	members, err := EnumerateStorageMembers(h)
-	if err != nil {
-		return fmt.Sprintf("%s-storage-0-0", h.Instance())
-	}
-	if len(members) == 0 {
-		return fmt.Sprintf("%s-storage-0-0", h.Instance())
+	if err != nil || len(members) == 0 {
+		pod, _ := sdknaming.StoragePod(0, 0)
+		return pod
 	}
 	return members[0].PodName
 }

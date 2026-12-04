@@ -44,5 +44,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, h *cluster.Handle) (ctrl.Res
 	if res, done, err := reconcileAddonsPhase(ctx, opt, h); done {
 		return res, err
 	}
+	if wr != nil {
+		if err := reportReady(ctx, opt, h); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
 	return ctrl.Result{}, nil
 }

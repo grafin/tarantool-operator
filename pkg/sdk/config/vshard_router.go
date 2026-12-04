@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"fmt"
+	sdknaming "tarantool-operator/pkg/sdk/naming"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -24,7 +25,7 @@ func ConnectClusterRouter(ctx context.Context, c client.Client, h *cluster.Handl
 	}
 	defer tlsCfg.Release()
 
-	addr := fmt.Sprintf("%s-router.%s.svc.cluster.local:%d", h.Instance(), h.Namespace(), tt.DefaultAppPort)
+	addr := fmt.Sprintf("%s:%d", sdknaming.RouterHost(h.Namespace()), tt.DefaultAppPort)
 	params := vshard.ConnectParams{Address: addr, User: user, Password: pass}
 	if tlsCfg != nil && tlsCfg.Enabled {
 		params.TLS = tlsCfg

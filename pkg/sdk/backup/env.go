@@ -2,6 +2,7 @@ package backup
 
 const (
 	jobEnvInstance    = "INSTANCE"
+	jobEnvStoragePod  = "STORAGE_POD"
 	jobEnvNamespace   = "NAMESPACE"
 	jobEnvTTUser      = "TT_USER"
 	jobEnvTTPassword  = "TT_PASSWORD"

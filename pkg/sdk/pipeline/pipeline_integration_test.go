@@ -168,3 +168,46 @@ func TestReconcile_ClusterEnsurer_RunsRecoveryGates(t *testing.T) {
 		t.Fatalf("progressing = %q, want reason Recovery", sink.progressing)
 	}
 }
+
+func readyStoragePod() *corev1.Pod {
+	return &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "storages-001-0", Namespace: "ns",
+			Labels: meta.BaseLabels("demo", meta.RoleStorage),
+		},
+		Status: corev1.PodStatus{
+			Phase:      corev1.PodRunning,
+			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
+		},
+	}
+}
+
+// The status sink only learned about progress, never about completion, so a
+// cluster stayed "Progressing" after its bootstrap finished. The last step of
+// a pass that ran every phase must report Ready, and only when the pods are.
+func TestReportReady(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		pods      []client.Object
+		wantReady bool
+	}{
+		"all pods ready": {pods: []client.Object{readyStoragePod()}, wantReady: true},
+		"pod missing":    {wantReady: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			scheme := coverScheme(t)
+			h := integrationHandle()
+			objs := append([]client.Object{h.Object}, tc.pods...)
+			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
+			s := &coverSink{}
+			opt := sdktypes.PipelineOptions{Client: c, Scheme: scheme, Sink: s, Labels: h.Labels}
+			if err := reportReady(context.Background(), opt, h); err != nil {
+				t.Fatal(err)
+			}
+			if got := s.ready != ""; got != tc.wantReady {
+				t.Fatalf("SetReady called = %v, want %v", got, tc.wantReady)
+			}
+		})
+	}
+}

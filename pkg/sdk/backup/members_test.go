@@ -25,7 +25,7 @@ func TestEnumerateStorageMembers_FromTopology(t *testing.T) {
 	if len(members) != 4 {
 		t.Fatalf("members: got %d want 4", len(members))
 	}
-	if members[0].PodName != "demo-storage-0-0" {
+	if members[0].PodName != "storages-001-0" {
 		t.Fatalf("pod name: %q", members[0].PodName)
 	}
 	targets := BackupTargetsEnv(members)

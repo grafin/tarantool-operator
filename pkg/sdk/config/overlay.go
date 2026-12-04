@@ -27,6 +27,7 @@ func ParseConfigHierarchy(global, groups, replicasets, instances, document *runt
 	if out.Groups, err = parseOptionalOverlay(groups, "config.groups"); err != nil {
 		return out, err
 	}
+	mapDeclaredTopology(out.Groups)
 	if out.Replicasets, err = parseOptionalOverlay(replicasets, "config.replicasets"); err != nil {
 		return out, err
 	}

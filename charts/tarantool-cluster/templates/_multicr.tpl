@@ -32,11 +32,15 @@ configStorage:
 persistence:
   data:
     size: {{ index $v "dataSize" | quote }}
-    {{- if index $v "storageClassName" }}
-    storageClassName: {{ index $v "storageClassName" | quote }}
-    {{- end }}
+    storageClassName: {{ required "storage.persistence.storageClassName is required: the operator does not assume a default StorageClass (list the choices with: kubectl get storageclass)" (index $v "storageClassName") | quote }}
+  {{- $w := index $v "wal" }}
+  {{- if $w.enabled }}
   wal:
-    size: {{ default "256Mi" (index $v "wal" "size" | default "") | quote }}
+    size: {{ default "1Gi" $w.size | quote }}
+    {{- if $w.storageClassName }}
+    storageClassName: {{ $w.storageClassName | quote }}
+    {{- end }}
+  {{- end }}
 {{- end -}}
 
 {{- define "tarantool-cluster.multicrManifests" -}}

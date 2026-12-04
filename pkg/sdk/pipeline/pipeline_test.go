@@ -6,13 +6,6 @@ import (
 	"fmt"
 	"testing"
 
-	"tarantool-operator/pkg/sdk/backup"
-	"tarantool-operator/pkg/sdk/cluster"
-	"tarantool-operator/pkg/sdk/config"
-	"tarantool-operator/pkg/sdk/lifecycle"
-	sdktypes "tarantool-operator/pkg/sdk/types"
-	"tarantool-operator/pkg/sdk/workload"
-	"tarantool-operator/pkg/sdk/workload/meta"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,6 +16,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+	"tarantool-operator/pkg/sdk/backup"
+	"tarantool-operator/pkg/sdk/cluster"
+	"tarantool-operator/pkg/sdk/config"
+	"tarantool-operator/pkg/sdk/lifecycle"
+	sdktypes "tarantool-operator/pkg/sdk/types"
+	"tarantool-operator/pkg/sdk/workload"
+	"tarantool-operator/pkg/sdk/workload/meta"
 )
 
 type nopHooks struct{}
@@ -132,6 +132,7 @@ func (coverHooks) ConfigFingerprintExtra() string        { return "" }
 type coverSink struct {
 	progressing string
 	failed      string
+	ready       string
 	readyPods   int32
 	desiredPods int32
 }
@@ -146,8 +147,11 @@ func (s *coverSink) SetFailed(reason, msg string, _ ...sdktypes.ObjectRef) error
 	s.failed = reason + "|" + msg
 	return nil
 }
-func (s *coverSink) SetReady(string, int32, int32) error { return nil }
-func (s *coverSink) Annotate(string, string) error       { return nil }
+func (s *coverSink) SetReady(msg string, _, _ int32) error {
+	s.ready = msg
+	return nil
+}
+func (s *coverSink) Annotate(string, string) error { return nil }
 
 type stubEnsurer struct {
 	fail       bool
@@ -193,7 +197,7 @@ func coverHandle(bootstrap bool) *cluster.Handle {
 
 func coverCredentialsSecret() *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "demo-tarantool-credentials", Namespace: "ns"}, // #nosec G101 -- test fixture
+		ObjectMeta: metav1.ObjectMeta{Name: "demo-tarantool-credentials", Namespace: "ns"},        // #nosec G101 -- test fixture
 		Data:       map[string][]byte{"username": []byte("client"), "password": []byte("secret")}, // #nosec G101 -- test fixture
 	}
 }

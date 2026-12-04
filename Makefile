@@ -15,7 +15,7 @@ FUZZ_TIME ?= 30s
 # Pin for CI (go-builder has no glint in PATH). Override: GLINT=glint make glint
 GLINT ?= go run github.com/aiseeq/glint/cmd/glint@v1.4.2
 
-.PHONY: images image-operator image-jobs image-app generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e e2e-kind verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci
+.PHONY: images image-operator image-jobs image-app generate test test-race test-stress vet lint lint-paranoid archlint mutation nilaway fuzz vulncheck build-strict glint glint-readability build tidy check check-paranoid e2e-k3s verify-crd verify-open cover charts-sync-crd charts-apply-crd charts-lint charts-lint-ci
 
 tidy:
 	go mod tidy
@@ -58,15 +58,18 @@ charts-lint: charts-lint-ci
 # CI: charts are self-contained, no helm dependency step.
 charts-lint-ci:
 	helm lint ./charts/tarantool-operator ./charts/tarantool-cluster
-	helm template smoke ./charts/tarantool-cluster -n tarantool-demo >/dev/null
-	helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
+	helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard >/dev/null
+	helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard -f ./charts/tarantool-cluster/examples/ce.yaml >/dev/null
 	@for f in ./charts/tarantool-cluster/examples/*.yaml; do \
-		helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f $$f >/dev/null || { echo "ERROR: example $$f does not render" >&2; exit 1; }; done
-	@if ! helm template smoke ./charts/tarantool-cluster -n tarantool-demo | grep -q 'kind: TarantoolCluster'; then \
+		helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard -f $$f >/dev/null || { echo "ERROR: example $$f does not render" >&2; exit 1; }; done
+	@if ! helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard | grep -q 'kind: TarantoolCluster'; then \
 		echo "ERROR: chart must render TarantoolCluster" >&2; exit 1; fi
-	@out=$$(helm template smoke ./charts/tarantool-cluster -n tarantool-demo -f ./charts/tarantool-cluster/ci/pod-extras-values.yaml); \
+	@out=$$(helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard -f ./charts/tarantool-cluster/ci/pod-extras-values.yaml); \
 	for want in 'name: init-perm' 'mountPath: /extra' 'name: FOO' 'name: sidecar' 'disk: ssd'; do \
 		echo "$$out" | grep -q "$$want" || { echo "ERROR: pod extras not rendered: $$want" >&2; exit 1; }; done
+	@if helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard | grep -q '^    wal:'; then \
+		echo "ERROR: a WAL volume is rendered while storage.persistence.wal.enabled is false" >&2; exit 1; fi
+	@helm template smoke ./charts/tarantool-cluster -n tarantool-demo --set storage.persistence.storageClassName=standard --set storage.persistence.wal.enabled=true | grep -q '^    wal:' || { echo "ERROR: wal.enabled=true renders no WAL volume" >&2; exit 1; }
 	helm template smoke ./charts/tarantool-operator -n tarantool-system >/dev/null
 	@helm template smoke ./charts/tarantool-operator -n tarantool-system | grep -q 'kind: CustomResourceDefinition'
 	@if helm template smoke ./charts/tarantool-operator -n tarantool-system --set crds.install=false | grep -q 'kind: CustomResourceDefinition'; then \
@@ -138,13 +141,11 @@ exec("for i,l in enumerate(f):\n" \
 "  out.write(l)\n"); out.close()'
 	@go tool cover -func=coverage.out | tee /dev/stderr | awk '/^total:/{pct=$$NF; gsub(/%/,"",pct); if (pct+0 < 95) { print "cover: sdk+tdb total " pct "% < 95%"; exit 1 } else { print "cover: sdk+tdb total " pct "%" }}'
 
-# Operator contract e2e (fake client).
-e2e:
-	go test ./test/e2e/ -count=1 -v
-
-# Kind wiring e2e (SKIP if kind not installed).
-e2e-kind:
-	./test/e2e/kind.sh
+# End-to-end run on a real cluster (k3s). Needs E2E_CONTEXT, see test/e2e/k3s.sh.
+#   E2E_CONTEXT=default make e2e-k3s
+#   E2E_CONTEXT=default E2E_IMAGES=offline VSHARD_SRC=... METRICS_SRC=... make e2e-k3s
+e2e-k3s:
+	./test/e2e/k3s.sh
 
 # Container images. CONTAINER_TOOL=podman works too.
 CONTAINER_TOOL ?= docker

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	"tarantool-operator/pkg/sdk/cluster"
 	"tarantool-operator/pkg/sdk/platform"
@@ -39,6 +40,9 @@ func (r *Reconciler) ReconcileBootstrap(ctx context.Context, h *cluster.Handle, 
 	err := bootstrapRouter(ctx, h, r.Client)
 	if err != nil {
 		if isBootstrapRetryable(err) {
+			// Not an error yet, but it must be visible: a router that can never be
+			// reached would otherwise look like a bootstrap that is just slow.
+			log.FromContext(ctx).Info("vshard bootstrap is not ready, will retry", "error", err.Error())
 			return true, nil
 		}
 		return false, fmt.Errorf("vshard bootstrap: %w", err)
