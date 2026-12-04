@@ -1,629 +1,83 @@
 # Tarantool operator
 
-Kubernetes lifecycle operators для коммерческих продуктов Tarantool: один общий SDK (`pkg/sdk`) и продуктовые линейки.
+A Kubernetes operator for [Tarantool](https://www.tarantool.io/) Community Edition 3.x. It runs sharded clusters (vshard routers and storages), publishes the Tarantool 3 configuration, bootstraps vshard, rolls pods safely and runs backups and restores as Jobs.
 
-Home: [`infra/paas/data-platform/tarantool-operator`](https://tarantool-operator).
+It targets Tarantool CE only. It needs no closed-source component: no Enterprise config storage, no cluster manager, no proprietary image.
 
-**Docs:** [docs/README.md](docs/README.md) (навигация) · [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [COOKBOOK.md](docs/COOKBOOK.md) (установка всех продуктов) · [RELEASE_GATE.md](docs/RELEASE_GATE.md)
+Status: early. The end-to-end run covers a one-router, one-storage cluster on k3s. See [Limits](#limits) before relying on it.
 
-## Зачем оператор
+## What it does
 
-| Без оператора | С оператором |
-|---------------|--------------|
-| Вручную собирать router/storage, DNS, users, порядок старта | Один CR/Helm values → Pods + PVC + Services + credentials |
-| Конфиг на каждом инстансе расходится | `config.yml` собирается оператором и доставляется через ConfigMap и Secret |
-| vshard bootstrap / rebalance — скрипты и runbook | Jobs после Ready; scale с `Force` + rebalance Job |
-| Rolling upgrade может убить primary | replicas first, optional switchover wait |
-| Backup/restore — отдельные CronJob и fingerprint в голове | `spec.backup` / `spec.restore` в CR, fingerprint в status |
-| «Почему не Ready?» — grep по подам | `status.phase`, `status.failure` с hint и fix |
-| Каждый продукт — свой пайплайн с нуля | Общий SDK pipeline + тонкий product layer |
+- **Topology.** Declare shards and replicas. The operator creates one `TtReplicaset` per shard and one pod per instance. There is no StatefulSet.
+- **Configuration.** It renders a Tarantool 3 `config.yml` from the cluster spec, validates it against the Tarantool schema, and delivers it as a ConfigMap and Secret that the pods mount.
+- **Bootstrap.** It runs `vshard.router.bootstrap()` once the router answers, and enables `replication.autoexpel` for storages afterwards.
+- **Rolling changes.** A change to resources, placement or the pod template replaces pods one at a time per replicaset and waits for the replacement to be Ready.
+- **Safety.** Scale-down of storage is blocked by default. PVCs are retained on delete by default. A `reconciliationLoop: disabled` annotation freezes the cluster, including backups and restores.
+- **Backups and restores.** `TarantoolBackup`, `TarantoolRestore` and a scheduled box backup run as Jobs against S3-compatible storage.
+- **Observability.** `status.phase`, conditions, `status.failure` with a fix hint, and Prometheus metrics `tarantool_operator_*`.
 
-Break-glass: annotate CR `…/reconciliationLoop=disabled` — reconcile pause без удаления кластера.
+## Install
 
-## Архитектура
-
-```mermaid
-flowchart TB
-  subgraph input["Вход"]
-    helm[Helm chart values]
-    cr[Custom Resource Spec]
-  end
-
-  subgraph operator["Operator manager"]
-    wh[Admission webhooks]
-    pipe["pkg/sdk/pipeline"]
-    addons[Product addons]
-  end
-
-  subgraph k8s["Kubernetes"]
-    pods[Pods + PVC]
-    svc[Services + PDB]
-    jobs[Jobs + CronJobs]
-    sec[Secrets + ConfigMaps]
-  end
-
-  subgraph dataplane["Data plane"]
-    tnt[Tarantool instances]
-  end
-
-  helm --> cr
-  cr --> wh --> pipe
-  pipe --> pods & svc & jobs & sec
-  pipe --> addons
-  pods --> tnt
-  sec -->|config.yml| tnt
-```
-
-**Object model:** нет StatefulSet как source of truth — отдельные Pods со stable identity (`instance`, `role`, `shard`, `replica`). Подробнее: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Продукты
-
-| Продукт | CR Kind | Operator chart | Cluster chart | Manager |
-|---------|---------|----------------|---------------|---------|
-| **TarantoolDB** | `TarantoolCluster` + group CRs | `tarantool-operator` | `tarantool-cluster` | `cmd/manager` |
-| **Plain Tarantool** | `TarantoolCluster` (тот же) | `tarantool-operator` | `tarantool-sample` | тот же |
-
-TDB и plain — **один operator**, разные chart defaults.
-
-### Topology по продуктам
-
-```mermaid
-flowchart TB
-  subgraph tdb["TarantoolDB / Plain"]
-    direction LR
-    R1[router] --- S1[storage shards]
-  end
-```
-
-| Продукт | Платформа (SDK) | Продуктовые addons |
-|---------|-----------------|-------------------|
-| **TarantoolDB** | router + storage; vshard bootstrap/rebalance | spaces, external replication |
-| **Plain Tarantool** | то же, пустые `routerRoles`/`storageRoles` | — |
-
-## Reconcile pipeline
-
-Общий control loop для **TDB** — `pkg/sdk/pipeline`. Продуктовый controller (validate, finalizer, webhooks, status) строит `cluster.Handle` из CR и вызывает `pipeline.Reconciler.Reconcile`.
-
-### Обёртка controller (до pipeline)
-
-```mermaid
-flowchart TD
-  start[watch / reconcile trigger] --> load[load CR from API]
-  load --> pause{reconciliationLoop=disabled?}
-  pause -->|да| stop[skip pipeline, status unchanged]
-  pause -->|нет| fin[finalizer add/remove]
-  fin --> val[validate Spec]
-  val --> pipe[pipeline.Reconcile]
-  pipe --> status[patch status + Ready invariants]
-  status --> events[Events + failure catalog]
-```
-
-| Шаг | Что делает |
-|-----|------------|
-| **Pause** | Annotation `…/reconciliationLoop=disabled` — break-glass, ручные работы |
-| **Finalizer** | Блокирует удаление CR пока не очищены owned resources |
-| **Validate** | Webhook + reconcile guard; Spec read-only для controller |
-| **Pipeline** | 5 фаз ниже |
-| **Status** | `phase`, Ready/Progressing/Degraded, `status.failure`, unusable PVCs |
-
-### 5 фаз pipeline
-
-```mermaid
-flowchart TB
-  subgraph p1["① restore early"]
-    r1[scaffold empty cluster / drain storage]
-    r2[per-member restore Jobs]
-    r1 --> r2
-  end
-
-  subgraph p2["② workloads + recovery"]
-    g1[pvc-replace gate]
-    g2[pod bounce gate]
-    w1[credentials Secret]
-    w3[ConfigMap config.yml]
-    w4[storage pods + PVC]
-    w5[router pods]
-    w6[Services + PDB]
-    g1 --> g2 --> w1 --> w3 --> w4 --> w5 --> w6
-  end
-
-  subgraph p3["③ config"]
-    c1{restore active?}
-    c2[publish config.yml]
-    c3[restore-creds Job]
-    c4[vshard bootstrap Job]
-    c1 -->|нет| c2 --> c3 --> c4
-    c1 -->|да| defer[defer publish/bootstrap]
-  end
-
-  subgraph p4["④ post-config"]
-    p4a[config restart rolling]
-    p4b[rolling image upgrade]
-    p4c[rebalance Job]
-    p4d[discover primaries Job]
-    p4e[backup CronJob reconcile]
-    p4a --> p4b --> p4c --> p4d --> p4e
-  end
-
-  subgraph p5["⑤ product addons"]
-    a1[TDB: spaces + extrepl]
-  end
-
-  p1 --> p2 --> p3 --> p4 --> p5
-```
-
-Код: `pkg/sdk/pipeline/pipeline.go` — порядок жёстко зафиксирован; каждая фаза может **вернуть requeue** и остановить проход до завершения Job/gate.
-
-### Фаза ① — restore early
-
-**Когда:** `spec.restore.enabled=true`.
-
-| Этап | Поведение |
-|------|-----------|
-| Create-from-restore | Пустой кластер (PVC + pods) → stop storage → member Jobs монтируют PVC |
-| Live cluster restore | PVC/pods уже есть → сразу stop + member Jobs |
-| Блокировка | Пока restore Jobs **Running** — pipeline **не идёт** в publish/bootstrap/post |
-| Успех | Annotation `restore-fingerprint`; далее фаза ③ (restore-creds → bootstrap) |
-| Провал | `status.failure` RestoreFailed; retry через `restore-retry` annotation |
-
-### Фаза ② — workloads + recovery gates
-
-**Recovery gates** (перед `ReconcileAll`):
-
-| Gate | Триггер | Действие |
-|------|---------|----------|
-| **pvc-replace** | CR annotation `pvc-replace=<pvc-name>` | delete pod → delete PVC → recreate empty volume |
-| **pod bounce** | storage/router pod Failed/NodeLost, PVC usable | delete pod (cooldown 2m), kube пересоздаёт |
-
-**`ReconcileAll`** (`pkg/sdk/workload/reconcile.go`) — строгий порядок:
-
-```text
-credentials → ConfigMap (config.yml placeholders)
-  → storage (parallel per shard, budget 1 pod delete/reconcile)
-  → router → managed Services → PDBs
-```
-
-| Компонент | Создаёт |
-|-----------|---------|
-| credentials | owned `{instance}-tarantool-credentials` из `passwordSecretRef` |
-| ConfigMap | `config.yml` (placeholders; publish позже) |
-| storage/router | pods + PVC (data/wal), Instance Manager PID 1 |
-| Services/PDB | headless DNS, access/metrics, disruption budget |
-
-**Fingerprint:** `ReconcileCluster` (credentials, config, managed services, PDB) выполняется на каждом reconcile. Workloads fingerprint ставится на каждый pod и сравнивается по pod, чтобы решить, нужен ли recreate.
-
-**Budget:** max **1** Spec-driven pod recreate за reconcile (scale-up creates не лимитируются). Если лимит — `WorkloadsIncomplete` + requeue.
-
-### Фаза ③ — config publish → restore-creds → bootstrap
-
-Выполняется только когда workloads стабильны и **нет активного restore**.
-
-| Шаг | Job / действие | `status` reason |
-|-----|----------------|-----------------|
-| **publish** | запись `config.yml` в Secret, reload инстансов | — |
-| **restore-creds** | `passwd` admin/client/`credentials.users` после restore | `RestoreCreds` |
-| **bootstrap** | vshard bootstrap (если `Hooks.BootstrapEnabled()`) | `Bootstrapping` |
-
-**Config restart** (memtx↓, `wal_mode`) — уже в фазе ④, после observe Ready.
-
-**По продуктам:**
-
-| Продукт | bootstrap | publish roles |
-|---------|-----------|---------------|
-| TDB / plain | да (vshard) | hooks → CRUD/… |
-
-### Фаза ④ — post-config
-
-После `observeReady` — только если pods в нужном состоянии:
-
-| Шаг | Что делает | Когда пропускается |
-|-----|------------|-------------------|
-| **config restart** | rolling restart router/storage | нет pending restart |
-| **upgrade** | replicas first, optional switchover wait | `DisableUpgrade` / image match |
-| **rebalance** | vshard rebalance Job | scale-down Forbid без Force |
-| **discover** | Job → `status.primaries` | Scheme nil (тесты) |
-| **backup** | reconcile CronJob `backup-box` | `spec.backup` off |
-
-Каждый in-progress шаг → `SetProgressing` + **requeue** (не переходит к следующему, пока Job не завершён).
-
-### Фаза ⑤ — product addons
-
-| Продукт | Addons (`operators/*/addons`) |
-|---------|-------------------------------|
-| **TDB** | spaces Job, external replication status |
-
-Addons идут **после** platform Ready gates — не блокируют создание storage.
-
-### Handle model (вход pipeline)
-
-```text
-cluster.Handle
-├── Plat   — topology, images, persistence, placement, recovery policies
-├── Config — config.yml knobs, roles overrides (hooks)
-├── Ops    — backup + restore (zero = off)
-├── Hooks  — BootstrapEnabled, roles_cfg, product defaults
-└── Product — opaque; SDK не type-assert (addons читают сами)
-```
-
-Adapt: `operators/tarantool/adapt` — CR → Handle. Спека: [SDK_SPEC.md](docs/SDK_SPEC.md).
-
-### Инварианты и блокировки Ready
-
-| Правило | Почему |
-|---------|--------|
-| `Ready=False` при `status.unusablePVCs` | Lost PVC — не маскировать поломку |
-| `Ready=False` при active rebalance | buckets в движении |
-| `Ready=False` при restore in progress | данные ещё не на месте |
-| Spec read-only | controller пишет только **status** |
-| Jobs placement | наследуют storage nodeSelector/tolerations |
-| Workloads fingerprint | topology, images, volumes, TLS, modules, password secret, IM image |
-
-### Что смотреть в runtime
+You need a Kubernetes cluster, `kubectl` and `helm`. Images are built from this repository:
 
 ```bash
-# фаза / причина
-kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.phase}{"\n"}{.status.conditions}{"\n"}'
-
-# активные Jobs pipeline
-kubectl -n tarantool-demo get jobs -l app.kubernetes.io/instance=demo
-
-# failure + fix hint
-kubectl -n tarantool-demo get tarantoolcluster demo -o jsonpath='{.status.failure}'
+make images CONTAINER_TOOL=podman IMAGE_REGISTRY=ghcr.io/<you>/ IMAGE_TAG=0.1.0
 ```
 
-| `status` reason (примеры) | Объект |
-|---------------------------|--------|
-| `Restoring` / `RestoreCreds` | restore / restore-creds Jobs |
-| `Bootstrapping` | bootstrap Jobs |
-| `Upgrading` / `Rebalancing` | upgrade / rebalance Jobs |
-| `Recovery` | pvc-replace / pod bounce |
-| `WorkloadsIncomplete` | pod delete budget |
-
-Полная матрица: [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) · сценарии: [USE_CASES.md](docs/USE_CASES.md) · контракт: [ARCHITECTURE.md §3](docs/ARCHITECTURE.md#3-reconcile-pipeline).
-
-Jobs image (tt+kubectl+rclone): `--jobs-image` / `TARANTOOL_JOBS_IMAGE` / `spec.jobsImage` / annotation `…/jobs-image`.  
-Default: `tarantool-jobs:dev` (chart `jobsImage`).
-
-## Примеры: от values до Ready
-
-Шаблон для любого продукта:
+Push them, or load them into a local cluster. [docs/QUICKSTART.md](docs/QUICKSTART.md) walks through k3s and kind step by step, including a minimal cluster.
 
 ```bash
-export KUBECONFIG=~/.kube/config KUBE_CONTEXT=my-cluster
-
-# 1) operator (CRD + manager)
-helm --kube-context "$KUBE_CONTEXT" upgrade --install <op> ./charts/<operator-chart> \
-  -n <op-ns> --create-namespace
-
-# 2) cluster CR
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/<cluster-chart> \
-  -n <demo-ns> --create-namespace -f my-values.yaml
-
-# 3) дождаться Ready
-kubectl --context "$KUBE_CONTEXT" -n <demo-ns> get <cr-short> demo -w
-```
-
-### TarantoolDB
-
-Минимальный `my-tdb.yaml`:
-
-```yaml
-name: demo
-config:
-  groups:
-    storages:
-      replicasets:
-        replicaset-storage-0:
-          instances:
-            demo-storage-0-0: {}
-            demo-storage-0-1: {}
-        replicaset-storage-1:
-          instances:
-            demo-storage-1-0: {}
-            demo-storage-1-1: {}
-    routers:
-      replicasets:
-        replicaset-router-0:
-          instances:
-            demo-router-0-0: {}
-storage:
-  persistence:
-    storageClassName: standard
-    dataSize: 10Gi
-```
-
-```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tarantool-op ./charts/tarantool-operator \
+kubectl create namespace tarantool-demo
+helm upgrade --install tarantool-operator ./charts/tarantool-operator \
   -n tarantool-system --create-namespace \
+  --set image.repository=ghcr.io/<you>/tarantool-operator --set image.tag=0.1.0 \
+  --set jobsImage.repository=ghcr.io/<you>/tarantool-jobs --set jobsImage.tag=0.1.0 \
   --set rbac.secretNamespaces[0]=tarantool-demo
 
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-cluster \
-  -n tarantool-demo --create-namespace -f my-tdb.yaml
-
-kubectl --context "$KUBE_CONTEXT" -n tarantool-demo wait --for=condition=Ready tarantoolcluster/demo --timeout=15m
+helm upgrade --install demo ./charts/tarantool-cluster -n tarantool-demo \
+  -f charts/tarantool-cluster/examples/minimal.yaml \
+  --set image.repository=ghcr.io/<you>/tarantool-app --set image.tag=0.1.0 \
+  --set storage.persistence.storageClassName=<your StorageClass>
 ```
 
-HA + backup overlay: `charts/tarantool-cluster/examples/full-features.yaml`.
+`storage.persistence.storageClassName` is required. The operator does not assume a default StorageClass. List the choices with `kubectl get storageclass`.
 
-### Plain Tarantool
+## Images
 
-Тот же operator, chart без CRUD/vshard bootstrapper ролей:
+| Image | Built from | Contains |
+|---|---|---|
+| `tarantool-operator` | `Dockerfile` | the manager and the instance manager (`/tarantool-im`) |
+| `tarantool-jobs` | `Dockerfile.jobs` | `tt`, `kubectl`, `rclone` for backup, restore and bootstrap Jobs |
+| `tarantool-app` | `Dockerfile.tarantool` | a reference app image: Tarantool CE, vshard, crud, metrics |
+
+Bring your own app image if the application needs more. The contract: Tarantool at `/usr/bin/tarantool`, and the Lua modules named in `config.groups.*.roles`.
+
+## Documentation
+
+- [docs/QUICKSTART.md](docs/QUICKSTART.md): a cluster on k3s or kind, and how to check it works
+- [docs/OPERATOR.md](docs/OPERATOR.md): runbook: scale, upgrade, pause, metrics
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md): failure reasons and what to do
+- [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md), [docs/EXTERNAL_REPLICATION.md](docs/EXTERNAL_REPLICATION.md)
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and the ADRs it links
+- [charts/README.md](charts/README.md): chart values
+- [QUALITY.md](QUALITY.md): how to run the checks
+
+## Limits
+
+- The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change and the pause annotation, on one router and one storage instance. TLS, backup, restore, external replication, failover and multi-replica rolls are covered by unit tests only.
+- The `crud` roles in `examples/ce.yaml` are not covered by the end-to-end run. `examples/minimal.yaml` is.
+- The Dockerfiles have not been built in CI yet.
+- The API group is the placeholder `tarantool.example.org` and the Go module is `tarantool-operator`. Both change before a release.
+
+## Development
 
 ```bash
-helm --kube-context "$KUBE_CONTEXT" upgrade --install tarantool-op ./charts/tarantool-operator \
-  -n tarantool-system --create-namespace \
-  --set rbac.secretNamespaces[0]=tnt-demo
-
-helm --kube-context "$KUBE_CONTEXT" upgrade --install demo ./charts/tarantool-cluster \
-  -n tnt-demo --create-namespace
+make test          # unit tests
+make check         # vet, tests, race, lint, arch-lint, CRD check, vulncheck
+make charts-lint-ci
+make e2e-k3s       # needs a cluster, see test/e2e/k3s.sh
 ```
 
-## Типичные сценарии
+## License
 
-| Задача | Куда | Продукт |
-|--------|------|---------|
-| Поднять кластер из Spec | [USE_CASES §1](docs/USE_CASES.md#1-создание-кластера) | TDB |
-| Config publish (file) | [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
-| Bootstrap vshard | [§3](docs/USE_CASES.md#3-bootstrap-vshard) | TDB |
-| Scale / rebalance buckets | [§4](docs/USE_CASES.md#4-масштабирование-и-rebalance) | TDB |
-| Rolling upgrade | [§5](docs/USE_CASES.md#5-rolling-upgrade) | все |
-| Backup CronJob → S3 | [ниже § Backup](#backup--s3) · [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | все |
-| Restore из S3 + restore-creds | [ниже § Restore](#restore-из-s3) | все |
-| PVC Lost / replace / pod bounce | [ниже § PVC](#pvc-retain-unusable-replace) · [§14](docs/USE_CASES.md#14-pvc-lifecycle) | все |
-| TLS (BYO Secret / managed) | [ниже § TLS](#tls) · [§2](docs/USE_CASES.md#2-конфигурация-и-publish) | все |
-| Credentials / S3 secrets | [ниже § Credentials](#credentials) · [§8](docs/USE_CASES.md#8-credentials) | все |
-| Plain без CRUD roles | [§17](docs/USE_CASES.md#17-plain-tarantool-tarantool-sample) | plain |
-| On-call: не Ready | [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | TDB |
-
-## Операционные сценарии
-
-Типовые day-2 задачи: backup/restore, тома, TLS, секреты. Детали — [BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md), [USE_CASES §6–8,14](docs/USE_CASES.md), [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
-
-```mermaid
-flowchart TB
-  subgraph backup["Backup (расписание)"]
-    cron[CronJob backup-box] --> member[member Jobs per storage]
-    member --> s3[(S3 / MinIO)]
-  end
-
-  subgraph restore["Restore (one-shot)"]
-    spec[spec.restore.enabled] --> stop[stop storage pods]
-    stop --> rjob[per-member restore Jobs]
-    rjob --> creds[restore-creds Job]
-    creds --> boot[bootstrap + Ready]
-  end
-
-  subgraph pvc["PVC recovery"]
-    lost[Lost / битый том] --> unusable[UnusablePVC → не Ready]
-    unusable --> choice{данные нужны?}
-    choice -->|да| restore
-    choice -->|нет| replace[annotate pvc-replace]
-    replace --> empty[новый пустой том]
-  end
-
-  s3 -.->|archive| rjob
-```
-
-### Backup → S3
-
-**Задача:** nightly `box.backup` на storage masters, артефакты в object storage (CSI-safe: exec в pod, без co-mount RWO).
-
-1. Создать S3 Secret **вне Helm** (ключи не в values):
-
-```bash
-kubectl -n tarantool-demo create secret generic demo-s3 \
-  --from-literal=AWS_ACCESS_KEY_ID=minio \
-  --from-literal=AWS_SECRET_ACCESS_KEY=minio123 \
-  --from-literal=RCLONE_S3_ENDPOINT=http://minio.minio.svc:9000 \
-  --from-literal=RCLONE_S3_PROVIDER=Minio \
-  --from-literal=RCLONE_S3_FORCE_PATH_STYLE=true
-```
-
-2. Включить backup в values:
-
-```yaml
-backup:
-  destination: s3://tarantool/demo      # уже папка, без лишнего prefix
-  s3SecretName: demo-s3
-  boxBackup:
-    enabled: true
-    schedule: "0 22 * * *"
-    retentionCount: 10
-```
-
-3. Проверка:
-
-```bash
-kubectl -n tarantool-demo get cronjob -l app.kubernetes.io/instance=demo | grep backup-box
-kubectl -n tarantool-demo logs job/demo-backup-box-<run>   # orchestrator
-```
-
-Overlay: `charts/tarantool-cluster/examples/backup-box-only.yaml`.
-
-### Restore из S3
-
-**Задача:** поднять кластер из бэкапа (portal model: пустые PVC → stop → restore Jobs → пароли → bootstrap).
-
-```yaml
-restore:
-  enabled: true
-  destination: s3://tarantool/demo   # или наследует spec.backup.destination
-  s3SecretName: demo-s3
-  kind: box
-  includeWal: true
-  # archive: ""   # пусто → latest из latest-box.json
-```
-
-```mermaid
-sequenceDiagram
-  participant CR as TarantoolCluster CR
-  participant Op as Operator
-  participant Job as restore member Jobs
-  participant Creds as restore-creds Job
-  participant TNT as storage pods
-
-  CR->>Op: spec.restore.enabled=true
-  Op->>Job: stop storage, mount PVC, rclone from S3
-  Job-->>Op: Succeeded + restore-fingerprint annotation
-  Op->>Creds: passwd admin/client/credentials.users
-  Creds-->>Op: restore-creds-fingerprint
-  Op->>TNT: recreate pods, bootstrap, Ready
-```
-
-**После restore:** snapshot хранит **хеши паролей донора** — оператор принудительно выставляет пароли из текущих Secrets (`restore-creds` Job). Логи:
-
-```bash
-kubectl -n tarantool-demo logs -l tarantool.example.org/job=restore-creds
-```
-
-**Failed member Job** — не auto-retry; annotate CR:
-
-```yaml
-metadata:
-  annotations:
-    tarantool.example.org/restore-retry: "s3://…|demo-s3||box|true"
-    # значение = dest|secret|archive|kind|includeWal (как restore-fingerprint)
-```
-
-Pipeline **блокируется** пока restore не завершён или не провалился явно.
-
-### PVC: retain, unusable, replace
-
-| Ситуация | Поведение | Действие |
-|----------|-----------|----------|
-| Удалили CR | `pvcRetention: retain` (default) — PVC `data-<pod>` и `wal-<pod>` остаются без ownerRefs. Новый кластер с тем же именем и той же топологией использует их | ручной cleanup оставшихся PVC: `kubectl delete pvc -n <namespace> -l app.kubernetes.io/instance=<имя>` |
-| Полный cleanup | `pvcRetention: delete` | PVC удаляются вместе с CR |
-| PVC `Lost` / битый том | `UnusablePVC` в status, **Ready=False** | не recreate вслепую |
-| Нужен **пустой** том на реплике | annotate `pvc-replace` | restore из backup или осознанная потеря данных |
-| Pod Failed/NodeLost, том OK | pod bounce (auto) | оператор удалит pod → kube пересоздаст |
-
-```yaml
-pvcRetention: retain    # retain | delete
-```
-
-**Замена тома** (осознанно, данные на реплике будут потеряны):
-
-```bash
-# узнать имя PVC реплики
-kubectl -n tarantool-demo get pvc -l app.kubernetes.io/instance=demo
-
-# annotate CR — оператор: delete pod → delete PVC → recreate empty volume
-kubectl -n tarantool-demo annotate tarantoolcluster demo \
-  tarantool.example.org/pvc-replace=data-demo-storage-0-1 --overwrite
-```
-
-Если PVC помечен `pvc-unusable: "true"` — replace снимает флаг и удаляет том. Matrix e2e: `Test_PVCReplace`, `Test_PodRecovery`.
-
-### TLS
-
-**Задача:** включить TLS на iproto/listen без ручного правления каждым инстансом.
-
-**BYO Secret** (рекомендуется в prod):
-
-```bash
-kubectl -n tarantool-demo create secret tls demo-tls \
-  --cert=server.crt --key=server.key
-```
-
-```yaml
-tls:
-  enabled: true
-  existingSecret: demo-tls    # tls.crt / tls.key
-```
-
-**Operator-managed** — `existingSecret` пустой, оператор создаст self-signed (smoke/dev).
-
-**Как работает:** TLS попадает в `config.yml` → ConfigMap и Secret → при смене memtx↓ или `wal_mode` — rolling restart. Ошибки: `ConfigPublishFailed` / `CNTDBError` — см. [TROUBLESHOOTING § TLS](docs/TROUBLESHOOTING.md).
-
-Matrix e2e: `Test_TLS` (все продукты).
-
-### Credentials
-
-**Правило:** пароли **только** через `passwordSecretRef` — plaintext в Spec/webhook отвергается.
-
-**Client user** (все cluster charts):
-
-```yaml
-clientPasswordSecret:
-  create: true              # chart → Secret {name}-client-password
-  key: password
-# create: false + name: my-precreated-secret  # BYO
-```
-
-Оператор копирует в owned `{instance}-tarantool-credentials` для Jobs и pods.
-
-**Extra users** (warehouse и т.д.) — `credentials.users` на product CR (`TarantoolCluster`):
-
-```yaml
-credentials:
-  users:
-    warehouse:
-      passwordSecretRef:
-        name: demo-warehouse-password
-        key: password
-      roles: [super]
-```
-
-**S3 для backup/restore** — отдельный Secret (`s3SecretRef` / `s3SecretName` в chart), keys: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `RCLONE_S3_ENDPOINT`, …
-
-**После restore** пароли в box ≠ Secrets в kube до успеха `restore-creds` — не паниковать при первом `auth failed`, смотреть Job выше.
-
-## Docs
-
-| Doc | Topic |
-|-----|--------|
-| [docs/README.md](docs/README.md) | **Навигация** |
-| [docs/COOKBOOK.md](docs/COOKBOOK.md) | **Установка** в kube (kubeconfig, helm, образы) |
-| [charts/README.md](charts/README.md) | Standalone Helm charts |
-| [docs/USE_CASES.md](docs/USE_CASES.md) | Capabilities: TDB |
-| [docs/OPERATOR.md](docs/OPERATOR.md) | Runbook (TDB) |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Контракт, SDK, все продукты |
-| [docs/SDK_SPEC.md](docs/SDK_SPEC.md) | Handle model, pipeline |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | `spec.backup` / `spec.restore`, S3 |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | On-call: TDB |
-| [QUALITY.md](QUALITY.md) | Verification contour |
-| [test/e2e/README.md](test/e2e/README.md) | Fake + kind e2e |
-
-## Standalone install
-
-```bash
-make charts-lint
-./scripts/charts-kind-install.sh          # kind / текущий context
-# corp-image matrix на Docker Desktop:
-export KUBE_CONTEXT=docker-desktop USE_LOCAL_OPERATOR=1
-make e2e-matrix
-```
-
-См. [test/matrix/README.md](test/matrix/README.md) и [charts/README.md](charts/README.md).
-
-## Dev / verify
-
-```bash
-make tidy generate
-make check              # generate + vet + test + glint + lint + verify-crd
-make glint-readability  # advisory medium+ debt (readability/DRY)
-make e2e                # fake-client contracts
-make e2e-kind           # SKIP if kind missing
-make e2e-matrix         # manual Helm+kube data-survival matrix (NOT CI)
-make build
-```
-
-## Release image (git tag → stage → prod)
-
-Prod does **not** rebuild: it promotes `stage:$IMAGE_TAG` → `prod:$IMAGE_TAG` (+ `:latest`).  
-`IMAGE_TAG` is the release tag (must not end in `.dev`).
-
-```bash
-git checkout master && git pull
-git tag -a v0.2.0 -m "tarantool-operator v0.2.0"
-git push origin v0.2.0
-```
-
-In the **tag** pipeline:
-
-1. `build:image:stage` — **auto** → `$DOCKER_STAGE_PUBLIC/$CI_PROJECT_PATH:$IMAGE_TAG`
-2. `build:image:prod` — **manual** (after stage) → `$DOCKER_PROD_PUBLIC/$CI_PROJECT_PATH:$IMAGE_TAG` (+ `latest`)
-
-Branch pipelines still have stage-only (manual). Check the job log line `Image tag: …` for the exact digest name.
-
-Criteria map: [QUALITY.md](QUALITY.md) (readability / duplicates / clarity → glint + golangci).
+No license has been chosen yet.

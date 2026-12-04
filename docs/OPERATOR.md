@@ -1,8 +1,8 @@
-# Operator runbook (cntdb)
+# Operator runbook
 
 Go lifecycle controller for commercial Tarantool DB. Chart-aligned TDB APIs only — no invented promote/fence/drain Jobs.
 
-> **Охват:** этот runbook — **TarantoolDB** (`TarantoolCluster` + group CRs). Установка — [COOKBOOK.md](COOKBOOK.md). Общая архитектура — [ARCHITECTURE.md](ARCHITECTURE.md).
+> This runbook covers `TarantoolCluster` and its group CRs. Installation: [QUICKSTART.md](QUICKSTART.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Failures: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 **Product CR graph:** `TarantoolCluster` + `TarantoolStorage` + `TarantoolRouters` (+ ops CRs `TarantoolBackup`, `TarantoolRestore`; full backup on `TarantoolCluster.spec.backup`). CE overlay: [ce.yaml](../charts/tarantool-cluster/examples/ce.yaml) (`configDelivery.type: file`).
 
@@ -29,11 +29,7 @@ Target architecture mirrors CloudNativePG:
 - `--max-concurrent-reconciles` (chart `maxConcurrentReconciles`, default **10** — same idea as CNPG). Throughput for many CRs; raise with lifecycle CPU/RAM.
 - Lifecycle `replicaCount` ≥2 = **HA only** (leader election); not horizontal reconcile scale.
 - Instance Manager (`tarantool-im`): local child restart, kubelet probes, `GET /role` + `/status`. Primaries come from the discover step and the `vshard-role` label.
-- Spec recreates stay budgeted (1 delete/pass). No operator hard-cap on clusters/shards/RF.
-
-## Reconcile mode
-
-Product mode is **`cntdb`** (Pod/PVC/Service ownership in the Go controller).
+- Spec-driven pod replacements roll one pod at a time per replicaset. No operator hard-cap on clusters, shards or RF.
 
 ## Owns
 
@@ -145,7 +141,7 @@ Every spec-driven pod replacement (overlay, placement, resources, Secret switche
 
 Lifecycle manager exposes operator metrics on HTTPS `:8443` with authn/authz
 (controller-runtime `FilterProvider`: TokenReview + SubjectAccessReview).
-Scrapers need a token and `*-metrics-reader` ClusterRole binding. See [COOKBOOK.md](COOKBOOK.md#metrics-tarantool-operator).
+Scrapers need a token and `*-metrics-reader` ClusterRole binding.
 
 The operator registers these series. The `mode` label is the owning product (`tt` when none) for cluster series and `replicaset` for the replicaset controller.
 
@@ -161,8 +157,7 @@ The operation counter increments on every pass that reports a status, so a long 
 
 ## Related
 
-- [COOKBOOK.md](COOKBOOK.md) — helm/kubectl recipes
-- [USE_CASES.md](USE_CASES.md)
+- [QUICKSTART.md](QUICKSTART.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - [BACKUP_RESTORE.md](BACKUP_RESTORE.md)
 - [TROUBLESHOOTING.md](TROUBLESHOOTING.md) — Failure clarity: symptom → where → fix
 - Source of truth: this repository

@@ -1,4 +1,4 @@
-# Backup and restore (cntdb)
+# Backup and restore
 
 **Canonical product model: full-only** — `box.backup` on storage masters → one S3 run (CSI-safe via pod exec / stop-then-mount).
 
@@ -137,11 +137,11 @@ Assert: member Jobs `{instance}-restore-<generation>-*` Succeeded; `restore-fing
 
 VolumeSnapshot (CSI) is a future optional mode for cloud StorageClasses with snapshot support — not used on local-path.
 
-## cntdb layout
+## Layout
 
 | | Operator CronJob/Job |
 |--|----------------------|
-| Pods | `{instance}-storage-{shard}-{replica}` |
+| Pods | `storages-{NNN}-{replica}` (shard number from 1, replica from 0) |
 | PVCs | `data-…` (+ `wal-…` when enabled) |
 | Mount | backup member Job: none (exec into storage); restore member Job: PVC after stop |
 | Archive dirs | `runs/<id>/storage-{shard}-{replica}` (+ `…-wal`); legacy tar `storage-{shard}-{replica}` |

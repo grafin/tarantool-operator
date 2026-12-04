@@ -10,7 +10,7 @@ Pod / PVC / Service materialization without StatefulSet. Called from [`pipeline`
 | --- | --- | --- |
 | **Orchestration** | [`reconcile.go`](reconcile.go), [`reconcile_cluster.go`](reconcile_cluster.go) | `ReconcileAll`, `ReconcileCluster` |
 | **Storage** | [`storage.go`](storage.go), [`replicaset.go`](replicaset.go), [`replicaset_ensurer.go`](replicaset_ensurer.go) | Shard/replica Pods + PVCs |
-| **Router** | [`router.go`](router.go) | Router Pods |
+| **Router** | `router.go` | Router Pods |
 | **Credentials** | [`credentials.go`](credentials.go) | Platform credential Secret |
 | **Managed Services** | [`network_facade.go`](network_facade.go) | Headless / access Services |
 | **PDBs** | [`pdb.go`](pdb.go) | PodDisruptionBudgets |

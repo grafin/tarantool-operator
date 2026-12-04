@@ -11,26 +11,13 @@ The cluster chart renders its manifests through `templates/multicr.yaml`. Helper
 
 ## Quick start
 
-Пошаговая установка в kind / minikube / удалённый kube — **[docs/COOKBOOK.md](../docs/COOKBOOK.md)**.
+Step by step on k3s or kind: **[docs/QUICKSTART.md](../docs/QUICKSTART.md)**.
 
-```bash
-export KUBECONFIG=~/.kube/config
-export KUBE_CONTEXT=my-cluster
-kubectl config use-context "$KUBE_CONTEXT"
-./scripts/charts-kind-install.sh
-```
-
-Или вручную:
-
-```bash
-helm upgrade --install tarantool-op ./charts/tarantool-operator -n tarantool-system --create-namespace \
-  --set rbac.secretNamespaces[0]=tarantool-demo
-helm upgrade --install demo ./charts/tarantool-cluster -n tarantool-demo --create-namespace
-```
+The cluster chart needs `storage.persistence.storageClassName` and an app image. The operator chart needs the namespace of every cluster listed in `rbac.secretNamespaces`, created beforehand. The Quickstart has the exact commands.
 
 ## Feature matrix (`charts/tarantool-cluster/values.yaml`)
 
-`values.yaml` is a **full reference** with the same section layout on every product chart (`tarantool-cluster`):
+`values.yaml` is a **full reference** of the `tarantool-cluster` chart:
 
 | Area | Examples |
 |------|----------|
@@ -58,7 +45,7 @@ One switch for Prometheus integration; operator still creates resources in layer
 
 Legacy `managedServices.metrics` / `serviceMonitor` / `prometheusRule` toggles still work if set explicitly.
 
-Safe defaults keep optional features **off**. Overlays: `examples/`. Install walkthrough: **[docs/COOKBOOK.md](../docs/COOKBOOK.md)**. Capabilities map: [docs/USE_CASES.md](../docs/USE_CASES.md).
+Safe defaults keep optional features **off**. Overlays: `examples/`. Install walkthrough: **[docs/QUICKSTART.md](../docs/QUICKSTART.md)**.
 
 ## CRD install + upgrade
 

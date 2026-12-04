@@ -158,7 +158,7 @@ install_operator() {
 install_cluster() {
   log "install the cluster"
   "${H[@]}" upgrade --install demo "$ROOT/charts/tarantool-cluster" -n "$APP_NS" \
-    -f "$ROOT/test/e2e/values/offline.yaml" \
+    -f "$ROOT/charts/tarantool-cluster/examples/minimal.yaml" \
     --set image.repository="$IMAGE_REPO/tarantool-app" --set image.tag="$IMAGE_TAG" \
     --set jobsImage="$IMAGE_REPO/tarantool-jobs:$IMAGE_TAG" \
     --set storage.persistence.storageClassName="$STORAGE_CLASS" "$@" >/dev/null

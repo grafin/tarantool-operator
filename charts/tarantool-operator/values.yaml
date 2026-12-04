@@ -140,7 +140,7 @@ hostNetwork: false
 # --- Admission webhook -------------------------------------------------------
 # Full package when enabled: TLS Secret (Helm genCA) or cert-manager Certificate,
 # Service, ValidatingWebhookConfiguration + MutatingWebhookConfiguration.
-# See charts/tarantool-operator/values.yaml (webhook section) and docs/COOKBOOK.md.
+# See charts/tarantool-operator/values.yaml (webhook section).
 webhook:
   enabled: false
   port: 9443

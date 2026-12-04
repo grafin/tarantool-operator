@@ -47,12 +47,12 @@ pkg/sdk/workload                  ──► pkg/sdk/config   (facade re-exports 
 ## Consequences
 
 - **Positive:** clear place for TT coupling; archlint can allow controlled deps on bridge islands without opening all of `pkg/sdk` to product APIs.
-- **Positive:** hierarchy / publish / bootstrap tests run against `config.Reconciler`, not `workload` facade (legacy cntdb test path removed).
+- **Positive:** hierarchy / publish / bootstrap tests run against `config.Reconciler`, not `workload` facade (legacy test path removed).
 - **Cost:** two-step API when adding TT-only fields (map in `operators/tt/adapt`, merge in `pkg/sdk/adapt`).
 - **Follow-up:** incremental `operators/*/internal/` move for product-only controllers; optional split of `pkg/sdk/adapt` if it grows beyond ~15 bridge files.
 
 ## References
 
 - [`pkg/sdk/ARCHITECTURE.md`](../pkg/sdk/ARCHITECTURE.md) — feature table & extension points
-- [`docs/ROADMAP_SDK.md`](ROADMAP_SDK.md) — P2 checklist
+- `docs/ROADMAP_SDK.md` — P2 checklist
 - `.go-arch-lint.yml` — `sdk-adapt`, `tt-multicr`, `tt-ctrl` components

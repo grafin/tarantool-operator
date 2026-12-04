@@ -1,11 +1,11 @@
 # Architecture (tarantool-operator)
 
 This is the **architectural contract** for the Go lifecycle operator.  
-Operational how-to lives in [OPERATOR.md](OPERATOR.md). Product scenarios live in [USE_CASES.md](USE_CASES.md).
+Operational how-to lives in [OPERATOR.md](OPERATOR.md). Installation is in [QUICKSTART.md](QUICKSTART.md).
 
 ## 1. North star
 
-Сontrol plane for Tarantool DB:
+Control plane for Tarantool Community Edition:
 
 | Layer | Owns |
 |-------|------|
@@ -78,7 +78,7 @@ Inside step 2 (`workload.ReconcileAll`): credentials → ConfigMap/Secret → st
 
 **SDK feature map (CNPG-style):** [`pkg/sdk/ARCHITECTURE.md`](../pkg/sdk/ARCHITECTURE.md) — CR / pipeline phase → package → entry points.
 
-**Debt (accepted, tracked):** more nested types → common; optional `go.work` / split modules. See [SDK_SPEC.md](SDK_SPEC.md).
+**Debt (accepted, tracked):** more nested types → common; optional `go.work` / split modules. See SDK_SPEC.md.
 
 ## 5. Packaging
 
@@ -110,7 +110,7 @@ Machine-readable:
 | ADR | Status |
 |-----|--------|
 | [ADR_INSTANCE_MANAGER.md](ADR_INSTANCE_MANAGER.md) | accepted — IM is how storage/router pods run |
-| [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md) | accepted — multi-product SDK; TDB manager covers Tarantool+TDB; see [SDK_SPEC.md](SDK_SPEC.md) |
+| [ADR_OPERATOR_SDK.md](ADR_OPERATOR_SDK.md) | accepted — multi-product SDK; TDB manager covers Tarantool+TDB; see SDK_SPEC.md |
 | [ADR_GENERIC_BRIDGES.md](ADR_GENERIC_BRIDGES.md) | accepted — CR→Handle bridges (`sdk-adapt`, `tt/multicr`); Kind-free SDK merge |
 
 Further ADRs should be added for: spaces beyond name/engine, observability pack (ServiceMonitor).
@@ -134,7 +134,7 @@ When in doubt: **one way to run a cluster**, chart-aligned APIs, CNPG object mod
 
 ## 10. Multi-CR model
 
-Product clusters are a **CR graph** synced into platform `TtCluster` + `TtReplicaset`. See [ADR_TDB_MULTI_CR_MIGRATION.md](ADR_TDB_MULTI_CR_MIGRATION.md).
+Product clusters are a **CR graph** synced into platform `TtCluster` + `TtReplicaset`. See ADR_TDB_MULTI_CR_MIGRATION.md.
 
 ```text
 Helm cluster chart
@@ -146,7 +146,7 @@ Helm cluster chart
 | Layer | Package / CR | Role |
 |-------|----------------|------|
 | **L0** Helm | `charts/tarantool-*` | values → product + group manifests |
-| **L1** API | `operators/{tdb,tt}/api` | product + platform Kind'ы |
+| **L1** API | `operators/{tarantool,tt}/api` | product and platform kinds |
 | **L2** Admission | webhooks + `pkg/sdk/config/validate_ce.go` | file-only delivery, config schema |
 | **L3** Product ctrl | `TarantoolClusterReconciler`, … | product → `TtCluster` + **pipeline** |
 | **L4** Platform | `TtClusterReconciler` (status mirror), `TtReplicasetReconciler` | aggregate status; Pods/PVC/Svc via replicaset |
@@ -154,4 +154,3 @@ Helm cluster chart
 | **L8** Runtime | `iproto`, `observe` | reload, pod role labels |
 | **L9–L10** Ops | `TarantoolBackup*`, `pkg/sdk/backup` | backup/restore Jobs |
 
-**Release:** [RELEASE_GATE.md](RELEASE_GATE.md).

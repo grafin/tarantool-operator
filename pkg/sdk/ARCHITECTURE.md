@@ -128,7 +128,7 @@ peripheral rows cover backup, lifecycle, delivery modes, and product extensions.
 | **Multi-CR** | Hierarchy merge | `ConfigDesire.Hierarchy` | [`adapt/hierarchy.go`](adapt/hierarchy.go), [`config/hierarchy_merge.go`](config/hierarchy_merge.go) |
 | **Workloads** | Pod / PVC / Service materialization | [`workload.Reconciler`](workload/reconcile.go) | [`workload/reconcile.go`](workload/reconcile.go) `ReconcileAll`, [`workload/cluster_ensurer.go`](workload/cluster_ensurer.go) |
 | **Workloads** | Storage shards | [`workload/storage.go`](workload/storage.go) | [`workload/replicaset_ensurer.go`](workload/replicaset_ensurer.go), [`workload/spec.go`](workload/spec.go) |
-| **Workloads** | Routers | — | [`workload/router.go`](workload/router.go) |
+| **Workloads** | Routers | — | `workload/router.go` |
 | **Workloads** | Credentials Secret | — | [`workload/credentials.go`](workload/credentials.go) |
 | **Workloads** | PDBs | — | [`workload/pdb.go`](workload/pdb.go) |
 | **Workloads** | Workload labels / fingerprint | [`workload/meta`](workload/meta/meta.go) | [`workload/workloads_fp.go`](workload/workloads_fp.go), [`workload/observe.go`](workload/observe.go) |
@@ -170,9 +170,9 @@ Product code owns Kind, admission, adapt, hooks, and addons. It **must not** imp
 
 | Category | Product | Product CRDs (types) | Controller / adapt | Addons |
 | --- | --- | --- | --- | --- |
-| **Core** | TDB | [`TarantoolCluster`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolStorage`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRouters`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tarantool/adapt/multi_cr.go), [`controller/tdbcluster_controller.go`](../../operators/tarantool/controller/tdbcluster_controller.go) | [`addons/`](../../operators/tarantool/addons/), [`spaces/`](../../operators/tarantool/spaces/), [`extrepl/`](../../operators/tarantool/extrepl/) |
+| **Core** | TDB | [`TarantoolCluster`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolStorage`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRouters`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`adapt/multi_cr.go`](../../operators/tarantool/adapt/multi_cr.go), [`controller/tarantoolcluster_controller.go`](../../operators/tarantool/controller/tarantoolcluster_controller.go) | [`addons/`](../../operators/tarantool/addons/), [`spaces/`](../../operators/tarantool/spaces/), [`extrepl/`](../../operators/tarantool/extrepl/) |
 | **Platform** | TT | [`TtCluster`](../../operators/tt/api/v2alpha1/ttcluster_types.go), [`TtReplicaset`](../../operators/tt/api/v2alpha1/ttreplicaset_types.go) | [`controller/ttcluster_controller.go`](../../operators/tt/controller/ttcluster_controller.go), [`multicr/`](../../operators/tt/multicr/) | — |
-| **Backup** | TDB | [`TarantoolCluster.spec.backup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolBackup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRestore`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`controller/tdbbackup_controller.go`](../../operators/tarantool/controller/tdbbackup_controller.go), [`tdbrestore_controller.go`](../../operators/tarantool/controller/tdbrestore_controller.go), pipeline post-step | SDK: [`backup/`](backup/) |
+| **Backup** | TDB | [`TarantoolCluster.spec.backup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolBackup`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go), [`TarantoolRestore`](../../operators/tarantool/api/v1alpha1/tarantool_multi_cr_types.go) | [`controller/tarantoolbackup_controller.go`](../../operators/tarantool/controller/tarantoolbackup_controller.go), [`tarantoolrestore_controller.go`](../../operators/tarantool/controller/tarantoolrestore_controller.go), pipeline post-step | SDK: [`backup/`](backup/) |
 
 ### Operand binary
 
@@ -209,7 +209,7 @@ See [`workload/README.md`](workload/README.md) for the subdomain map.
 | Subdomain | Path | Entry points |
 | --- | --- | --- |
 | Orchestration | [`workload/reconcile.go`](workload/reconcile.go) | `ReconcileAll` |
-| Per-role ensurers | [`workload/storage.go`](workload/storage.go), [`workload/router.go`](workload/router.go) | Role-specific Pod/PVC |
+| Per-role ensurers | [`workload/storage.go`](workload/storage.go), `workload/router.go` | Role-specific Pod/PVC |
 | Labels / fingerprint | [`workload/meta/`](workload/meta/) | Shared with `config` |
 | Recovery facade | [`workload/recovery_facade.go`](workload/recovery_facade.go) | Gates before config phase |
 
@@ -235,5 +235,5 @@ SDK **internal** layers (pipeline → workload/config) are documented here and i
 | --- | --- |
 | [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md) | Repo-wide contract, status rules, multi-CR model |
 | [`docs/ADR_OPERATOR_SDK.md`](../../docs/ADR_OPERATOR_SDK.md) | ADR: placement rule, layer diagram |
-| [`docs/ADR_GO_CONFIG.md`](../../docs/ADR_GO_CONFIG.md) | go-config render path |
+| `docs/ADR_GO_CONFIG.md` | go-config render path |
 | [`docs/ADR_CE_ONLY.md`](../../docs/ADR_CE_ONLY.md) | CE-only scope, file delivery |
