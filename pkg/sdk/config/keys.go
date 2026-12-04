@@ -19,6 +19,7 @@ const (
 	yamlKeyReplication  = "replication"
 	yamlKeySharding     = "sharding"
 	yamlKeyReplicasets  = "replicasets"
+	yamlKeyTransport    = "transport"
 	yamlKeyPrefix       = "prefix"
 	yamlKeyProvider     = "provider"
 	yamlKeyWalModeWrite = "write"

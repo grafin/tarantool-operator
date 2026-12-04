@@ -119,6 +119,16 @@ While it is set:
 
 Remove the annotation to resume. The replicasets are requeued at once.
 
+## TLS
+
+Set `tls.enabled=true` on the chart. The operator mounts a Secret with the keys `tls.crt`, `tls.key` and `ca.crt` into every pod at `/etc/tarantool/tls`. Use `tls.existingSecret` for your own Secret. Without it the operator expects `<cluster>-tls-certificate`, the name cert-manager would issue. Enabled with a missing Secret is an error, not a silent plain-text cluster.
+
+The listeners then speak TLS only, and the instances dial each other over TLS for replication and vshard. The certificate must name every instance the way the instances address each other, `<pod>.<headless service>`, for example `storages-001-0.storages-001`. The operator bootstraps vshard over TLS using the same CA.
+
+To connect from a client in the Community Edition, put the TLS parameters in the URI: `host:3301?transport=ssl&ssl_ca_file=/etc/tarantool/tls/ca.crt`.
+
+Turning TLS on for a running cluster does not roll its pods. Roll them yourself once the Secret exists.
+
 ## Pod template overlay
 
 A replicaset can carry a `podTemplate` overlay. The operator builds the pod from its own defaults and merges the overlay on top, so the overlay wins for any field it sets.

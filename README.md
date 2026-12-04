@@ -64,7 +64,7 @@ Bring your own app image if the application needs more. The contract: Tarantool 
 
 ## Limits
 
-- The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change and the pause annotation, on one router and one storage instance. TLS, backup, restore, external replication, failover and multi-replica rolls are covered by unit tests only.
+- The end-to-end run (`make e2e-k3s`) covers a fresh cluster, a rolling change, the pause annotation and iproto TLS with a bring-your-own certificate, on one router and one storage instance. Backup, restore, external replication, failover and multi-replica rolls are covered by unit tests only.
 - The `crud` roles in `examples/ce.yaml` are not covered by the end-to-end run. `examples/minimal.yaml` is.
 - The Dockerfiles have not been built in CI yet.
 - The API group is the placeholder `tarantool.example.org` and the Go module is `tarantool-operator`. Both change before a release.

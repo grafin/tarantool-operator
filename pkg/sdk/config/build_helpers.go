@@ -8,15 +8,26 @@ import (
 
 func instanceDocMap(uri string, ssl bool) map[string]any {
 	listen := map[string]any{"uri": uri}
+	advertise := map[string]any{yamlKeyClient: uri}
 	if ssl {
-		listen["params"] = map[string]any{"transport": "ssl"}
+		listen["params"] = map[string]any{yamlKeyTransport: "ssl"}
+		// The listener speaks TLS only, so replication (peer) and vshard
+		// (sharding) must dial TLS too. Tarantool rejects params without an
+		// uri, so each instance advertises its own address next to them.
+		for _, who := range []string{"peer", yamlKeySharding} {
+			advertise[who] = map[string]any{
+				"uri": uri,
+				"params": map[string]any{
+					yamlKeyTransport: "ssl",
+					"ssl_ca_file":    tlsCAPath,
+				},
+			}
+		}
 	}
 	return map[string]any{
 		yamlKeyIproto: map[string]any{
-			"listen": []any{listen},
-			yamlKeyAdvertise: map[string]any{
-				yamlKeyClient: uri,
-			},
+			"listen":         []any{listen},
+			yamlKeyAdvertise: advertise,
 		},
 	}
 }
