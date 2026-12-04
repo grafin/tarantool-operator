@@ -18,6 +18,7 @@ import (
 	"tarantool-operator/pkg/sdk/jobs"
 	"tarantool-operator/pkg/sdk/k8sbuild"
 	"tarantool-operator/pkg/sdk/placement"
+	"tarantool-operator/pkg/sdk/platform"
 	"tarantool-operator/pkg/sdk/topology"
 	"tarantool-operator/pkg/sdk/tt"
 )
@@ -166,6 +167,11 @@ func (m *RestoreManager) ReconcileOpts(ctx context.Context, h *cluster.Handle, i
 	if err != nil {
 		return res, err
 	}
+	// Hold the storage back first: the replicaset controller recreates a deleted
+	// pod at once, and the restore Jobs need its volumes while no pod uses them.
+	if err := m.holdStorage(ctx, h, res.Fingerprint); err != nil {
+		return res, err
+	}
 	gone, err := m.ensureStoragePodsGone(ctx, h, members)
 	if err != nil {
 		return res, err
@@ -201,6 +207,9 @@ func (m *RestoreManager) reconcileRestoreMemberJobs(
 		return res, nil
 	}
 	if st.allSucceeded {
+		if err := m.releaseStorage(ctx, h); err != nil {
+			return res, err
+		}
 		if !opts.StatusOnly {
 			if err := patchAnnotation(ctx, m.Client, h.Object, AnnotationRestoreDone, res.Fingerprint); err != nil {
 				return res, err
@@ -327,6 +336,20 @@ func (m *RestoreManager) handleFailedMemberJobs(
 	}
 	res.Phase = PhaseFailed
 	return res, fmt.Errorf("%w; annotate %s=%s to retry", jobs.Failf(res.JobName), AnnotationRestoreRetry, fp)
+}
+
+// holdStorage marks the cluster as restoring. The replicaset controller creates
+// no storage pod while the annotation is set. It stays set when a member Job
+// fails: a half-restored volume must not be handed to a starting pod.
+func (m *RestoreManager) holdStorage(ctx context.Context, h *cluster.Handle, fingerprint string) error {
+	if h.Object.GetAnnotations()[platform.AnnRestoreInProgress] == fingerprint {
+		return nil
+	}
+	return patchAnnotation(ctx, m.Client, h.Object, platform.AnnRestoreInProgress, fingerprint)
+}
+
+func (m *RestoreManager) releaseStorage(ctx context.Context, h *cluster.Handle) error {
+	return cluster.RemoveAnnotation(ctx, m.Client, h.Object, platform.AnnRestoreInProgress)
 }
 
 func (m *RestoreManager) ensureStoragePodsGone(ctx context.Context, h *cluster.Handle, members []restoreMember) (bool, error) {

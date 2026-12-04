@@ -121,3 +121,19 @@ func TestTarantoolRestore_PausedClusterCreatesNoJobOrPodDelete(t *testing.T) {
 		t.Fatalf("phase = %q", got.Status.Phase)
 	}
 }
+
+// The next pass reads status.fingerprint as the restore already applied. A
+// restore that is still running, or has failed, must leave it empty.
+func TestRecordRestoreProgress_LeavesTheAppliedFingerprintAlone(t *testing.T) {
+	t.Parallel()
+	for _, phase := range []string{"Pending", "Running", "Failed"} {
+		st := tarantoolv1alpha1.TarantoolRestoreStatus{}
+		recordRestoreProgress(&st, phase, "r1-restore-1")
+		if st.Fingerprint != "" {
+			t.Fatalf("%s: fingerprint = %q, want empty until the restore is done", phase, st.Fingerprint)
+		}
+		if st.Phase != phase || st.JobName != "r1-restore-1" {
+			t.Fatalf("%s: status = %+v", phase, st)
+		}
+	}
+}

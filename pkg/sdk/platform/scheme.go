@@ -6,6 +6,13 @@ package platform
 // Domain is the annotation/label prefix for all operator-managed platform metadata.
 const Domain = "tarantool.example.org"
 
+// RestoreInProgress reports whether a restore holds the storage pods of a cluster.
+// The restore deletes them and its Jobs mount their volumes, so the replicaset
+// controller must not recreate them until the annotation is removed.
+func RestoreInProgress(annotations map[string]string) bool {
+	return annotations[AnnRestoreInProgress] != ""
+}
+
 // AnnReconciliationLoop with the value ReconciliationDisabled pauses reconciliation of a cluster.
 // It is the break-glass switch for manual work. Deleting the cluster still works.
 const (
@@ -53,6 +60,7 @@ const (
 	AnnRestoreCredsFingerprint = Domain + "/restore-creds-fingerprint"
 	AnnRestoreFingerprint      = Domain + "/restore-fingerprint"
 	AnnRestoreRetry            = Domain + "/restore-retry"
+	AnnRestoreInProgress       = Domain + "/restore-in-progress"
 	AnnTopologyApplied         = Domain + "/topology-fingerprint-applied"
 	AnnTrustBundle             = Domain + "/trust-bundle"
 	AnnSchemaUpgradeFP         = Domain + "/schema-upgrade-fingerprint"

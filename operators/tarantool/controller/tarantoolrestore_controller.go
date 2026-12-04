@@ -85,20 +85,14 @@ func (r *TarantoolRestoreReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	rr, restoreErr := (&backup.RestoreManager{Client: r.Client, Scheme: r.Scheme}).ReconcileOpts(ctx, h, image, opts)
 	if restoreErr != nil {
 		_ = tarantoolops.PatchRestoreStatus(ctx, r.Client, req.NamespacedName, func(st *tarantoolv1alpha1.TarantoolRestoreStatus) {
-			st.Phase = backup.PhaseFailed
-			st.JobName = rr.JobName
-			st.Fingerprint = rr.Fingerprint
+			recordRestoreProgress(st, backup.PhaseFailed, rr.JobName)
 		})
 		return ctrl.Result{}, restoreErr
 	}
 
 	if !rr.Done {
 		_ = tarantoolops.PatchRestoreStatus(ctx, r.Client, req.NamespacedName, func(st *tarantoolv1alpha1.TarantoolRestoreStatus) {
-			st.Phase = rr.Phase
-			st.JobName = rr.JobName
-			if rr.Fingerprint != "" {
-				st.Fingerprint = rr.Fingerprint
-			}
+			recordRestoreProgress(st, rr.Phase, rr.JobName)
 		})
 		return tarantoolops.RequeueOnProgress(ctrl.Result{}), nil
 	}
@@ -125,6 +119,15 @@ func (r *TarantoolRestoreReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		st.CredsFingerprint = fp
 	})
 	return ctrl.Result{}, nil
+}
+
+// recordRestoreProgress records the phase of a restore that has not finished.
+// It must not touch status.fingerprint: the next pass reads that field as the
+// restore already applied, so setting it at the start made the restore report
+// done before a single Job had run.
+func recordRestoreProgress(st *tarantoolv1alpha1.TarantoolRestoreStatus, phase, jobName string) {
+	st.Phase = phase
+	st.JobName = jobName
 }
 
 func (r *TarantoolRestoreReconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error {

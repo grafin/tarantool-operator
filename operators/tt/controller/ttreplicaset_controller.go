@@ -70,12 +70,17 @@ func (r *TtReplicasetReconciler) reconcileLoaded(ctx context.Context, req ctrl.R
 		return r.reconcileDelete(ctx, rs)
 	}
 
-	paused, err := r.clusterPaused(ctx, rs)
+	gates, err := r.clusterGates(ctx, rs)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	if paused {
+	if gates.paused {
 		logger.Info("cluster reconciliation paused, skipping workloads")
+		return ctrl.Result{}, nil
+	}
+	if gates.restoring && RoleForGroup(rs.Spec.Group) == meta.RoleStorage {
+		// The restore deleted these pods on purpose and its Jobs need the volumes.
+		logger.Info("a restore holds the storage, creating no pod", "replicaset", rs.Name)
 		return ctrl.Result{}, nil
 	}
 
@@ -163,17 +168,27 @@ func (r *TtReplicasetReconciler) reconcileDelete(ctx context.Context, rs *ttv2al
 	return ctrl.Result{}, nil
 }
 
-// clusterPaused reports whether the parent TtCluster carries the pause annotation.
-// A missing parent is not paused. buildWorkloadContext handles that case.
-func (r *TtReplicasetReconciler) clusterPaused(ctx context.Context, rs *ttv2alpha1.TtReplicaset) (bool, error) {
+// clusterGates are the annotations on the parent TtCluster that stop a replicaset.
+type clusterGates struct {
+	paused    bool
+	restoring bool
+}
+
+// clusterGates reads the pause and restore annotations of the parent TtCluster.
+// The platform controllers see only the TtCluster, so product switches are
+// mirrored onto it.
+func (r *TtReplicasetReconciler) clusterGates(ctx context.Context, rs *ttv2alpha1.TtReplicaset) (clusterGates, error) {
 	var clusterCR ttv2alpha1.TtCluster
 	if err := r.Get(ctx, types.NamespacedName{Namespace: rs.Namespace, Name: rs.Spec.ClusterName}, &clusterCR); err != nil {
 		if apierrors.IsNotFound(err) {
-			return false, nil
+			return clusterGates{}, nil
 		}
-		return false, err
+		return clusterGates{}, err
 	}
-	return platform.ReconciliationPaused(clusterCR.Annotations), nil
+	return clusterGates{
+		paused:    platform.ReconciliationPaused(clusterCR.Annotations),
+		restoring: platform.RestoreInProgress(clusterCR.Annotations),
+	}, nil
 }
 
 func (r *TtReplicasetReconciler) buildWorkloadContext(
@@ -308,7 +323,7 @@ func (r *TtReplicasetReconciler) SetupWithManager(_ context.Context, mgr ctrl.Ma
 		Complete(r)
 }
 
-// pauseChanged passes only TtCluster updates that flip the pause annotation, so
+// pauseChanged passes only TtCluster updates that flip the pause or the restore annotation, so
 // status churn on the cluster does not requeue every replicaset.
 func pauseChanged() predicate.Predicate {
 	return predicate.Funcs{
@@ -319,8 +334,9 @@ func pauseChanged() predicate.Predicate {
 			if e.ObjectOld == nil || e.ObjectNew == nil {
 				return false
 			}
-			return platform.ReconciliationPaused(e.ObjectOld.GetAnnotations()) !=
-				platform.ReconciliationPaused(e.ObjectNew.GetAnnotations())
+			oldA, newA := e.ObjectOld.GetAnnotations(), e.ObjectNew.GetAnnotations()
+			return platform.ReconciliationPaused(oldA) != platform.ReconciliationPaused(newA) ||
+				platform.RestoreInProgress(oldA) != platform.RestoreInProgress(newA)
 		},
 	}
 }

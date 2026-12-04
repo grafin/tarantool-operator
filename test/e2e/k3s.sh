@@ -61,6 +61,11 @@ cleanup() {
     "${H[@]}" -n "$CRUD_NS" uninstall demo >/dev/null 2>&1 || true
     "${H[@]}" -n "$BACKUP_NS" uninstall demo >/dev/null 2>&1 || true
     "${K[@]}" -n "$BACKUP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
+    # The operator removes its finalizers while the cluster objects go away. Wait for
+    # that before it is uninstalled, or a namespace stays Terminating forever.
+    for ns in "$APP_NS" "$TLS_NS" "$CRUD_NS" "$BACKUP_NS"; do
+      "${K[@]}" -n "$ns" wait --for=delete tarantoolcluster --all --timeout=120s >/dev/null 2>&1 || true
+    done
     "${K[@]}" -n "$CRUD_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$TLS_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
     "${K[@]}" -n "$APP_NS" delete pvc --all --wait=false >/dev/null 2>&1 || true
@@ -88,6 +93,7 @@ ready_in() { [[ "$("${K[@]}" -n "$1" get ttcluster demo -o jsonpath='{.status.re
 cluster_ready() { ready_in "$APP_NS"; }
 bootstrapped() { [[ "$("${K[@]}" -n "$APP_NS" get ttcluster demo -o jsonpath='{.status.conditions[?(@.type=="Progressing")].status}')" != "True" ]]; }
 pod_uid() { "${K[@]}" -n "$APP_NS" get pod "$1" -o jsonpath='{.metadata.uid}'; }
+pod_ready_in() { [[ "$("${K[@]}" -n "$1" get pod "$2" -o jsonpath='{.status.containerStatuses[?(@.name=="tarantool")].ready}')" == "true" ]]; }
 pod_ready() { [[ "$("${K[@]}" -n "$APP_NS" get pod "$1" -o jsonpath='{.status.containerStatuses[?(@.name=="tarantool")].ready}')" == "true" ]]; }
 
 buckets_known() { router_eval 'return vshard.router.info().bucket' | grep -q '"unknown":0'; }
@@ -366,6 +372,31 @@ YAML
   wait_for "the snapshot and the manifest in the bucket" backup_objects_exist
   # box.backup must be released, or the next backup fails with "already in progress".
   storage_eval "box.backup.start(); box.backup.stop(); return true" | grep -q "true" || fail "box.backup is still held after the backup"
+  restore_into_the_running_cluster
+}
+
+restore_phase() { "${K[@]}" -n "$BACKUP_NS" get tarantoolrestore r1 -o jsonpath='{.status.phase}' 2>/dev/null; }
+restore_succeeded() { [[ "$(restore_phase)" == Succeeded ]]; }
+space_is_as_backed_up() { [[ "$(storage_eval "return box.space.e2e:select()" 2>/dev/null)" == '[[[1,"kept"]]]' ]]; }
+storage_not_held() { [[ -z "$("${K[@]}" -n "$BACKUP_NS" get ttcluster demo -o jsonpath='{.metadata.annotations.tarantool\.example\.org/restore-in-progress}')" ]]; }
+
+# Change the data after the backup, restore, and expect the backed up rows back.
+restore_into_the_running_cluster() {
+  log "scenario: a TarantoolRestore on the running cluster brings the backed up data back"
+  storage_eval "box.space.e2e:replace({1, 'changed'}); box.space.e2e:replace({2, 'extra'}); return true" >/dev/null
+  "${K[@]}" -n "$BACKUP_NS" apply -f - >/dev/null <<'YAML'
+apiVersion: tarantool.example.org/v1alpha1
+kind: TarantoolRestore
+metadata: {name: r1}
+spec:
+  clusterName: demo
+  destination: s3://backups/demo
+  s3SecretRef: demo-s3
+YAML
+  wait_for "the restore to succeed" restore_succeeded
+  wait_for "the storage to be released" storage_not_held
+  wait_for "the storage pod Ready again" pod_ready_in "$BACKUP_NS" storages-001-0
+  wait_for "the data to be the backed up data" space_is_as_backed_up
 }
 
 log "context: $E2E_CONTEXT"

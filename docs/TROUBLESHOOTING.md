@@ -52,6 +52,10 @@ The pipeline names the step in the `Progressing` condition reason: `Bootstrappin
 
 The `tarantool.example.org/reconciliationLoop: disabled` annotation is set on the cluster, or on the backup or restore CR. Remove it to resume.
 
+### Storage pods are not created and the cluster has `restore-in-progress`
+
+A restore holds the storage on purpose: it deleted the pods and its Jobs mount their volumes. Look at the restore Jobs: `kubectl get jobs -l app.kubernetes.io/instance=<cluster>`. When every member Job succeeds the annotation goes away and the pods start. After a failed Job it stays, so a half-restored volume is not handed to a pod. To start the storage anyway, remove `tarantool.example.org/restore-in-progress` from the `TtCluster`.
+
 ### A storage pod does not go away after scaling down
 
 By default `scaleDownPolicy` is `Forbid` and surplus storage pods are kept because they hold data. Routers always scale down. See the scale-down section of [OPERATOR.md](OPERATOR.md) for how to allow a scale-down.

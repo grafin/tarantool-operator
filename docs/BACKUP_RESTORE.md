@@ -1,6 +1,8 @@
 # Backup and restore
 
-> **Status.** A one-shot `TarantoolBackup` is verified end to end on a real cluster: the member Job copies the snapshot and the xlog to S3, writes the manifest and the `latest` pointers, and releases `box.backup`. **Restore is not verified and is known to be broken on a running cluster.** After a `TarantoolRestore` was created, no restore member Job appeared and the data did not change: the replicaset controller recreates the storage pods that the restore deletes, so the restore Jobs cannot mount the volumes, and the post-restore credentials Job then waits for the instance socket. Do not rely on restore until this is fixed. Scheduled backups through `TarantoolCluster.spec.backup` have not been run either.
+> **Status.** A one-shot `TarantoolBackup` and a `TarantoolRestore` on a running cluster are verified end to end on a real cluster: the backup writes the snapshot, the xlog and the manifest to S3, and a restore after a data change brings the backed up rows back. Scheduled backups through `TarantoolCluster.spec.backup`, restores of several shards and create-time restore have not been run on a real cluster.
+
+While a restore runs the cluster carries the annotation `tarantool.example.org/restore-in-progress`. The storage replicasets create no pod while it is set, because the restore deletes the storage pods and its Jobs mount their volumes. The operator removes the annotation when every member Job has succeeded. After a failed member Job it stays set on purpose: a half-restored volume must not go to a starting pod. Read the member Job logs to find the cause. To start the storage anyway, delete the annotation from the `TtCluster`. Retrying a failed restore from the `TarantoolRestore` has not been tried.
 
 **Canonical product model: full-only** — `box.backup` on storage masters → one S3 run (CSI-safe via pod exec / stop-then-mount).
 

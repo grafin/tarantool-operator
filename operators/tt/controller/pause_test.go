@@ -408,3 +408,62 @@ func TestAggregateReplicasetStatus_OnlyWithdrawsReady(t *testing.T) {
 		t.Fatal("a missing pod must withdraw Ready")
 	}
 }
+
+func restoringTt(name string) *ttv2alpha1.TtCluster {
+	tt := pausedTt(name, false)
+	tt.Annotations = map[string]string{platform.AnnRestoreInProgress: "fp"}
+	return tt
+}
+
+// A restore deletes the storage pods and its Jobs mount their volumes. While
+// the cluster is held, the storage replicasets must create no pod. Routers hold
+// no data and keep running.
+func TestTtReplicaset_RestoreHoldsStorageButNotRouters(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		group     string
+		wantBuilt bool
+	}{
+		{group: "storages", wantBuilt: false},
+		{group: "routers", wantBuilt: true},
+	} {
+		t.Run(tc.group, func(t *testing.T) {
+			t.Parallel()
+			rs := &ttv2alpha1.TtReplicaset{
+				ObjectMeta: metav1.ObjectMeta{Name: tc.group + "-001", Namespace: pauseNS},
+				Spec:       ttv2alpha1.TtReplicasetSpec{ClusterName: "demo", Group: tc.group, Replicas: 1},
+			}
+			c := pauseTtClient(t, restoringTt("demo"), rs)
+			built := false
+			r := &TtReplicasetReconciler{
+				Client: c, Scheme: c.Scheme(),
+				Wiring: ReplicasetWiring{
+					Build: func(context.Context, client.Client, *ttv2alpha1.TtCluster, *ttv2alpha1.TtReplicaset) (*sdkcluster.Handle, string, workload.ReplicasetPersistence, error) {
+						built = true
+						return nil, "", workload.ReplicasetPersistence{}, nil
+					},
+				},
+			}
+			if _, err := r.Reconcile(context.Background(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: pauseNS, Name: rs.Name}}); err != nil {
+				t.Fatal(err)
+			}
+			if built != tc.wantBuilt {
+				t.Fatalf("workloads reconciled = %v, want %v", built, tc.wantBuilt)
+			}
+		})
+	}
+}
+
+func TestClusterGateChangedPredicate(t *testing.T) {
+	t.Parallel()
+	p := pauseChanged()
+	upd := func(old, nw *ttv2alpha1.TtCluster) event.UpdateEvent {
+		return event.UpdateEvent{ObjectOld: old, ObjectNew: nw}
+	}
+	if !p.Update(upd(pausedTt("demo", false), restoringTt("demo"))) || !p.Update(upd(restoringTt("demo"), pausedTt("demo", false))) {
+		t.Fatal("the restore hold appearing or going away must requeue the replicasets")
+	}
+	if p.Update(upd(restoringTt("demo"), restoringTt("demo"))) {
+		t.Fatal("an update that keeps the hold must not pass")
+	}
+}
